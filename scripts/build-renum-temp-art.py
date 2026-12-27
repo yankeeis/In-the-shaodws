@@ -13,11 +13,10 @@ def gradient(im, stops, keep=0.0):
         out[..., c] = mapped * (1 - keep) + a[..., c] * keep
     return Image.fromarray(out.clip(0, 255).astype('uint8'), 'RGBA')
 
-FISH = [(0, (16, 20, 18)), (.35, (112, 88, 58)), (.7, (214, 190, 138)), (1, (255, 246, 214))]
 SHELL = [(0, (28, 16, 24)), (.3, (150, 78, 84)), (.6, (232, 166, 146)), (1, (255, 240, 220))]
 SALT = [(0, (12, 18, 24)), (.3, (58, 84, 92)), (.6, (142, 170, 164)), (1, (236, 246, 232))]
 for row in ('idle', 'run', 'attack'):
-    for src, dst, stops, keep in (('umzi', 'umrenzi', FISH, .1), ('dulilk', 'renilk', SHELL, .05), ('umilk', 'saltar', SALT, .15)):
+    for src, dst, stops, keep in (('dulilk', 'renilk', SHELL, .05), ('umilk', 'saltar', SALT, .15)):
         gradient(Image.open(f'{A}zones/{src}_{row}.png'), stops, keep).save(f'{A}zones/{dst}_{row}.png')
 
 BACK = [(0, (24, 44, 48)), (.45, (92, 128, 122)), (.75, (176, 200, 176)), (1, (232, 236, 204))]

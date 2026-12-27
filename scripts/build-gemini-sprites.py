@@ -6,6 +6,7 @@ from scipy import ndimage
 GRID = (256, 144)
 CONFIG = {
     'tarren': {'dir': 'zones', 'frame': (192, 160), 'foot': (96, 150)},
+    'umrenzi': {'dir': 'zones', 'frame': (112, 96), 'foot': (56, 90), 'float': True},
 }
 
 def native(path):
@@ -64,6 +65,13 @@ def placed(pose, frame, foot, dx=0, squash=0, legs=None):
     paste(out, Image.fromarray(body[top:cut]), left, base - (cut - top) + squash)
     return out
 
+def floated(pose, frame, foot, dx=0, dy=0):
+    ys, xs = np.nonzero(pose[..., 3])
+    body = Image.fromarray(pose[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
+    out = Image.new('RGBA', frame)
+    paste(out, body, foot[0] - body.width // 2 + dx, max(0, foot[1] - body.height + 1 + dy))
+    return out
+
 for name in sys.argv[1:] or CONFIG:
     c = CONFIG[name]
     stand, walk, act = poses(native(f'reference/gemini/{name}.jpg'))
@@ -73,9 +81,17 @@ for name in sys.argv[1:] or CONFIG:
         'run': [(walk, 0, 1), (walk, 1, 0), (walk, 0, 0, act), (walk, 0, 1, act), (walk, 0, 1), (walk, 1, 0)],
         'attack': [(act, 0, 0), (act, -2, 1), (act, -3, 2), (act, 3, 0), (act, 2, 1), (act, 0, 0)],
     }
+    draw = placed
+    if c.get('float'):
+        draw = floated
+        rows = {
+            'idle': [(stand, 0, 0), (stand, 0, -1), (walk, 0, -1), (walk, 0, 0), (walk, 0, -1), (stand, 0, -1)],
+            'run': [(stand, 0, 0), (stand, 0, -1), (walk, 0, -2), (walk, 0, -1), (walk, 0, -2), (stand, 0, -1)],
+            'attack': [(walk, -4, 0), (walk, -5, 0), (act, 4, -8), (act, 12, -14), (act, 10, -8), (stand, 0, 0)],
+        }
     for row, frames in rows.items():
         w, h = c['frame']
         sheet = Image.new('RGBA', (w * 6, h))
         for i, (pose, dx, squash, *legs) in enumerate(frames):
-            sheet.paste(placed(pose, c['frame'], c['foot'], dx, squash, *legs), (i * w, 0))
+            sheet.paste(draw(pose, c['frame'], c['foot'], dx, squash, *legs), (i * w, 0))
         sheet.save(f"public/assets/{c['dir']}/{name}_{row}.png")

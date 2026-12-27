@@ -81,6 +81,7 @@ const MOB_STRIKE_MS = 300;
 const PROVOKED_MS = 9000;
 const PROVOKED_PACE = 1.6;
 const MOB_SPACING = 34;
+const RENUM_SPACING = 58;
 const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
 
@@ -1354,7 +1355,7 @@ export class StepAScene extends Phaser.Scene {
   private updateRenumMob(enemy: Enemy, time: number, dist: number, canFight: boolean): boolean {
     if (enemy.kind === 'umrenzi') {
       const surfaced = !canFight || enemy.strikeAt > 0 || Math.abs(dist) <= enemy.attackRange || time < enemy.staggerUntil + 500;
-      this.setSunk(enemy, surfaced ? 0 : 15);
+      this.setSunk(enemy, surfaced ? 0 : 27);
       if (!surfaced && time >= enemy.lanternAt) {
         enemy.lanternAt = time + 260;
         this.fx.play('smoke', enemy.x, groundAt(enemy.x) + 4, { scale: 0.5, tint: 0xd8c89a });
@@ -4127,7 +4128,7 @@ export class StepAScene extends Phaser.Scene {
       }
       for (const other of this.enemies) {
         const gap = enemy.x - other.x;
-        if (other !== enemy && other.alive && other.behaviour !== 'boss' && Math.abs(gap) < MOB_SPACING) {
+        if (other !== enemy && other.alive && other.behaviour !== 'boss' && Math.abs(gap) < (enemy.homeX > 16700 ? RENUM_SPACING : MOB_SPACING)) {
           enemy.x += (gap === 0 ? (enemy.homeX >= other.homeX ? 1 : -1) : Math.sign(gap)) * 34 * dt;
         }
       }
