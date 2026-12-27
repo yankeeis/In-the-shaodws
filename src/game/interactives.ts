@@ -65,9 +65,6 @@ export const PROP_HEIGHTS: Readonly<Record<InteractiveSprite, number>> = {
   'sluice-wheel': 56, 'bell-shrine': 72, 'upside-house': 92,
 };
 
-/** Quest objects appear only once their quest is the active one; a finished
- *  object stays only if it has an 'after' state (open sluice, fixed bridge,
- *  lit torch). Before the quest is taken nothing shows in the world. */
 export const interactVisible = (
   target: string, done: boolean, questTarget: string | undefined, questEvent: string | undefined,
 ): boolean => {
@@ -75,7 +72,7 @@ export const interactVisible = (
     return questTarget === target
       && (questEvent === 'interact' || (target === 'sakai' && questEvent === 'collect'));
   }
-  return INTERACT_SPRITES[target]?.after != null;
+  return target === 'pabaiga';
 };
 
 /**

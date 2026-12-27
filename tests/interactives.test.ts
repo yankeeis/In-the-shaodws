@@ -48,7 +48,8 @@ describe('interactive sprite pack', () => {
     expect(interactVisible('sklende', false, undefined, undefined)).toBe(false);
     expect(interactVisible('sklende', false, 'sklende', 'kill')).toBe(false);
     expect(interactVisible('sklende', false, 'sklende', 'interact')).toBe(true);
-    expect(interactVisible('sklende', true, 'tiltas', 'interact')).toBe(true); // open sluice stays
+    expect(interactVisible('sklende', true, 'tiltas', 'interact')).toBe(false);
+    expect(interactVisible('sklende', true, 'sklende', 'interact')).toBe(false);
     expect(interactVisible('žibintas', true, 'tiltas', 'interact')).toBe(false); // collected, gone
   });
 });
