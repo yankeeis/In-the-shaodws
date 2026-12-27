@@ -38,6 +38,9 @@ import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
 import { MAIN_BOSS_KINDS, bossGraveFile, bossGraveKey, bossRespawnReady, grantBossReward, isEncounterBoss, isMainBoss, mainBossGone, parseClaimedBossRewards, repeatBossAmount } from '../game/boss-encounters';
 import type { MainBossKind } from '../game/boss-encounters';
 import { BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX, arenaReturnX, bossArenaContent, bossGraveVisible, bossHeroSeparationX, bossLocationAtX, bossTriggerX, clampMobOutOfBossLocations, sameBossSide, bossVisibleInWorld, clampArenaHeroX, insideArena } from '../game/boss-arena';
+import { showChapterEnd } from '../ui/chapter-end';
+import { loadHeroName } from '../game/hero-name';
+import { namedGreeting } from '../data/chapter-one';
 import { showBossLoading } from '../ui/boss-loading';
 import type { BossLoadingOptions } from '../ui/boss-loading';
 import type { BossArenaState } from '../game/boss-arena';
@@ -45,7 +48,7 @@ import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelS
 import type { BossLocationDef, LocationDef, ProgressState } from '../game/locations';
 import { createAnimMachine, jumpFrame, requestAnim, resolveAnim } from '../game/animation-state';
 import { writeSaveEntries } from '../game/reset';
-import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, endingSprite, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
+import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
 import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
 import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 
@@ -275,6 +278,7 @@ export class StepAScene extends Phaser.Scene {
   private doneInteracts: string[] = [];
   private zoneId = '';
   private swallowedUntil = 0;
+  private heroName = '';
   private hazard = { x: 0, until: 0 };
   private heroSlowUntil = 0;
   private lastLevelBanner: { title: string; lines: string[] } | null = null;
@@ -338,6 +342,7 @@ export class StepAScene extends Phaser.Scene {
     this.claimedBossRewards = parseClaimedBossRewards(window.localStorage.getItem(`${SAVE_KEY}-boss-rewards`));
     this.codex = inferCodex(parseCodex(window.localStorage.getItem(`${SAVE_KEY}-codex`)), this.questStage, this.questProgress, this.defeatedBosses);
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
+    this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
     this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
     this.charge = idleCharge(); this.comboStep = 0; this.comboAt = -100000; this.veiziStealAt = 0; this.heroSlowUntil = 0; this.lastMoveDir = 0; this.lastCombatAt = -100000;
@@ -482,8 +487,6 @@ export class StepAScene extends Phaser.Scene {
       ...[12400,13200,14000,14380].map((x): readonly [string,number,string] => ['prisiminimas', x, 'Prisiminimas: Ilme serga, tu stovi prie Lempos, sandoris, tamsa.']),
       ...[12600,13000,13400,13800,14200].map((x): readonly [string,number,string] => ['fakelas', x, 'Fakelas dega. Oruzi negali jo praryti.']),
       ...[12800,13600,14400].map((x): readonly [string,number,string] => ['sargo-zenklas', x, 'Sargo ženklas tinka tavo delnui.']),
-      ['pabaiga', 15230, 'A: atsiimi vardą. Lempa silpna, Ilme išnyksta.'],
-      ['pabaiga', 15330, 'B: atiduodi vardą Lempai. Miestas išgelbėtas, tavęs niekas neprisimena. Taroth vėl klausia tavo vardo.'],
     ];
     for (const [target, x, line] of zoneObjects) this.makeInteract(x, target, line, this.doneInteracts.includes(`${target}:${x}`), false);
     // Sap trees for 'Gyvi sakai': visible only while that quest is active,
@@ -783,12 +786,14 @@ export class StepAScene extends Phaser.Scene {
       if (!this.bossArena || this.bossArena.kind !== kind || this.transitioning) return;
       this.clearControls();
       sfx('door');
-      const place = locationAt(arena.returnX);
-      this.beginTransition(place.name, `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
+      const home = kind === 'shovei' ? LOCATIONS[0] : undefined;
+      const place = home ?? locationAt(arena.returnX);
+      this.beginTransition(place.name, home ? 'Shovei nugalėtas · Taroth laukia prie vartų' : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
         this.bossArena = null;
-        this.heroX = arena.returnX;
+        if (home) this.auto = false;
+        this.heroX = home ? 262 : arena.returnX;
         this.heroY = groundAt(this.heroX);
-        this.vy = 0; this.grounded = true; this.facing = arena.returnFacing;
+        this.vy = 0; this.grounded = true; this.facing = home ? 1 : arena.returnFacing;
         this.locationId = '';
         this.positionWorld();
         this.save(); this.refreshUi();
@@ -823,7 +828,7 @@ export class StepAScene extends Phaser.Scene {
     const node = this.add.container(0, 0).setDepth(7);
     const def = INTERACT_SPRITES[target];
     let img: Phaser.GameObjects.Image | null = null;
-    const spriteName = target === 'pabaiga' ? endingSprite(x) : done ? def?.after : def?.before;
+    const spriteName = done ? def?.after : def?.before;
     if (def && def.before) {
       img = this.add.image(0, 0, interactiveKey(spriteName ?? def.before)).setOrigin(0.5, 1);
       const ratio = img.width / Math.max(1, img.height);
@@ -1418,6 +1423,7 @@ export class StepAScene extends Phaser.Scene {
       button.addEventListener('click', () => this.openTab(button.dataset['tab'] ?? 'hero'));
     });
     const keydown = (event: KeyboardEvent): void => {
+      if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
       if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
       if (key === 'd' || key === 'arrowright') { this.keys.add('right'); this.lastMoveDir = 1; if (key === 'arrowright') event.preventDefault(); }
@@ -1433,6 +1439,7 @@ export class StepAScene extends Phaser.Scene {
       if (!event.repeat && key === '3') this.useSkill(2);
     };
     const keyup = (event: KeyboardEvent): void => {
+      if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
       // Space/arrows must not activate whichever button still has focus.
       if (key === ' ' || key.startsWith('arrow')) event.preventDefault();
@@ -1538,6 +1545,32 @@ export class StepAScene extends Phaser.Scene {
     this.overlay?.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.classList.toggle('active', b.dataset['tab'] === tab));
   }
+  private awaitingName(): boolean {
+    return QUESTS[this.questStage]?.id === 'tavo-vardas' || (this.questStage >= QUEST_DONE_STAGE && !this.heroName);
+  }
+
+  private openChapterEnd(): void {
+    if (!this.overlay) return;
+    this.auto = false;
+    this.clearControls();
+    this.transitioning = true;
+    showChapterEnd(this.overlay, {
+      heroClass: this.heroKind,
+      stats: [
+        { label: 'Lygis', value: String(this.state.level) },
+        { label: 'Nugalėta priešų', value: String(this.state.kills) },
+        { label: 'Bosai', value: `${this.defeatedBosses.length} / ${BOSS_LOCATIONS.length}` },
+        { label: 'Rastos paslaptys', value: `${this.visitedSecrets.length} / ${LOCATIONS.length}` },
+      ],
+      onNamed: (name) => {
+        this.heroName = name;
+        if (QUESTS[this.questStage]?.id === 'tavo-vardas') this.applyQuestEvent('talk', 'Taroth');
+        this.save(); this.refreshUi();
+      },
+      onClose: () => { this.transitioning = false; this.refreshUi(); },
+    });
+  }
+
   private showDialogue(name: string, onDone?: () => void): void {
     if (!this.sheet || !this.sheetBody) return;
     // Hard guard: dialogue only opens standing right next to the person,
@@ -1566,8 +1599,11 @@ export class StepAScene extends Phaser.Scene {
     } else if (!mainRelevant && npcSide?.status === 'active') {
       const q = npcSide.q;
       lines = [`„${q.title}“: ${this.codex.sideProgress[q.id] ?? 0}/${q.total}. ${q.line}`];
+    } else if (name === 'Taroth' && this.awaitingName()) {
+      lines = dialogueLinesFor(QUESTS.findIndex((quest) => quest.id === 'tavo-vardas'), name);
     } else if (!mainRelevant && this.codex.talked.includes(name)) {
-      lines = [randomNpcLine(name)];
+      const greeting = this.heroName && Math.random() < 0.6 ? namedGreeting(name, this.heroName) : null;
+      lines = [greeting ?? randomNpcLine(name)];
     } else {
       lines = dialogueLinesFor(this.questStage, name);
     }
@@ -1905,7 +1941,7 @@ export class StepAScene extends Phaser.Scene {
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
            <small>${this.selectedSlot === 'weapon' && !this.hasWeapon ? 'Užduotis: Pirmas plienas — eik pas Dulkan' : 'Nusipirk pas Dulkan kalvėje'}</small></span>`;
     this.sheetBody.innerHTML = `
-      <div class="pn-hero-head"><span class="pn-hero-name">Bevardis</span>
+      <div class="pn-hero-head"><span class="pn-hero-name">${this.heroName || 'Bevardis'}</span>
         <span class="pn-hero-class">${this.className()}</span>
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
         <span class="pn-xpbar"><span style="width:${xpPct}%"></span></span></div>
@@ -2145,6 +2181,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-reached`, JSON.stringify(this.reachedLocations)],
       [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
       [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
+      [`${SAVE_KEY}-hero-name`, this.heroName],
     ]);
   }
 
@@ -2167,6 +2204,7 @@ export class StepAScene extends Phaser.Scene {
 
   private questLabel(): string {
     const top = questQueue(this.questStage, this.questProgress, this.pendingClaims)[0];
+    if (!top && this.awaitingName()) return 'Pasakyk Taroth savo vardą';
     if (!top) return QUESTS[QUEST_DONE_STAGE]?.label ?? 'Užduotys įvykdytos';
     if (top.status === 'completed') return '✓ Atsiimk atlygį';
     return questBarLabel(top.quest, top.progress, this.state.level);
@@ -2220,7 +2258,7 @@ export class StepAScene extends Phaser.Scene {
     this.questBar?.classList.toggle('completed', queue[0]?.status === 'completed');
     if (this.questBadge) { this.questBadge.textContent = String(queue.length); this.questBadge.classList.toggle('hidden', queue.length < 2); }
     const quest = QUESTS[this.questStage];
-    const target = quest?.event === 'talk' ? quest.target : '';
+    const target = this.awaitingName() ? 'Taroth' : quest?.event === 'talk' ? quest.target : '';
     for (const npc of this.npcs) npc.bang.setVisible(npc.name === target);
     this.refreshInteractVisibility();
     this.autoBtn?.classList.toggle('active', this.auto);
@@ -2247,7 +2285,7 @@ export class StepAScene extends Phaser.Scene {
       point.bang.setVisible(active);
       const def = INTERACT_SPRITES[point.target];
       if (point.img && def) {
-        const name = point.target === 'pabaiga' ? endingSprite(point.x) : point.target === 'sklende' && !point.done && point.x % 1200 === 0 ? 'sluice-wheel' : point.done ? def.after : def.before;
+        const name = point.target === 'sklende' && !point.done && point.x % 1200 === 0 ? 'sluice-wheel' : point.done ? def.after : def.before;
         if (name && point.img.texture.key !== interactiveKey(name)) {
           point.img.setTexture(interactiveKey(name));
           // Re-apply the sensible display height for the new sprite so a
@@ -2277,7 +2315,6 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private vanishInteract(point: InteractPoint): void {
-    if (point.target === 'pabaiga') return;
     point.fadeUntil = this.time.now + 1000;
     const y = groundAt(point.x) - (INTERACT_SPRITES[point.target]?.height ?? 40) / 2;
     this.fx.play('spark', point.x, y, { tint: 0xf2bf4c, scale: 1.4 });
@@ -2295,7 +2332,7 @@ export class StepAScene extends Phaser.Scene {
     // Inside a boss location the button is attack — never a talk/mine icon
     // borrowed from the world outside. Exceptions: grave weapon, ending.
     if (bossLocationAtX(this.heroX)) {
-      return this.nearestGraveReward() || this.nearestInteract()?.target === 'pabaiga'
+      return this.nearestGraveReward()
         ? 'interact' : 'attack';
     }
     const enemy = this.nearestEnemy(1000);
@@ -2476,6 +2513,7 @@ export class StepAScene extends Phaser.Scene {
       if (!npc) return;
       sfx('click');
       this.showDialogue(npc.name, () => {
+        if (npc.name === 'Taroth' && this.awaitingName()) { this.openChapterEnd(); return; }
         if (npc.name === 'Dulkan' && this.questStage === 2) {
           this.grantItem('weapon');
           this.toast(`Gavai ginklą: ${this.weaponName()}`);
@@ -3410,7 +3448,7 @@ export class StepAScene extends Phaser.Scene {
     }
     for (const npc of this.npcs) { npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x)); npc.node.setVisible(!bossSpan && locationAt(npc.x).id === place.id && npc.x - this.camX > -90 && npc.x - this.camX < width + 90); }
     this.refreshInteractVisibility();
-    for (const point of this.interacts) { point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x)); if (bossSpan && point.target !== 'pabaiga') point.node.setVisible(false); }
+    for (const point of this.interacts) { point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x)); if (bossSpan) point.node.setVisible(false); }
     for (const ore of this.ores) {
       const shakeLeft = ore.shakeUntil - this.time.now;
       const shakeX = shakeLeft > 0 ? Math.sin(this.time.now / 16) * 3 * (shakeLeft / 280) : 0;

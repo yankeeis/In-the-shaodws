@@ -768,3 +768,23 @@ body.reduced-motion .sa-transition-bar-fill { animation: none; }
   .boss-loading-track { margin-top: 8px; }
 }
 body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transition: none !important; }
+
+.chapter-end { z-index: 95; }
+.chapter-end.hero-archer .intro-hero { background-image: url('heroes/archer_idle.png'); }
+.chapter-end.hero-mage .intro-hero { background-image: url('heroes/mage_idle.png'); }
+.chapter-name { position: absolute; z-index: 20; left: 16px; right: 16px; top: 8%; max-width: 440px; margin: 0 auto; padding: 18px; background: rgba(23,16,12,.94); border: 2px solid #A98547; text-align: center; }
+.chapter-name label { display: block; font-size: 32px; line-height: 1.05; color: #F2BF4C; }
+.chapter-name input { width: 100%; box-sizing: border-box; height: 54px; margin-top: 12px; padding: 0 12px; background: #0e0a10; border: 2px solid #A98547; border-radius: 0; color: #FFF6DE; font: 28px "Jersey 10", sans-serif; text-align: center; user-select: text; -webkit-user-select: text; }
+.chapter-name input:focus { outline: none; border-color: #F2BF4C; }
+.chapter-error { min-height: 22px; margin: 6px 0 4px; color: #ff9a8a; font-size: 19px; line-height: 1.1; }
+.chapter-actions { display: flex; justify-content: space-between; gap: 10px; }
+.chapter-end.finished .intro-stage { filter: brightness(.16); }
+.chapter-card { position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 20px 110px; text-align: center; }
+.chapter-kicker { margin: 0; color: #F2BF4C; font-size: 26px; line-height: 1.1; }
+.chapter-hero-name { margin: 8px 0 0; max-width: 100%; color: #FFF6DE; font-size: clamp(44px, 15vw, 88px); font-weight: 400; line-height: .95; text-shadow: 0 4px 0 #17060a, 0 0 26px rgba(242,191,76,.7); overflow-wrap: anywhere; }
+.chapter-stats { width: min(300px, 82vw); margin: 22px 0; }
+.chapter-stats div { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(169,133,71,.5); font-size: 22px; line-height: 1.1; }
+.chapter-stats dt { color: #c9b18a; }
+.chapter-stats dd { margin: 0; color: #F3E6C8; }
+.chapter-note { max-width: 320px; margin: 16px 0 0; color: #c9b18a; font-size: 18px; line-height: 1.2; }
+.chapter-end .intro-next, .chapter-end .intro-skip { min-height: 46px; padding: 0 18px; border-radius: 0; font-size: 20px; }

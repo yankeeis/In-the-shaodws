@@ -44,9 +44,9 @@ Eiga: Miestas > zona > mini bosas > bosas > kibirkštis į Lempą > miestas atgy
 | 24 | Sargų eilė | Taroth šešėlis | nugalėk 5 Shotar ir 5 Tarnash | 1200 / 800 | Veinash | 17 | užduotį 25 |
 | 25 | Šviesos rijikas | Ilme | uždek 5 fakelus, nugalėk Oruzi | 1700 / 1100 / legendinis daiktas | Veinash | 18 | užduotį 26 |
 | 26 | Lempos kambarys | Ilme | surink 3 sargų ženklus | 1200 / 900 | Veinash | 19 | užduotį 27 |
-| 27 | Tavo vardas | niekas | nugalėk Shovei, pasirink pabaigą | 1500 / 2000 | Veinash | 20 | pabaigą A arba B |
+| 27 | Tavo vardas | niekas | nugalėk Shovei, grįžk į Orutar ir pasakyk Taroth savo vardą | 1500 / 2000 | Veinash | 20 | pirmo skyriaus pabaigą |
 
-Pabaiga A: atsiimi vardą, jį įvedi pats, Lempa silpna, Ilme blėsta. Pabaiga B: atiduodi vardą Lempai, miestas išgelbėtas, tavęs neprisimena niekas, Taroth vėl klausia vardo.
+Pirmo skyriaus pabaiga (įgyvendinta): nugalėjus Shovei herojus grįžta į Orutar, pasikalba su Taroth, žaidėjas įveda savo vardą, Lempa suliepsnoja. Pratęsimo promptas – `docs/skyrius-2-promptas.md`.
 
 ## Šalutinės užduotys
 

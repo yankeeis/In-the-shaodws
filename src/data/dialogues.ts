@@ -65,6 +65,11 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Aš tave pažinojau. Vardo neprisimena niekas, bet tavo žingsnius prie vartų prisimenu.',
     'Dabar kelias į Nashum. Tiltus per pelkę nugriovėm patys, nes iš ten kažkas ėjo. Pataisyk tris — ir eik atsargiai.',
   ],
+  '32:Taroth': [
+    'Grįžai. Ir šešėlis tau iš paskos nebeseka.',
+    'Kai pirmą kartą stovėjai prie šitų vartų, paklausiau tavo vardo. Tylėjai.',
+    'Shovei jo nebeturi. Vadinasi, jis vėl tavo. Klausiu dar kartą.',
+  ],
   '0:Dulkan': ['Pirma pasikalbėk su Taroth prie vartų.'],
   '1:Dulkan': ['Pirma eik pas senolę Orume.'],
 };

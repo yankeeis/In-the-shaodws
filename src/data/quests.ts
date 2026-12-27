@@ -29,7 +29,7 @@ export const QUESTS: readonly QuestDef[] = [
   // Scene interact points only fire 'interact', so object objectives use
   // that event (not 'collect') with these exact targets: kristalas,
   // keltuvas, sklende, tiltas, giesmės dalis, varpo-liezuvis, keliones-plokste,
-  // prisiminimas, fakelas, sargo-zenklas, pabaiga.
+  // prisiminimas, fakelas, sargo-zenklas.
   q('kuo-maitinasi-sviesa', 9, 'Kuo maitinasi šviesa', 'Iškask kristalus Umdul', 'kristalas', 'interact', 6, 150, 120, '', 5, 'Ilme', 'Kibirkštis alkana.'),
   q('akmens-kasejai', 10, 'Akmens kasėjai', 'Nugalėk Dultar', 'dultar', 'kill', 8, 180, 140, 'armor', 6, 'Dulkan', 'Mano brolis dirbo apačioje. Jei turės žiedą, atnešk.'),
   q('balsai-sachtoje', 11, 'Balsai šachtoje', 'Įjunk keltuvus', 'keltuvas', 'interact', 3, 220, 160, '', 7, 'Dulkan', 'Keltuvai stovi, bet kažkas juos vis kviečia.'),
@@ -52,8 +52,8 @@ export const QUESTS: readonly QuestDef[] = [
   q('sviesos-rijikas', 25, 'Šviesos rijikas', 'Nugalėk Oruzi', 'oruzi', 'kill', 1, 1700, 1100, 'legendary', 18, 'Ilme', 'Aš prisiminiau. Tu mano brolis.'),
   q('lempos-kambarys', 26, 'Lempos kambarys', 'Surink sargų ženklus', 'sargo-zenklas', 'interact', 3, 1200, 900, '', 19, 'Ilme', 'Nenoriu, kad už mane mokėtum dar kartą.'),
   q('tavo-vardas-shovei', 27, 'Tavo vardas', 'Nugalėk Shovei', 'shovei', 'kill', 1, 0, 0, '', 20, 'Shovei', 'Pasakyk mano vardą, ir viskas baigsis.', true),
-  q('tavo-vardas', 27, 'Tavo vardas', 'Pasirink pabaigą', 'pabaiga', 'interact', 1, 1500, 2000, '', 20, 'niekas', 'Pasakyk mano vardą, ir viskas baigsis.'),
-  q('tavo-vardas-iveiktas', 27, 'Tavo vardas', 'Istorija baigta – pabaiga pasirinkta, Lempa dega toliau', '', 'talk', 1, 0, 0, '', 20, 'Ilme', 'Pasakyk mano vardą, ir viskas baigsis.'),
+  q('tavo-vardas', 27, 'Tavo vardas', 'Grįžk į Orutar ir pasakyk Taroth savo vardą', 'Taroth', 'talk', 1, 1500, 2000, '', 20, 'Taroth', 'Kai pirmą kartą atėjai, paklausiau tavo vardo. Tylėjai.'),
+  q('tavo-vardas-iveiktas', 27, 'Tavo vardas', 'Pirmas skyrius baigtas – Lempa vėl dega', '', 'talk', 1, 0, 0, '', 20, 'niekas', 'Lempa vėl dega.'),
 ];
 export const QUEST_DONE_STAGE = QUESTS.length - 1;
 // Zone gates: a zone opens once the previous zone's boss quest is done,

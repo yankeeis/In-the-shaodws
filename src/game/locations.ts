@@ -218,7 +218,7 @@ export const BOSS_LOCATIONS: readonly BossLocationDef[] = [
     requirementText: 'uždek 5 fakelus („Šviesos rijikas“)', unlocksText: 'Shovei lokacija' },
   { kind: 'shovei', name: 'Shovei', mini: false, arenaFromX: 14880, arenaToX: 15400,
     requiredStage: 31, requiredLevel: 19, requiresDefeated: 'oruzi',
-    requirementText: 'nugalėk Oruzi ir surink sargų ženklus („Lempos kambarys“)', unlocksText: 'pabaiga' },
+    requirementText: 'nugalėk Oruzi ir surink sargų ženklus („Lempos kambarys“)', unlocksText: 'tavo vardą' },
 ];
 
 export const bossLocationFor = (kind: string): BossLocationDef | undefined =>

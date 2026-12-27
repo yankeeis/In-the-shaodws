@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, endingSprite, interactVisible, interactiveFile, oreDisplaySize, secretSprite } from '../src/game/interactives';
+import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, interactVisible, interactiveFile, oreDisplaySize, secretSprite } from '../src/game/interactives';
 import { QUESTS } from '../src/data/quests';
 describe('interactive sprite pack', () => {
   it('has a generated PNG for every sprite', () => {
@@ -14,7 +14,6 @@ describe('interactive sprite pack', () => {
     expect(INTERACT_SPRITES['sklende']!.before).not.toBe(INTERACT_SPRITES['sklende']!.after);
     expect(INTERACT_SPRITES['tiltas']!.before).not.toBe(INTERACT_SPRITES['tiltas']!.after);
     expect(INTERACT_SPRITES['fakelas']!.before).not.toBe(INTERACT_SPRITES['fakelas']!.after);
-    expect(endingSprite(15230)).toBe('lamp-weak'); expect(endingSprite(15330)).toBe('lamp-bright');
     for (const [name] of WORLD_PROPS) expect(INTERACTIVE_SPRITES).toContain(name);
     expect(secretSprite(0)).toBe('well');
   });

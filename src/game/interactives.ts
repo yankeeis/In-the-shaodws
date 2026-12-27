@@ -32,13 +32,10 @@ export const INTERACT_SPRITES: Readonly<Record<string, InteractSpriteDef>> = {
   prisiminimas: { before: 'memory', after: null, height: 44 },
   fakelas: { before: 'torch-unlit', after: 'torch-lit', height: 68 },
   'sargo-zenklas': { before: 'guardian-sign', after: null, height: 54 },
-  pabaiga: { before: 'lamp-weak', after: 'lamp-weak', height: 88 },
   // Sap trees: quest objects for the 'gyvi-sakai' COLLECT quest — they
   // appear only while that quest is active (see interactVisible).
   sakai: { before: 'sap-tree', after: null, height: 50 },
 };
-/** The two ending lamps: A (weak) at the first point, B (bright) at the second. */
-export const endingSprite = (x: number): InteractiveSprite => (x < 15280 ? 'lamp-weak' : 'lamp-bright');
 /** Secret-place marker sprite per location (rotates through the pack). */
 export const SECRET_SPRITES: readonly InteractiveSprite[] = [
   'well', 'secret-runes', 'name-tablet', 'sluice-wheel', 'chest', 'secret-door',
@@ -68,11 +65,8 @@ export const PROP_HEIGHTS: Readonly<Record<InteractiveSprite, number>> = {
 export const interactVisible = (
   target: string, done: boolean, questTarget: string | undefined, questEvent: string | undefined,
 ): boolean => {
-  if (!done) {
-    return questTarget === target
-      && (questEvent === 'interact' || (target === 'sakai' && questEvent === 'collect'));
-  }
-  return target === 'pabaiga';
+  return !done && questTarget === target
+    && (questEvent === 'interact' || (target === 'sakai' && questEvent === 'collect'));
 };
 
 /**

@@ -15,7 +15,6 @@ describe('every interact quest can be finished', () => {
   it('no quest object is hidden inside a boss arena', () => {
     expect(objects.length).toBeGreaterThan(30);
     for (const { target, x } of objects) {
-      if (target === 'pabaiga') continue;
       const inside = BOSS_LOCATIONS.find((gate) => x >= gate.arenaFromX && x <= gate.arenaToX);
       expect(inside, `${target} ${x}`).toBeUndefined();
     }

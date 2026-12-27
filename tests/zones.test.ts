@@ -91,7 +91,7 @@ describe('quests 9-27', () => {
     expect(QUESTS.filter((q) => !q.subStep && q.id !== 'tavo-vardas-iveiktas').map((q) => q.n))
       .toEqual(Array.from({ length: 27 }, (_, i) => i + 1));
     expect(QUESTS[QUEST_DONE_STAGE]?.id).toBe('tavo-vardas-iveiktas');
-    expect(QUESTS[QUEST_DONE_STAGE]?.label).toContain('pabaiga');
+    expect(QUESTS[QUEST_DONE_STAGE]?.label).toContain('Pirmas skyrius baigtas');
   });
   it('flow rewards/items for quests 9-27 exact, subSteps rewardless', () => {
     const main = QUESTS.filter((q) => q.n >= 9 && !q.subStep && q.id !== 'tavo-vardas-iveiktas');
@@ -119,7 +119,6 @@ describe('quests 9-27', () => {
       ['keturi-prisiminimai', 'prisiminimas', 4],
       ['sviesos-rijikas-fakelai', 'fakelas', 5],
       ['lempos-kambarys', 'sargo-zenklas', 3],
-      ['tavo-vardas', 'pabaiga', 1],
     ];
     for (const [id, target, total] of objects) {
       expect(byId(id)).toMatchObject({ event: 'interact', target, total });
@@ -192,10 +191,10 @@ describe('quests 9-27', () => {
     ev('interact', 'fakelas', 5);
     ev('kill', 'oruzi');
     ev('interact', 'sargo-zenklas', 3);
-    ev('interact', 'pabaiga'); // before Shovei: does not count
+    ev('talk', 'Taroth'); // before Shovei: does not count
     expect(QUESTS[state.stage]?.id).toBe('tavo-vardas-shovei');
     ev('kill', 'shovei');
-    ev('interact', 'pabaiga');
+    ev('talk', 'Taroth');
     expect(state.stage).toBe(QUEST_DONE_STAGE);
     expect(questQueue(state.stage, state.progress, state.pending)).toEqual([]);
     expect(state.claimed).toHaveLength(27); // 8 Shoketh + 19 quests 9-27
