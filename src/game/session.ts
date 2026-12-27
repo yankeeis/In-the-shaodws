@@ -56,6 +56,8 @@ export const loadSession = (defaultHeroX: number, now: number = Date.now()): Ses
   return session;
 };
 
+export const forgetSession = (): void => { session = null; };
+
 export const currentSession = (): Session | null => session;
 
 export const saveSession = (now: number = Date.now()): void => {

@@ -788,3 +788,14 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .chapter-stats dd { margin: 0; color: #F3E6C8; }
 .chapter-note { max-width: 320px; margin: 16px 0 0; color: #c9b18a; font-size: 18px; line-height: 1.2; }
 .chapter-end .intro-next, .chapter-end .intro-skip { min-height: 46px; padding: 0 18px; border-radius: 0; font-size: 20px; }
+
+.menu-extra { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.btn-chapters { flex: none; min-height: 34px; padding: 2px 18px; background: rgba(8,10,24,.85); border: 1px solid #a87c2a; color: #ffe9b0; font: 19px/1.2 "Jersey 10", sans-serif; }
+.menu-sheet-body { max-height: 66dvh; overflow-y: auto; }
+.chapters-title { margin: 12px 0 8px; color: #F2BF4C; font-size: 24px; font-weight: 400; line-height: 1.1; }
+.chapters-row { display: flex; flex-direction: column; gap: 8px; }
+.chapters-row .small-button, .chapters-restore { width: 100%; min-height: 44px; }
+.chapters-restore { margin-top: 16px; }
+.chapters-name { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; background: #0e0a10; border: 2px solid #A98547; border-radius: 0; color: #FFF6DE; font: 21px "Jersey 10", sans-serif; user-select: text; -webkit-user-select: text; }
+.chapters-error { min-height: 20px; margin: 4px 0; color: #ff9a8a; font-size: 18px; line-height: 1.1; }
+.chapters-note { margin: 14px 0 0; color: #c9b18a; font-size: 17px; line-height: 1.2; }

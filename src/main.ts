@@ -6,6 +6,7 @@ import { Zone1Scene } from './scenes/zone1-scene';
 import { TitleScene, VillageScene } from './scenes/title-village';
 import { initSound, toggleMute } from './audio/sound';
 import { loadSettings, onSettingsChange } from './game/settings';
+import { startCloudSave } from './game/cloud-save';
 import { installErrorHandler, showLoading, showToast } from './ui/polish';
 import { lt } from './locale/lt';
 
@@ -21,7 +22,6 @@ showLoading(0.05);
 const syncMotionClass = (): void => {
   document.body.classList.toggle('reduced-motion', loadSettings().reducedMotion);
 };
-syncMotionClass();
 onSettingsChange(syncMotionClass);
 
 window.addEventListener('keydown', (event) => {
@@ -33,6 +33,7 @@ window.addEventListener('keydown', (event) => {
 });
 
 const start = (): void => {
+  syncMotionClass();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: app,
@@ -54,11 +55,10 @@ const start = (): void => {
   }
 };
 
-if (document.fonts) {
-  void document.fonts.load('24px "Jersey 10"', 'ąčęėįšųūžĄČĘĖĮŠŲŪŽ').then(start, start);
-} else {
-  start();
-}
+const fontsReady = document.fonts
+  ? document.fonts.load('24px "Jersey 10"', 'ąčęėįšųūžĄČĘĖĮŠŲŪŽ').catch(() => undefined)
+  : Promise.resolve();
+void Promise.all([fontsReady, startCloudSave()]).then(start);
 
 // PWA: offline shell + runtime asset cache. Production only, so the dev
 // server is never served stale files. Requires HTTPS or localhost.

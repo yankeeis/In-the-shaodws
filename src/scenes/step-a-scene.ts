@@ -363,6 +363,9 @@ export class StepAScene extends Phaser.Scene {
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
+    const spawn = locationById(window.localStorage.getItem(`${SAVE_KEY}-spawn`) ?? '');
+    window.localStorage.removeItem(`${SAVE_KEY}-spawn`);
+    if (spawn && spawn.id !== 'orutar') { this.heroX = spawn.spawnX; this.heroY = groundAt(this.heroX); }
     this.waves = []; this.lastSkill = { index: -1, at: -100000 };
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
     this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);

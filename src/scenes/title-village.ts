@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { createPlayer, emptyKillsByType, ensureClassWeapon } from '../game/logic';
 import type { HeroClass } from '../game/logic';
-import { loadSession, replacePlayer, saveSession } from '../game/session';
+import { forgetSession, loadSession, replacePlayer, saveSession } from '../game/session';
 import { RECIPES, makeGear } from '../game/items';
 import { availableQuest, canCraft, pinnedMissing, readyQuest } from '../game/progression';
 import { TabsUi, resourceLabel, showSessionNotice, showWelcomeBack } from '../ui/panels';
@@ -15,7 +15,11 @@ import { SKILLS } from '../game/skills';
 import { skillIconHtml } from '../game/skill-sprites';
 import { setMood, sfx } from '../audio/sound';
 import { loadSettings, updateSettings } from '../game/settings';
-import { gameSaveKeys, resetGameSave } from '../game/reset';
+import { clearGameSave, gameSaveKeys, resetGameSave, writeSaveEntries } from '../game/reset';
+import { checkpointEntries } from '../game/checkpoints';
+import { pushCloudSave } from '../game/cloud-save';
+import { backupCurrent, hasProgress, readBackup, restoreSave, snapshotSave } from '../game/save-sync';
+import { buildChapters } from '../ui/chapters';
 import { showIntro } from '../ui/intro';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
 import { CLASS_TINT, HERO_SCALE, loadHero, makeHeroAnims, makeHeroSprite } from './hero-sprite';
@@ -164,7 +168,8 @@ export class TitleScene extends Phaser.Scene {
         <div class="class-note"></div>
         <button type="button" class="btn-play"><span>${lt.playPlaque}</span></button>
         ${hasSave ? `<button type="button" class="btn-continue">${lt.continueFight}</button>` : ''}
-        ${hasSave ? `<button type="button" class="btn-new-game">${lt.newGame}</button>` : ''}
+        <div class="menu-extra"><button type="button" class="btn-chapters">Skyriai</button>
+        ${hasSave ? `<button type="button" class="btn-new-game">${lt.newGame}</button>` : ''}</div>
         <nav class="menu-bottom-bar">
           <button type="button" data-menu="settings"><b>⚙</b><span>${lt.menuSettings}</span></button>
           <button type="button" data-menu="records"><b>♛</b><span>${lt.menuRecords}</span></button>
@@ -243,8 +248,10 @@ export class TitleScene extends Phaser.Scene {
         newGameButton.classList.add('armed');
         return;
       }
+      backupCurrent(window.localStorage);
       resetGameSave();
       replacePlayer(createPlayer(240));
+      void pushCloudSave();
       this.scene.restart();
     });
     const sheet = overlay.querySelector<HTMLDivElement>('.menu-sheet');
@@ -261,6 +268,36 @@ export class TitleScene extends Phaser.Scene {
       build(sheetBody);
       sheet.classList.remove('hidden');
     };
+    overlay.querySelector<HTMLButtonElement>('.btn-chapters')?.addEventListener('click', () => {
+      sfx('click');
+      openSheet('Skyriai', (body) => buildChapters(body, {
+        hasSave: hasProgress(snapshotSave(window.localStorage)),
+        onStart: (checkpoint, heroName) => {
+          sfx('door');
+          const heroClass = player.heroClass;
+          const entries = checkpointEntries(checkpoint, heroName);
+          backupCurrent(window.localStorage);
+          clearGameSave(window.localStorage);
+          writeSaveEntries(window.localStorage, entries);
+          const fresh = createPlayer(240);
+          fresh.heroClass = heroClass;
+          ensureClassWeapon(fresh);
+          replacePlayer(fresh);
+          updateSettings({ seenIntro: true });
+          if (entries.length === 0) showIntro(parent, () => this.scene.start('step-a'));
+          else this.scene.start('step-a');
+        },
+        onRestore: () => {
+          const backup = readBackup(window.localStorage);
+          if (!backup) return;
+          sfx('door');
+          backupCurrent(window.localStorage);
+          restoreSave(window.localStorage, backup);
+          forgetSession();
+          this.scene.start('step-a');
+        },
+      }));
+    });
     overlay.querySelectorAll<HTMLButtonElement>('[data-menu]').forEach((button) => {
       button.addEventListener('click', () => {
         sfx('click');
@@ -290,6 +327,7 @@ export class TitleScene extends Phaser.Scene {
                 resetButton.textContent = lt.settingsResetConfirm;
                 return;
               }
+              backupCurrent(window.localStorage);
               resetGameSave();
               replacePlayer(createPlayer(240));
               resetButton.textContent = lt.settingsResetDone;
