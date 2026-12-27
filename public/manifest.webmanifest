@@ -1,0 +1,17 @@
+{
+  "name": "In the Shadows",
+  "short_name": "Shadows",
+  "description": "Tamsus idle veiksmo RPG – kaimas, Saulėlydžio miškas, urvas ir trys bosai, įveikiami tik rankiniu būdu.",
+  "lang": "lt",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b0714",
+  "theme_color": "#0b0714",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

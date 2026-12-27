@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+dist-demo/
+dist-demo2/
+dist-demo3/
+dist-final/

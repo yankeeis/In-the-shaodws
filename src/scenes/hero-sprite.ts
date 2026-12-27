@@ -1,0 +1,117 @@
+import Phaser from 'phaser';
+
+export type HeroKind = 'assassin' | 'archer' | 'mage';
+export const HERO_FRAME_W = 112;
+export const HERO_FRAME_H = 72;
+export const HERO_ORIGIN_X = 48 / 112;
+export const HERO_ORIGIN_Y = 66 / 72;
+export const HERO_KEY = 'assassin-idle';
+export const HERO_SCALE = 2;
+export const HERO_TINT = 0xffffff;
+export const CLASS_TINT: Readonly<Record<'assassin' | 'mage' | 'archer', number>> = {
+  assassin: 0xffffff,
+  mage: 0xffffff,
+  archer: 0xffffff,
+};
+
+const STRIPS: readonly (readonly [string, string])[] = [
+  ['assassin-idle', 'assassin_idle.png'],
+  ['assassin-run', 'assassin_run.png'],
+  ['assassin-attack', 'assassin_attack.png'],
+  ['archer-idle', 'archer_idle.png'],
+  ['archer-run', 'archer_run.png'],
+  ['archer-attack', 'archer_attack.png'],
+  ['archer-release', 'archer_release.png'],
+  ['mage-idle', 'mage_idle.png'],
+  ['mage-run', 'mage_run.png'],
+  ['mage-attack', 'mage_attack.png'],
+];
+
+export const loadHero = (scene: Phaser.Scene): void => {
+  for (const [key, file] of STRIPS) {
+    if (!scene.textures.exists(key)) {
+      scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: HERO_FRAME_W, frameHeight: HERO_FRAME_H });
+    }
+  }
+};
+
+export const makeHeroAnims = (scene: Phaser.Scene): void => {
+  const defs: readonly { key: string; sheet: string; frames: number; frameRate: number; repeat: number }[] = [
+    { key: 'assassin-idle', sheet: 'assassin-idle', frames: 6, frameRate: 6, repeat: -1 },
+    { key: 'assassin-run', sheet: 'assassin-run', frames: 6, frameRate: 12, repeat: -1 },
+    { key: 'assassin-attack', sheet: 'assassin-attack', frames: 6, frameRate: 16, repeat: 0 },
+    { key: 'archer-idle', sheet: 'archer-idle', frames: 6, frameRate: 6, repeat: -1 },
+    { key: 'archer-run', sheet: 'archer-run', frames: 6, frameRate: 12, repeat: -1 },
+    { key: 'archer-attack', sheet: 'archer-attack', frames: 6, frameRate: 16, repeat: 0 },
+    { key: 'archer-release', sheet: 'archer-release', frames: 1, frameRate: 16, repeat: 0 },
+    { key: 'mage-idle', sheet: 'mage-idle', frames: 6, frameRate: 6, repeat: -1 },
+    { key: 'mage-run', sheet: 'mage-run', frames: 6, frameRate: 12, repeat: -1 },
+    { key: 'mage-attack', sheet: 'mage-attack', frames: 6, frameRate: 16, repeat: 0 },
+    { key: 'hooded-hero-idle', sheet: 'assassin-idle', frames: 6, frameRate: 6, repeat: -1 },
+    { key: 'hooded-hero-walk', sheet: 'assassin-run', frames: 6, frameRate: 12, repeat: -1 },
+    { key: 'hooded-hero-run', sheet: 'assassin-run', frames: 6, frameRate: 12, repeat: -1 },
+    { key: 'hooded-hero-attack', sheet: 'assassin-attack', frames: 6, frameRate: 16, repeat: 0 },
+    { key: 'hooded-hero-die', sheet: 'assassin-idle', frames: 6, frameRate: 6, repeat: 0 },
+  ];
+  for (const def of defs) {
+    if (!scene.anims.exists(def.key)) {
+      scene.anims.create({
+        key: def.key,
+        frames: scene.anims.generateFrameNumbers(def.sheet, { start: 0, end: def.frames - 1 }),
+        frameRate: def.frameRate,
+        repeat: def.repeat,
+      });
+    }
+  }
+  for (const kind of ['assassin', 'archer', 'mage'] as const) {
+    const key = `${kind}-jump`;
+    if (!scene.anims.exists(key)) {
+      scene.anims.create({ key, frames: [{ key: `${kind}-run`, frame: kind === 'archer' ? 3 : 1 }], frameRate: 1, repeat: 0 });
+    }
+  }
+};
+
+export const makeHeroSprite = (scene: Phaser.Scene, x: number, y: number, scale: number = HERO_SCALE, tint: number = HERO_TINT, kind: HeroKind = 'assassin'): Phaser.GameObjects.Sprite => {
+  const sprite = scene.add.sprite(x, y, `${kind}-idle`);
+  sprite.setOrigin(HERO_ORIGIN_X, HERO_ORIGIN_Y).setScale(Math.max(1, Math.round(scale))).setTint(tint);
+  sprite.play(`${kind}-idle`);
+  return sprite;
+};
+
+export type WeaponClass = 'assassin' | 'mage' | 'archer';
+
+export const makeWeaponGraphics = (scene: Phaser.Scene, heroClass: WeaponClass): Phaser.GameObjects.Graphics => {
+  const weapon = scene.add.graphics();
+  if (heroClass === 'archer') {
+    weapon.lineStyle(5, 0x6b4a2c, 1);
+    weapon.beginPath();
+    weapon.arc(6, 0, 34, -1.25, 1.25, false);
+    weapon.strokePath();
+    weapon.lineStyle(3, 0xd8c49a, 1);
+    weapon.lineBetween(-14, 0, 44, 0);
+    weapon.fillStyle(0xdfe8f2, 1);
+    weapon.fillTriangle(44, -4, 44, 4, 56, 0);
+  } else if (heroClass === 'mage') {
+    weapon.lineStyle(6, 0x4a2e4c, 1);
+    weapon.lineBetween(-18, 30, 26, -34);
+    weapon.fillStyle(0xc9a8ff, 1);
+    weapon.fillCircle(30, -40, 10);
+  } else {
+    weapon.fillStyle(0xdfe8f2, 1);
+    weapon.fillTriangle(0, -3, 54, 0, 0, 4);
+    weapon.fillStyle(0xF2BF4C, 1);
+    weapon.fillRect(-3, -9, 5, 18);
+    weapon.fillStyle(0x4a2e1c, 1);
+    weapon.fillRect(-15, -3, 12, 6);
+  }
+  weapon.setPosition(16, -46);
+  weapon.setRotation(heroClass === 'assassin' ? 0.55 : 0);
+  return weapon;
+};
+
+export const weaponIdleRotation = (heroClass: WeaponClass, time: number): number =>
+  heroClass === 'assassin'
+    ? 0.55 + Math.sin(time / 420) * 0.06
+    : heroClass === 'archer'
+      ? Math.sin(time / 520) * 0.05
+      : Math.sin(time / 460) * 0.07;

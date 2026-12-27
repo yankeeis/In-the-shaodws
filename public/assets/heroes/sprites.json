@@ -1,0 +1,90 @@
+{
+ "frameWidth": 112,
+ "frameHeight": 72,
+ "origin": {
+  "x": 48,
+  "y": 66
+ },
+ "facing": "right",
+ "scale": "integer only, nearest neighbour",
+ "assassin": {
+  "idle": {
+   "file": "assassin_idle.png",
+   "frames": 6,
+   "fps": 6,
+   "loop": true
+  },
+  "run": {
+   "file": "assassin_run.png",
+   "frames": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "attack": {
+   "file": "assassin_attack.png",
+   "frames": 6,
+   "fps": 16,
+   "loop": false
+  }
+ },
+ "archer": {
+  "idle": {
+   "file": "archer_idle.png",
+   "frames": 6,
+   "fps": 6,
+   "loop": true
+  },
+  "run": {
+   "file": "archer_run.png",
+   "frames": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "attack": {
+   "file": "archer_attack.png",
+   "frames": 6,
+   "fps": 16,
+   "loop": false
+  },
+  "release": {
+   "file": "archer_release.png",
+   "frames": 1,
+   "fps": 16,
+   "loop": false
+  }
+ },
+ "jumpFrames": {
+  "assassin": {
+   "up": "run[1]",
+   "down": "run[5]"
+  },
+  "archer": {
+   "up": "run[3]",
+   "down": "run[5]"
+  },
+  "mage": {
+   "up": "run[1]",
+   "down": "run[5]"
+  }
+ },
+ "mage": {
+  "idle": {
+   "file": "mage_idle.png",
+   "frames": 6,
+   "fps": 6,
+   "loop": true
+  },
+  "run": {
+   "file": "mage_run.png",
+   "frames": 6,
+   "fps": 12,
+   "loop": true
+  },
+  "attack": {
+   "file": "mage_attack.png",
+   "frames": 6,
+   "fps": 16,
+   "loop": false
+  }
+ }
+}

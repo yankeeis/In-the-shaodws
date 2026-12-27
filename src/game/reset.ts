@@ -1,0 +1,35 @@
+import { SETTINGS_KEY, updateSettings } from './settings';
+
+// New game / reset: the real progress (level, XP, gold, quests, talents,
+// gear, ore) lives under many 'in-the-shadows-step-a-v1-*' keys plus the
+// older session save, so deleting one key left the levels in place.
+// Sweep every game key by prefix — including ones added later — and keep
+// only player settings (sound, reduced motion). seenIntro is cleared so
+// a fresh start shows the intro again.
+export const GAME_KEY_PREFIX = 'in-the-shadows-';
+
+export interface KeyValueStorage {
+  readonly length: number;
+  key(index: number): string | null;
+  removeItem(key: string): void;
+}
+
+export const gameSaveKeys = (storage: KeyValueStorage): string[] => {
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key && key.startsWith(GAME_KEY_PREFIX) && key !== SETTINGS_KEY) keys.push(key);
+  }
+  return keys;
+};
+
+export const clearGameSave = (storage: KeyValueStorage): string[] => {
+  const removed = gameSaveKeys(storage);
+  for (const key of removed) storage.removeItem(key);
+  return removed;
+};
+
+export const resetGameSave = (): void => {
+  clearGameSave(window.localStorage);
+  updateSettings({ seenIntro: false });
+};
