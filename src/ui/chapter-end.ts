@@ -70,7 +70,7 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
       <h1 class="chapter-hero-name"></h1>
       <dl class="chapter-stats"></dl>
       <button type="button" class="intro-next">Grįžti į Orutar</button>
-      <p class="chapter-note">Istorija bus tęsiama. Kol kas gali medžioti, stiprėti ir baigti šalutines užduotis.</p>`;
+      <p class="chapter-note">Kai būsi pasiruošęs, grįžk prie vartų. Ten kažkas stovi.</p>`;
     const title = card.querySelector('.chapter-hero-name');
     if (title) title.textContent = name;
     const list = card.querySelector('.chapter-stats');

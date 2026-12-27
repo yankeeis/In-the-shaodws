@@ -12,9 +12,10 @@ import type { HeroKind } from './hero-sprite';
 import { CAST_ORIGIN, SkillFxLayer, castAnimKey, fxKey, isCastTexture, loadSkillFx, makeSkillFxAnims } from './skill-fx';
 import type { FxPoint } from './skill-fx';
 import { loadSession, saveSession } from '../game/session';
-import { BAG_CAPACITY, QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, parseQuestItems, questBarLabel, questQueue, QUEST_DONE_STAGE, reconcileQuestInteractProgress, recordQuestEvent, sideQuestHint } from '../data/quests';
+import { BAG_CAPACITY, QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, parseQuestItems, questBarLabel, questQueue, QUEST_DONE_STAGE, CHAPTER_TWO_STAGE, NAME_STAGE, VEIKAI_STAGE, reconcileQuestInteractProgress, recordQuestEvent, sideQuestHint } from '../data/quests';
 import type { QuestEventType } from '../data/quests';
-import { DIALOGUES, NPCS, QUEST_DIALOGUES, dialogueLinesFor } from '../data/dialogues';
+import { DIALOGUES, NPCS, QUEST_DIALOGUES, dialogueLinesFor, dialogueLine, npcPresent } from '../data/dialogues';
+import type { NpcDef } from '../data/dialogues';
 import { ENEMIES } from '../data/enemies';
 import { SIDE_QUESTS, acceptSide, claimGlobal, claimSide, emptyCodex, globalTiers, inferCodex, parseCodex, randomNpcLine, recordCodexKill, recordSeen, recordSideMine, sideStatus } from '../game/codex-quests';
 import type { CodexQuestState } from '../game/codex-quests';
@@ -54,9 +55,18 @@ import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
-const WORLD_W = 15400;
-const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei'] as const;
-const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei']);
+const WORLD_W = 19500;
+const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei','umrenzi','renilk','saltar','tarren'] as const;
+const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei','tarren']);
+const VEIKAI_HOUSES = [['a', 15504], ['b', 15715], ['c', 15952], ['a', 16166], ['b', 16377], ['a', 16588]] as const;
+const HOUSE_WINDOWS = {
+  a: { width: 168, height: 183, windows: [[93, 53, 23, 30]] },
+  b: { width: 210, height: 244, windows: [[81, 108, 20, 27], [156, 108, 20, 27], [129, 188, 23, 30]] },
+  c: { width: 221, height: 183, windows: [[76, 36, 20, 27], [166, 36, 20, 27], [82, 125, 53, 42]] },
+} as const;
+const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
+const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
+interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean }
 const BOSS_KINDS: ReadonlySet<string> = new Set(BOSS_LOCATIONS.map((gate) => gate.kind));
 const zoneAt = (x: number): { id: string; name: string; subtitle: string; tint: number; ground: number; stone: number; hazeAlpha: number; location: LocationDef } => {
   const location = locationAt(x);
@@ -122,12 +132,12 @@ interface Enemy {
   bossMode: string; bossModeAt: number; phase2: boolean; chargeDir: number; chargeHit: boolean; lanternAt: number; chopHit: number; chopReady: number;
   homeX: number; x: number; hp: number; maxHp: number;
   damage: number; gold: number; attackAt: number; respawnAt: number; alive: boolean; deathAt: number;
-  marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; provokedUntil: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
+  marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; provokedUntil: number; hookAt: number; sunk: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
   node: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; hpBar: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text | null;
 }
 interface Ore { x: number; hp: number; maxHp: number; respawnAt: number; shakeUntil: number; node: Phaser.GameObjects.Image; crack: Phaser.GameObjects.Graphics; }
-interface Npc { x: number; name: string; line: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; }
+interface Npc { x: number; name: string; fromStage: number | undefined; untilStage: number | undefined; line: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; }
 interface InteractPoint { x: number; target: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; img: Phaser.GameObjects.Image | null; done: boolean; line: string; respawnAt?: number | undefined; fadeUntil?: number | undefined }
 
 // Stone tiers: [fromX, toX, topOffset] — negative is higher. Village flat at left.
@@ -136,7 +146,8 @@ const TIERS: readonly (readonly [number, number, number])[] = [
   [1760, 2140, 0], [2140, 2400, -44], [2400, 2680, -88], [2680, 2980, -44], [2980, 4600, 0],
   [4600, 5400, 0], [5400, 5660, -38], [5660, 5920, -76], [5920, 8200, 0],
   [8200, 9000, 0], [9000, 9260, -34], [9260, 9520, -68], [9520, 11800, 0],
-  [11800, 12600, 0], [12600, 12860, -38], [12860, 13120, -76], [13120, WORLD_W, 0],
+  [11800, 12600, 0], [12600, 12860, -38], [12860, 13120, -76], [13120, 17100, 0],
+  [17100, 17380, -36], [17380, 17620, -68], [17620, WORLD_W, 0],
 ];
 // Tier changes are ramps, not steps: the top eases over 110px centred on
 // each boundary, so the drawn ground, hero, enemies and props all follow
@@ -279,6 +290,10 @@ export class StepAScene extends Phaser.Scene {
   private zoneId = '';
   private swallowedUntil = 0;
   private heroName = '';
+  private waves: SoundWave[] = [];
+  private lastSkill = { index: -1, at: -100000 };
+  private chapterGfx!: Phaser.GameObjects.Graphics;
+  private keeper = { smith: 'Dulkan', elixirs: 'Ziveth' };
   private hazard = { x: 0, until: 0 };
   private heroSlowUntil = 0;
   private lastLevelBanner: { title: string; lines: string[] } | null = null;
@@ -288,7 +303,7 @@ export class StepAScene extends Phaser.Scene {
   preload(): void {
     trackSceneLoading(this);
     loadHero(this);
-    for (const key of ['town-bearded-idle', 'town-woman-idle']) {
+    for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       if (this.textures.exists(key)) continue;
       const sheet = sheetByKey(key);
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
@@ -297,6 +312,7 @@ export class StepAScene extends Phaser.Scene {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 72 });
     }
+    for (const name of VEIKAI_PEOPLE) if (!this.textures.exists(`${name}-idle`)) this.load.spritesheet(`${name}-idle`, `assets/stage1/${name}_idle.png`, { frameWidth: 112, frameHeight: 72 });
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 96 });
@@ -324,9 +340,11 @@ export class StepAScene extends Phaser.Scene {
     loadSkillFx(this);
     for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
     if (!this.textures.exists('orutar-sky')) this.load.image('orutar-sky', 'assets/orutar-sky-faded.webp');
+    for (const name of ['back', 'middle', 'near']) if (!this.textures.exists(`renum-${name}`)) this.load.image(`renum-${name}`, `assets/renum/${name}.png`);
+    for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
     for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
-    for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard']) {
+    for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
       if (!this.textures.exists(key)) this.load.image(key, encodeURI(imageByKey(key).file));
     }
   }
@@ -343,6 +361,8 @@ export class StepAScene extends Phaser.Scene {
     this.codex = inferCodex(parseCodex(window.localStorage.getItem(`${SAVE_KEY}-codex`)), this.questStage, this.questProgress, this.defeatedBosses);
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
+    if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
+    this.waves = []; this.lastSkill = { index: -1, at: -100000 };
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
     this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
     this.charge = idleCharge(); this.comboStep = 0; this.comboAt = -100000; this.veiziStealAt = 0; this.heroSlowUntil = 0; this.lastMoveDir = 0; this.lastCombatAt = -100000;
@@ -388,7 +408,7 @@ export class StepAScene extends Phaser.Scene {
 
   private makeAnims(): void {
     makeHeroAnims(this);
-    for (const key of ['town-bearded-idle', 'town-woman-idle']) {
+    for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       const sheet = sheetByKey(key);
       const columns = Math.floor(sheet.sheetWidth / sheet.frameWidth);
       for (const animation of sheet.animations) {
@@ -401,6 +421,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private makeStage1Anims(): void {
+    for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra', 'taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 12 : 16, repeat: row === 'attack' ? 0 : -1 });
@@ -456,10 +477,16 @@ export class StepAScene extends Phaser.Scene {
       { key: 'bg-cemetery-background', factor: 0.1, alpha: 0.95, zone: 'veinash', sourceHeight: 224, fade: false },
       { key: 'bg-cemetery-mountains', factor: 0.36, alpha: 0.9, zone: 'veinash', sourceHeight: 179, fade: true },
       { key: 'bg-cemetery-graveyard', factor: 0.72, alpha: 1, zone: 'veinash', sourceHeight: 123, fade: true },
+      { key: 'town-background', factor: 0.06, alpha: 1, zone: 'veikai', sourceHeight: 288, fade: false },
+      { key: 'town-middleground', factor: 0.24, alpha: 1, zone: 'veikai', sourceHeight: 288, fade: false },
+      { key: 'renum-back', factor: 0.06, alpha: 1, zone: 'renum', sourceHeight: 240, fade: false },
+      { key: 'renum-middle', factor: 0.28, alpha: 1, zone: 'renum', sourceHeight: 240, fade: false },
+      { key: 'renum-near', factor: 0.55, alpha: 1, zone: 'renum', sourceHeight: 240, fade: false },
     ] as const;
     layerDefs.forEach((def, index) => {
+      const order = layerDefs.slice(0, index).filter((entry) => entry.zone === def.zone).length;
       const sprite = this.add.tileSprite(0, 0, 640, def.sourceHeight, def.fade ? this.fadedLayerKey(def.key) : def.key)
-        .setOrigin(0, 0).setDepth(1 + (index % 4) * 0.2).setAlpha(0);
+        .setOrigin(0, 0).setDepth(1 + order * 0.2).setAlpha(0);
       this.layers.push({ sprite, factor: def.factor, zone: def.zone, sourceHeight: def.sourceHeight, baseAlpha: def.alpha });
     });
     this.horizonHaze = this.add.graphics().setDepth(2.2).setScrollFactor(0);
@@ -470,8 +497,15 @@ export class StepAScene extends Phaser.Scene {
       node.setDisplaySize(Math.round(PROP_HEIGHTS.house * node.width / node.height), PROP_HEIGHTS.house);
       this.houses.push({ node, x });
     }
+    for (const [name, x] of VEIKAI_HOUSES) {
+      this.houses.push({ node: this.add.image(0, 0, `veikai-house-${name}`).setOrigin(0.5, 1).setDepth(3), x });
+    }
+    for (const [name, x] of [['street-lamp', 15600], ['crate-stack', 16080], ['street-lamp', 16060], ['barrel', 16350], ['street-lamp', 16480], ['wagon', 16610]] as const) {
+      this.propNodes.push({ x, node: this.add.image(0, 0, `veikai-${name}`).setOrigin(0.5, 1).setDepth(4) });
+    }
     this.worldGfx = this.add.graphics().setDepth(5);
-    for (const npc of NPCS) this.makeNpc(npc.x, npc.name, DIALOGUES[npc.name]?.[0] ?? '', npc.sheet);
+    this.chapterGfx = this.add.graphics().setDepth(11);
+    for (const npc of NPCS) this.makeNpc(npc, DIALOGUES[npc.name]?.[0] ?? '');
     const houseLines = ['Lova dar šilta. Ant stalo dvi lėkštės — viena neliesta.', 'Ant sienos vardai, pusė jų išblukę kaip dūmai.', 'Vaiko žaislas prie durų. Namuose nieko nėra jau metus.'];
     [240, 600, 920].forEach((x, i) => this.makeInteract(x, 'namas', houseLines[i] ?? '', this.inspectedHouses.includes(x), false));
     const lanternLines = ['Medkirčio žibintas. Viduje pelenai, šalia — šešėlio pėdsakai.', 'Antras žibintas kabo ant šakos. Kažkas jį pakabino jau be rankų.', 'Trečias žibintas dar šiltas. Medkirčiai čia buvo. Nebėra.'];
@@ -486,6 +520,10 @@ export class StepAScene extends Phaser.Scene {
       ['keliones-plokste', 12960, 'Kelionės plokštė atsiliepia. Veinash atrodo kaip Orutar be žmonių.'],
       ...[12400,13200,14000,14380].map((x): readonly [string,number,string] => ['prisiminimas', x, 'Prisiminimas: Ilme serga, tu stovi prie Lempos, sandoris, tamsa.']),
       ...[12600,13000,13400,13800,14200].map((x): readonly [string,number,string] => ['fakelas', x, 'Fakelas dega. Oruzi negali jo praryti.']),
+      ['kriaukle', 16890, '„Grįžk, kol vakarienė šilta.“'],
+      ['kriaukle', 17240, '„Jūra neišdžiūvo. Ji išėjo.“'],
+      ['kriaukle', 17600, '„Aš pirmas čia gyvenau su tavo vardu.“'],
+      ['kriaukle', 17800, 'Girdi savo vardą. Balsas ne tavo.'],
       ...[12800,13600,14400].map((x): readonly [string,number,string] => ['sargo-zenklas', x, 'Sargo ženklas tinka tavo delnui.']),
     ];
     for (const [target, x, line] of zoneObjects) this.makeInteract(x, target, line, this.doneInteracts.includes(`${target}:${x}`), false);
@@ -500,7 +538,7 @@ export class StepAScene extends Phaser.Scene {
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
     this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
-    for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360]) {
+    for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360, 17160, 17700, 18380, 18980]) {
       const node = this.add.image(0, 0, interactiveKey('ore-rock')).setOrigin(0.5, 1).setDepth(6);
       const size = oreDisplaySize(3, 3, node.width, node.height); node.setDisplaySize(size.width, size.height);
       const crack = this.add.graphics().setDepth(7);
@@ -605,7 +643,10 @@ export class StepAScene extends Phaser.Scene {
   private renderLocationSelect(title: string): void {
     if (!this.sheetBody) return;
     const current = locationAt(this.heroX);
-    const rows = travelStatuses(this.progress(), this.reachedLocations).map((status) => {
+    const chapterTwo = this.questStage >= CHAPTER_TWO_STAGE;
+    const rows = travelStatuses(this.progress(), this.reachedLocations)
+      .filter((status) => chapterTwo || status.location.chapter !== 2)
+      .sort((a, b) => (chapterTwo ? (b.location.chapter ?? 1) - (a.location.chapter ?? 1) : 0)).map((status) => {
       const { location } = status;
       const here = location.id === current.id;
       const desc = status.unlocked
@@ -662,11 +703,29 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
+  private sailToVeikai(): void {
+    const veikai = locationById('veikai');
+    if (!veikai || this.transitioning) return;
+    this.auto = false;
+    this.clearControls();
+    if (!this.reachedLocations.includes(veikai.id)) this.reachedLocations.push(veikai.id);
+    sfx('door');
+    this.beginTransition('Veikai', 'laivu ant ratų per išdžiūvusią jūrą', () => {
+      this.heroX = veikai.spawnX; this.heroY = groundAt(this.heroX);
+      this.vy = 0; this.grounded = true; this.facing = 1; this.locationId = '';
+      this.positionWorld(); this.save(); this.refreshUi();
+    });
+  }
+
   private crossEdge(from: LocationDef, direction: 1 | -1): void {
     const target = LOCATIONS[LOCATIONS.indexOf(from) + direction];
     if (!target || this.transitioning) return;
     // Never edge-cross out of a live boss arena into the next zone.
     if (this.bossArena) return;
+    if (direction < 0 && from.walk?.stage === Infinity) {
+      if (this.time.now >= this.bossToastAt) { this.bossToastAt = this.time.now + 3000; this.toast('Į Orutar grįžk per Žemėlapį'); }
+      return;
+    }
     // Walking back into a sub-location whose far end is a boss location:
     // the boss flow decides — locked: stay out with the reason; live and
     // unlocked: its intro/arena; dead: walk in past the grave.
@@ -786,12 +845,12 @@ export class StepAScene extends Phaser.Scene {
       if (!this.bossArena || this.bossArena.kind !== kind || this.transitioning) return;
       this.clearControls();
       sfx('door');
-      const home = kind === 'shovei' ? LOCATIONS[0] : undefined;
+      const home = kind === 'shovei' ? LOCATIONS[0] : kind === 'tarren' ? locationById('veikai') : undefined;
       const place = home ?? locationAt(arena.returnX);
-      this.beginTransition(place.name, home ? 'Shovei nugalėtas · Taroth laukia prie vartų' : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
+      this.beginTransition(place.name, home ? (kind === 'tarren' ? 'Tarren nugalėtas · Bendravardis laukia miesto aikštėje' : 'Shovei nugalėtas · Taroth laukia prie vartų') : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
         this.bossArena = null;
         if (home) this.auto = false;
-        this.heroX = home ? 262 : arena.returnX;
+        this.heroX = home ? (kind === 'tarren' ? 15910 : 262) : arena.returnX;
         this.heroY = groundAt(this.heroX);
         this.vy = 0; this.grounded = true; this.facing = home ? 1 : arena.returnFacing;
         this.locationId = '';
@@ -809,10 +868,12 @@ export class StepAScene extends Phaser.Scene {
     this.locBannerTimer = window.setTimeout(() => this.locBannerNode?.classList.remove('visible'), 2400);
   }
 
-  private makeNpc(x: number, name: string, line: string, sheet: string): void {
+  private makeNpc(def: NpcDef, line: string): void {
+    const { x, name, sheet } = def;
     const shadow = this.add.ellipse(0, 2, 34, 8, 0x000000, 0.4);
-    const stage1 = ['taroth', 'orume', 'ilme'].includes(sheet);
-    const sprite = this.add.sprite(0, 0, stage1 ? `${sheet}-idle` : sheet).setOrigin(stage1 ? 48 / 112 : 0.5, stage1 ? 66 / 72 : 1).setScale(stage1 ? 1 : 1.35);
+    const stage1 = !sheet.startsWith('town-');
+    const sprite = this.add.sprite(0, 0, stage1 ? `${sheet}-idle` : sheet).setOrigin(stage1 ? 48 / 112 : 0.5, stage1 ? 66 / 72 : 1).setScale((stage1 ? 1 : 1.35) * (def.scale ?? 1));
+
     sprite.play(stage1 ? `${sheet}-idle` : `${sheet}-idle`, true);
     const label = this.add.text(0, -72, name, { fontFamily: FONT, fontSize: '15px', color: '#F3E6C8' })
       .setOrigin(0.5, 1).setStroke('#17100c', 4);
@@ -821,7 +882,7 @@ export class StepAScene extends Phaser.Scene {
     const node = this.add.container(0, 0).setDepth(8);
     node.add([shadow, sprite, label, bang]);
     this.tweens.add({ targets: bang, y: -98, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.npcs.push({ x, name, line, node, bang });
+    this.npcs.push({ x, name, fromStage: def.fromStage, untilStage: def.untilStage, line, node, bang });
   }
 
   private makeInteract(x: number, target: string, line: string, done: boolean, _lantern: boolean): void {
@@ -879,7 +940,7 @@ export class StepAScene extends Phaser.Scene {
       bossMode: 'idle', bossModeAt: 0, phase2: false, chargeDir: 1, chargeHit: false, lanternAt: 0, chopHit: 0, chopReady: 0,
       homeX: x, x, hp: maxHp, maxHp, damage: stats.damage,
       gold: opts?.splitChild ? Math.ceil(stats.gold / 2) : stats.gold,
-      marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, provokedUntil: 0, iceBlock: null, markPips,
+      marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, provokedUntil: 0, hookAt: 0, sunk: 0, iceBlock: null, markPips,
       attackAt: 0, respawnAt: 0, alive: true, deathAt: 0, node, sprite, hpBar, label,
     };
     this.enemies.push(enemy);
@@ -969,6 +1030,7 @@ export class StepAScene extends Phaser.Scene {
     const near = this.isFoe(enemy) && Math.abs(dist) < 340 && Math.abs(this.heroY - groundAt(enemy.x)) < 110;
     const arena = enemy.kind === 'kethtar' ? 240 : 320;
     const clampArena = (): void => { enemy.x = gate ? clampBossArenaX(gate, enemy.x) : Phaser.Math.Clamp(enemy.x, enemy.homeX - arena, enemy.homeX + arena); };
+    if (enemy.kind === 'tarren') { this.updateTarren(enemy, time, dt, dist, clampArena); return; }
     if (enemy.kind !== 'kethtar' && enemy.kind !== 'orunash') {
       // Generic zone boss: chase, telegraphed slam/charge, phase 2 faster.
       const phase2 = enemy.hp < enemy.maxHp / 2;
@@ -1165,6 +1227,212 @@ export class StepAScene extends Phaser.Scene {
       enemy.x += dir * enemy.speed * 1.3 * pace * dt; clampArena();
       this.bossPlay(enemy, runKey);
     } else this.bossPlay(enemy, restKey);
+  }
+
+  private updateTarren(enemy: Enemy, time: number, dt: number, dist: number, clampArena: () => void): void {
+    if (this.bossArena?.kind !== 'tarren') return;
+    const dir = Math.sign(dist) || 1;
+    const elapsed = time - enemy.bossModeAt;
+    const enter = (mode: string): void => { enemy.bossMode = mode; enemy.bossModeAt = time; };
+    const live = (): boolean => enemy.alive && this.bossArena?.kind === 'tarren' && this.hp > 0;
+    if (!enemy.phase2 && enemy.hp < enemy.maxHp / 2) {
+      enemy.phase2 = true;
+      this.toast('Tarren: aidas grįžta du kartus!');
+      sfx('bossHit');
+    }
+    if (enemy.bossMode === 'winded') {
+      this.bossPlay(enemy, 'tarren-idle');
+      enemy.sprite.setTint(0x8aa8a0);
+      if (elapsed >= 2000) { enter('idle'); enemy.sprite.clearTint(); this.bossRestPose(enemy); enemy.attackAt = time + 350; }
+      return;
+    }
+    if (enemy.bossMode === 'signal') {
+      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xffe08a : 0xffffff);
+      if (elapsed < 700) return;
+      enter('recover');
+      enemy.sprite.clearTint();
+      enemy.sprite.play('tarren-attack', true);
+      this.bossStrikePose(enemy, dir);
+      const blow = (): void => {
+        if (!live()) return;
+        sfx('bossHit');
+        this.cameras.main.shake(120, 0.004);
+        for (const side of [1, -1] as const) this.waves.push({ x: enemy.x + side * 30, dir: side, until: this.time.now + 1300, damage: enemy.damage, hit: false });
+      };
+      blow();
+      if (enemy.phase2) this.time.delayedCall(620, blow);
+      return;
+    }
+    if (enemy.bossMode === 'echo') {
+      const tint = CLASS_ECHO_TINT[this.heroKind];
+      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? tint : 0xffffff);
+      if (elapsed < (enemy.phase2 ? 2500 : 1600)) return;
+      enter('winded');
+      this.floating(enemy.x, groundAt(enemy.x) - 128, 'Uždusęs!', '#cfe3a8');
+      return;
+    }
+    if (enemy.bossMode === 'planks') {
+      if (elapsed >= 1900) { enter('idle'); enemy.sprite.clearTint(); enemy.attackAt = time + 500; }
+      return;
+    }
+    if (enemy.bossMode === 'recover') {
+      if (elapsed >= (enemy.phase2 ? 1300 : 700)) { enter('idle'); enemy.attackAt = time + 500; }
+      return;
+    }
+    enemy.sprite.setFlipX(dist < 0);
+    if (time >= enemy.attackAt && Math.abs(dist) <= 330) {
+      const step = enemy.chopHit % 3;
+      enemy.chopHit += 1;
+      this.bossWindupPose(enemy, dir);
+      this.bossPlay(enemy, 'tarren-idle');
+      if (step === 0) { enter('signal'); this.floating(enemy.x, groundAt(enemy.x) - 128, 'Signalas – pašok!', '#F2BF4C'); return; }
+      if (step === 1) {
+        enter('echo');
+        const recent = this.lastSkill.index >= 0 && time - this.lastSkill.at < 12000 ? SKILLS[this.heroKind][this.lastSkill.index]?.name : undefined;
+        this.floating(enemy.x, groundAt(enemy.x) - 128, `Aidas: ${recent ?? 'tavo smūgis'}`, '#cfe3ff');
+        this.tarrenEcho(enemy, live);
+        if (enemy.phase2) this.time.delayedCall(950, () => { if (live()) this.tarrenEcho(enemy, live); });
+        return;
+      }
+      enter('planks');
+      this.tarrenPlanks(enemy, live);
+      return;
+    }
+    if (Math.abs(dist) > enemy.attackRange) {
+      enemy.x += dir * enemy.speed * (enemy.phase2 ? 1.5 : 1.2) * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true) * dt;
+      clampArena();
+      this.bossPlay(enemy, 'tarren-run');
+    } else this.bossPlay(enemy, 'tarren-idle');
+  }
+
+  private tarrenEcho(enemy: Enemy, live: () => boolean): void {
+    const x = this.heroX;
+    const tint = CLASS_ECHO_TINT[this.heroKind];
+    this.hazard = { x, until: this.time.now + 1150 };
+    this.fx.groundMark(x, groundAt(x), 62, tint, 1100);
+    this.time.delayedCall(1100, () => {
+      if (!live()) return;
+      this.fx.play('cross', x, groundAt(x) - 30, { scale: 1.3 });
+      this.fx.shards(x, groundAt(x) - 20, [tint, 0xffffff], 16, 60, 420);
+      sfx('fire');
+      if (Math.abs(this.heroX - x) < 62) this.hurtHero(enemy.damage);
+    });
+  }
+
+  private tarrenPlanks(enemy: Enemy, live: () => boolean): void {
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === 'tarren');
+    if (!gate) return;
+    const count = 5;
+    const width = (gate.arenaToX - gate.arenaFromX) / count;
+    this.floating(enemy.x, groundAt(enemy.x) - 128, 'Denis kyla!', '#F2BF4C');
+    for (let i = 0; i < count; i += 1) {
+      const x = gate.arenaFromX + width * (i + 0.5);
+      this.time.delayedCall(i * 170, () => { if (live()) this.fx.groundMark(x, groundAt(x), width / 2, 0xd8a860, 800); });
+      this.time.delayedCall(800 + i * 170, () => {
+        if (!live()) return;
+        this.fx.play('smoke', x, groundAt(x) + 4, { tint: 0xb79a6c });
+        this.fx.shards(x, groundAt(x) - 6, [0x8a6a42, 0x5d452c, 0xc9a56b], 14, 70, 420);
+        sfx('hit');
+        if (Math.abs(this.heroX - x) <= width / 2 && this.heroY > groundAt(this.heroX) - 22) this.hurtHero(Math.round(enemy.damage * 0.7));
+      });
+    }
+  }
+
+  private updateWaves(time: number, dt: number): void {
+    if (!this.bossArena || this.hp <= 0) this.waves = [];
+    for (const wave of this.waves) {
+      wave.x += wave.dir * 330 * dt;
+      if (!wave.hit && Math.abs(wave.x - this.heroX) < 20 && this.heroY > groundAt(this.heroX) - 26) {
+        wave.hit = true;
+        this.hurtHero(wave.damage);
+      }
+    }
+    this.waves = this.waves.filter((wave) => time < wave.until);
+  }
+
+  private updateRenumMob(enemy: Enemy, time: number, dist: number, canFight: boolean): boolean {
+    if (enemy.kind === 'umrenzi') {
+      const surfaced = !canFight || enemy.strikeAt > 0 || Math.abs(dist) <= enemy.attackRange || time < enemy.staggerUntil + 500;
+      this.setSunk(enemy, surfaced ? 0 : 15);
+      if (!surfaced && time >= enemy.lanternAt) {
+        enemy.lanternAt = time + 260;
+        this.fx.play('smoke', enemy.x, groundAt(enemy.x) + 4, { scale: 0.5, tint: 0xd8c89a });
+      }
+      return false;
+    }
+    if (enemy.kind === 'renilk') {
+      if (!canFight || Math.abs(dist) > 210 || time < enemy.lanternAt) return false;
+      enemy.lanternAt = time + 7000;
+      enemy.sprite.play('renilk-attack', true);
+      enemy.staggerUntil = time + 650;
+      this.floating(enemy.x, groundAt(enemy.x) - 70, 'Ooo...', '#ffd0c0');
+      this.time.delayedCall(600, () => {
+        if (!enemy.alive || !this.isFoe(enemy)) return;
+        this.fx.play('boltpop', enemy.x, groundAt(enemy.x) - 26, { scale: 1.6 });
+        this.floating(enemy.x, groundAt(enemy.x) - 84, 'ŠAUKIA!', '#ff9a7a');
+        sfx('bossHit');
+        for (const other of this.enemies) {
+          if (other !== enemy && other.alive && other.behaviour !== 'boss' && Math.abs(other.x - enemy.x) < 260) other.provokedUntil = Math.max(other.provokedUntil, this.time.now + 6000);
+        }
+      });
+      return true;
+    }
+    if (enemy.kind !== 'saltar') return false;
+    if (enemy.hookAt > 0) {
+      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xffb0a0 : 0xffffff);
+      if (time < enemy.hookAt) return true;
+      enemy.hookAt = 0;
+      enemy.sprite.clearTint();
+      enemy.sprite.play('saltar-attack', true);
+      sfx('hit');
+      if (canFight && Math.abs(dist) < 250 && this.heroY > groundAt(this.heroX) - 24 && time >= this.invulnUntil) {
+        this.heroX = enemy.x + Math.sign(dist) * 46;
+        this.heroY = groundAt(this.heroX);
+        this.fx.play('smoke', this.heroX, groundAt(this.heroX) + 4, { scale: 0.8, tint: 0xd8c89a });
+        this.hurtHero(Math.round(enemy.damage * 0.6));
+        enemy.attackAt = time + 650;
+      }
+      return true;
+    }
+    if (canFight && Math.abs(dist) > 95 && Math.abs(dist) < 230 && time >= enemy.lanternAt) {
+      enemy.lanternAt = time + 5000;
+      enemy.hookAt = time + 700;
+      enemy.sprite.setFlipX(dist < 0);
+      return true;
+    }
+    return false;
+  }
+
+  private setSunk(enemy: Enemy, depth: number): void {
+    if (enemy.sunk === depth) return;
+    enemy.sunk = depth;
+    if (depth === 0) enemy.sprite.setCrop().setY(6);
+    else enemy.sprite.setCrop(0, 0, 112, 96 - 6 - depth).setY(6 + depth);
+  }
+
+  private drawChapterEffects(): void {
+    const gfx = this.chapterGfx;
+    gfx.clear();
+    for (const wave of this.waves) {
+      const x = wave.x - this.camX;
+      const y = this.groundScreenY + groundAt(wave.x);
+      for (let ring = 0; ring < 3; ring += 1) {
+        gfx.fillStyle(ring === 0 ? 0xfff0b8 : 0xe0b050, 0.95 - ring * 0.28);
+        const rx = Math.round(x - wave.dir * ring * 9);
+        for (let step = 0; step < 6; step += 1) gfx.fillRect(rx - wave.dir * Math.round((step - 2.5) ** 2 * 0.9), y - 6 - step * 6, 4, 6);
+      }
+    }
+    for (const enemy of this.enemies) {
+      if (enemy.hookAt <= 0 || !enemy.alive || !enemy.node.visible) continue;
+      const share = Phaser.Math.Clamp(1 - (enemy.hookAt - this.time.now) / 700, 0, 1);
+      const fromX = enemy.x - this.camX;
+      const y = this.groundScreenY + groundAt(enemy.x) - 26;
+      const toX = fromX + (this.heroX - enemy.x) * share;
+      gfx.fillStyle(0xb8c4bc, 1);
+      for (let x = Math.min(fromX, toX); x < Math.max(fromX, toX); x += 9) gfx.fillRect(Math.round(x), Math.round(y + Math.sin(x / 7) * 2), 6, 3);
+      gfx.fillStyle(0xe8efe2, 1);
+      gfx.fillRect(toX - 2, y - 10, 4, 20); gfx.fillRect(toX - 9, y + 5, 18, 4); gfx.fillRect(toX - 9, y, 3, 8); gfx.fillRect(toX + 6, y, 3, 8);
+    }
   }
 
   private bossRestPose(enemy: Enemy): void {
@@ -1546,7 +1814,7 @@ export class StepAScene extends Phaser.Scene {
       b.classList.toggle('active', b.dataset['tab'] === tab));
   }
   private awaitingName(): boolean {
-    return QUESTS[this.questStage]?.id === 'tavo-vardas' || (this.questStage >= QUEST_DONE_STAGE && !this.heroName);
+    return this.questStage === NAME_STAGE || (this.questStage > NAME_STAGE && !this.heroName);
   }
 
   private openChapterEnd(): void {
@@ -1559,8 +1827,8 @@ export class StepAScene extends Phaser.Scene {
       stats: [
         { label: 'Lygis', value: String(this.state.level) },
         { label: 'Nugalėta priešų', value: String(this.state.kills) },
-        { label: 'Bosai', value: `${this.defeatedBosses.length} / ${BOSS_LOCATIONS.length}` },
-        { label: 'Rastos paslaptys', value: `${this.visitedSecrets.length} / ${LOCATIONS.length}` },
+        { label: 'Bosai', value: `${this.defeatedBosses.filter((kind) => kind !== 'tarren').length} / ${BOSS_LOCATIONS.length - 1}` },
+        { label: 'Rastos paslaptys', value: `${LOCATIONS.filter((entry) => entry.chapter !== 2 && this.visitedSecrets.includes(entry.id)).length} / ${LOCATIONS.filter((entry) => entry.chapter !== 2).length}` },
       ],
       onNamed: (name) => {
         this.heroName = name;
@@ -1575,7 +1843,7 @@ export class StepAScene extends Phaser.Scene {
     if (!this.sheet || !this.sheetBody) return;
     // Hard guard: dialogue only opens standing right next to the person,
     // no matter which code path asks for it.
-    const npc = this.npcs.find((entry) => entry.name === name);
+    const npc = this.npcNamed(name);
     if (!npc || !canTalkToNpc(npc, this.heroX)) return;
     const mainQuest = QUESTS[this.questStage];
     const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
@@ -1600,7 +1868,7 @@ export class StepAScene extends Phaser.Scene {
       const q = npcSide.q;
       lines = [`„${q.title}“: ${this.codex.sideProgress[q.id] ?? 0}/${q.total}. ${q.line}`];
     } else if (name === 'Taroth' && this.awaitingName()) {
-      lines = dialogueLinesFor(QUESTS.findIndex((quest) => quest.id === 'tavo-vardas'), name);
+      lines = dialogueLinesFor(NAME_STAGE, name);
     } else if (!mainRelevant && this.codex.talked.includes(name)) {
       const greeting = this.heroName && Math.random() < 0.6 ? namedGreeting(name, this.heroName) : null;
       lines = [greeting ?? randomNpcLine(name)];
@@ -1617,7 +1885,8 @@ export class StepAScene extends Phaser.Scene {
     const openedAt = performance.now();
     const render = (): void => {
       if (!this.sheetBody) return;
-      this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${name}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${lines[index] ?? ''}</p><button type="button" class="pn-btn sa-dialogue-next">${index >= lines.length - 1 ? 'Uždaryti' : 'Toliau'}</button></div>`;
+      const line = dialogueLine(lines[index] ?? '', name, this.heroName);
+      this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${index >= lines.length - 1 ? 'Uždaryti' : 'Toliau'}</button></div>`;
       this.sheetBody.querySelector('.sa-dialogue-next')?.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation();
         if (performance.now() - openedAt < 420) return;
         index += 1;
@@ -1841,7 +2110,7 @@ export class StepAScene extends Phaser.Scene {
           <small>${now}${cost ? `<br>→ ${after}` : ''}</small></span>${action}</div>`;
       }).join('');
     this.sheetBody.innerHTML = `
-      <div class="pn-title-row"><h2>${ICONS.pickaxe} Dulkan kalvė</h2>
+      <div class="pn-title-row"><h2>${ICONS.pickaxe} ${this.keeper.smith} kalvė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold} · ${ICONS.crystal} ${this.oreCount}</span></div>
       <p class="pn-shop-note">Nauji daiktai atsiranda keliant lygį. Nupirktas daiktas keliauja į Krepšį — užsidėk jį ten arba Herojaus lange.</p>
       ${shopRows}
@@ -1898,7 +2167,7 @@ export class StepAScene extends Phaser.Scene {
         <button type="button" class="pn-btn" data-elixir="${count}" data-price="${price}" ${this.state.gold < price || this.elixirCount + count > ELIXIR_MAX ? 'disabled' : ''}>${ICONS.coin} ${price}</button>
       </div>`;
     this.sheetBody.innerHTML = `
-      <div class="pn-title-row"><h2>${ICONS.heart} Ziveth krautuvėlė</h2>
+      <div class="pn-title-row"><h2>${ICONS.heart} ${this.keeper.elixirs} krautuvėlė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold}</span></div>
       <p class="pn-shop-note">Gyvybės eliksyrai kelyje pravers. Naudok raudoną mygtuką kairėje arba Q.</p>
       ${row(1, ELIXIR_PRICE, 'Vienas eliksyras')}
@@ -2204,7 +2473,7 @@ export class StepAScene extends Phaser.Scene {
 
   private questLabel(): string {
     const top = questQueue(this.questStage, this.questProgress, this.pendingClaims)[0];
-    if (!top && this.awaitingName()) return 'Pasakyk Taroth savo vardą';
+    if (this.awaitingName() && top?.status !== 'completed') return 'Pasakyk Taroth savo vardą';
     if (!top) return QUESTS[QUEST_DONE_STAGE]?.label ?? 'Užduotys įvykdytos';
     if (top.status === 'completed') return '✓ Atsiimk atlygį';
     return questBarLabel(top.quest, top.progress, this.state.level);
@@ -2297,8 +2566,15 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
+  private npcHere(npc: Npc): boolean {
+    return npcPresent(npc, this.questStage) && !(npc.untilStage === VEIKAI_STAGE && npc.fromStage === CHAPTER_TWO_STAGE && this.awaitingName());
+  }
+  private npcNamed(name: string): Npc | null {
+    return this.npcs.filter((npc) => npc.name === name && this.npcHere(npc))
+      .sort((a, b) => Math.abs(a.x - this.heroX) - Math.abs(b.x - this.heroX))[0] ?? null;
+  }
   private nearestNpc(): Npc | null {
-    return nearestTalkNpc(this.npcs.filter((npc) => sameBossSide(this.heroX, npc.x)), this.heroX);
+    return nearestTalkNpc(this.npcs.filter((npc) => this.npcHere(npc) && sameBossSide(this.heroX, npc.x)), this.heroX);
   }
   private nearestOre(): Ore | null {
     return this.ores.find((ore) => ore.hp > 0 && Math.abs(ore.x - this.heroX) < 62 && sameBossSide(this.heroX, ore.x)) ?? null;
@@ -2341,7 +2617,7 @@ export class StepAScene extends Phaser.Scene {
     const npc = this.nearestNpc();
     const campfire = this.nearestCampfire();
     const npcCloser = npc !== null && campfire !== null
-      && Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX);
+      && (npc.bang.visible || Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX));
     if (!threatened && (this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret())) return 'interact';
     if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
@@ -2432,7 +2708,7 @@ export class StepAScene extends Phaser.Scene {
 
   private useElixir(): void {
     if (this.hp <= 0) return; // no elixir (manual or Auto) wasted while awaiting respawn
-    if (this.elixirCount <= 0) { this.toast('Neturi eliksyro — nusipirk pas Ziveth Orutar'); return; }
+    if (this.elixirCount <= 0) { this.toast('Neturi eliksyro — nusipirk mieste'); return; }
     if (this.hp >= this.heroMaxHp()) { this.toast('Gyvybės pilnos'); return; }
     this.elixirCount -= 1;
     const heal = Math.round(this.heroMaxHp() * 0.5);
@@ -2501,7 +2777,7 @@ export class StepAScene extends Phaser.Scene {
       if (point.target === 'žibintas') this.foundLanterns.push(point.x);
       this.doneInteracts.push(`${point.target}:${point.x}`);
       if (point.target === 'fakelas') this.hp = this.heroMaxHp();
-      this.showRewardBanner(point.target === 'namas' ? 'Tuščias namas' : point.target === 'žibintas' ? 'Medkirčio žibintas' : point.target, [point.line]);
+      this.showRewardBanner(point.target === 'namas' ? 'Tuščias namas' : point.target === 'žibintas' ? 'Medkirčio žibintas' : point.target === 'kriaukle' ? 'Kriauklė' : point.target, [point.line]);
       this.applyQuestEvent('interact', point.target);
       const quest = QUESTS[this.questStage];
       if (quest?.event === 'interact') this.toast(`${quest.label} ${this.questProgress}/${quest.total}`);
@@ -2519,8 +2795,14 @@ export class StepAScene extends Phaser.Scene {
           this.toast(`Gavai ginklą: ${this.weaponName()}`);
         }
         this.applyQuestEvent('talk', npc.name);
-        if (npc.name === 'Dulkan') { this.renderSmithPanel(); this.showPanel('smith'); }
-        if (npc.name === 'Ziveth') { this.renderZivethPanel(); this.showPanel('ziveth'); }
+        if (npc.name === 'Dulkan' || npc.name === 'Duloru') { this.keeper.smith = npc.name; this.renderSmithPanel(); this.showPanel('smith'); }
+        if (npc.name === 'Ziveth' || npc.name === 'Umilka') { this.keeper.elixirs = npc.name; this.renderZivethPanel(); this.showPanel('ziveth'); }
+        if (npc.name === 'Neira' && this.hp < this.heroMaxHp()) {
+          this.hp = this.heroMaxHp();
+          this.showRewardBanner('Neira užeiga', ['Karšta sriuba ir sausa lova.', 'Gyvybės atstatytos']);
+          sfx('levelup'); this.save(); this.refreshUi();
+        }
+        if (npc.name === 'Bendravardis' && npc.untilStage === VEIKAI_STAGE) this.sailToVeikai();
       });
       return;
     }
@@ -3141,6 +3423,7 @@ export class StepAScene extends Phaser.Scene {
     this.charge = idleCharge(); // skill cancels archer charge
     this.skillCdTotal[index] = Math.max(1, Math.round(def.cooldownMs * (1 - this.effects().skillCooldownPct)));
     this.skillAt[index] = now + this.skillCdTotal[index];
+    this.lastSkill = { index, at: now };
     const amount = Math.round(this.heroDamage() * def.damageMultiplier * (1 + this.effects().skillDamagePct));
     this.castAnim(def, enemy, index);
     switch (def.kind) {
@@ -3176,6 +3459,7 @@ export class StepAScene extends Phaser.Scene {
     }
     this.lastCombatAt = this.time.now;
     if (enemy.kind === 'kethtar' && enemy.bossMode === 'tired') amount = Math.round(amount * KETHTAR_TIRED_DAMAGE_MULT);
+    if (enemy.kind === 'tarren' && enemy.bossMode === 'winded') amount = Math.round(amount * 1.5);
     if (enemy.kind === 'dulilk') amount = dulilkDamage(amount, this.heroX, enemy.x, enemy.sprite.flipX ? -1 : 1);
     if (enemy.kind === 'oruzi' && this.questStage <= QUESTS.findIndex((quest) => quest.id === 'sviesos-rijikas-fakelai') && this.doneInteracts.filter((d) => d.startsWith('fakelas:')).length < 5) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 100, 'Uždek fakelus!', '#ffb03a'); }
     if (enemy.kind === 'veizi' && this.time.now >= this.veiziStealAt && Math.random() < 0.25) { this.veiziStealAt = this.time.now + 5000; const i = Math.floor(Math.random() * 3); this.skillAt[i] = Math.max(this.skillAt[i] ?? 0, this.time.now + 5000); this.skillCdTotal[i] = cooldownTotalAfterSteal(this.skillCdTotal[i] ?? 1, (this.skillAt[i] ?? 0) - this.time.now); this.toast('Veizi pavogė gebėjimą 5 s!'); }
@@ -3204,7 +3488,7 @@ export class StepAScene extends Phaser.Scene {
     if (enemy.hp > 0) return;
     enemy.alive = false; enemy.deathAt = this.time.now; enemy.provokedUntil = 0;
     this.clearMarks(enemy);
-    enemy.fuseAt = 0;
+    enemy.fuseAt = 0; enemy.hookAt = 0; this.setSunk(enemy, 0);
     enemy.respawnAt = this.time.now + (enemy.behaviour === 'boss' ? BOSS_RESPAWN_MS : ENEMY_RESPAWN_MS);
     enemy.sprite.clearTint();
     enemy.sprite.setScale(enemy.scale);
@@ -3324,12 +3608,30 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
+  private drawVeikaiWindows(gfx: Phaser.GameObjects.Graphics, width: number): void {
+    VEIKAI_HOUSES.forEach(([name, x], houseIndex) => {
+      const house = HOUSE_WINDOWS[name];
+      const left = x - house.width / 2 - this.camX;
+      if (left > width || left + house.width < 0) return;
+      const top = this.groundScreenY + 2 - house.height;
+      house.windows.forEach(([wx, wy, ww, wh], index) => {
+        const flicker = 0.82 + 0.18 * Math.sin(this.time.now / 420 + houseIndex * 3 + index * 1.7);
+        gfx.fillStyle(0xffc85a, 0.16); gfx.fillRect(left + wx - 6, top + wy - 6, ww + 12, wh + 12);
+        gfx.fillStyle(0xffc85a, flicker); gfx.fillRect(left + wx, top + wy, ww, wh);
+        gfx.fillStyle(0x4a2a1c, 1);
+        gfx.fillRect(left + wx + Math.floor(ww / 2) - 1, top + wy, 2, wh);
+        gfx.fillRect(left + wx, top + wy + Math.floor(wh / 2) - 1, ww, 2);
+      });
+    });
+  }
+
   private drawZoneProps(gfx: Phaser.GameObjects.Graphics, width: number): void {
     const start = Math.floor(this.camX / 260) * 260;
     for (let wx = start; wx < this.camX + width + 300; wx += 260) {
       const x = wx - this.camX;
       const y = this.groundScreenY + groundAt(wx);
       const zone = zoneAt(wx).id;
+      if (zone !== zoneAt(this.heroX).id) continue;
       if (zone === 'umdul') {
         gfx.fillStyle(0x0a1420, 0.9);
         gfx.fillTriangle(x, 92, x + 34, 92, x + 17, 190 + (wx % 3) * 18);
@@ -3350,6 +3652,16 @@ export class StepAScene extends Phaser.Scene {
         }
         gfx.fillStyle(0xd8e8c8, 0.16);
         gfx.fillEllipse(x + 150, y - 58, 190, 34);
+      } else if (zone === 'renum' && (wx / 260) % 3 === 0) {
+        gfx.fillStyle(0x3a2c22, 1);
+        gfx.fillRect(x + 6, y - 14, 214, 12);
+        for (let rib = 0; rib < 7; rib += 1) {
+          const height = 46 + Math.sin((rib + 1) / 8 * Math.PI) * 58;
+          for (let part = 0; part < 10; part += 1) {
+            gfx.fillStyle(part % 3 === 0 ? 0x5d4836 : 0x4a3828, 1);
+            gfx.fillRect(Math.round(x + 14 + rib * 30 + Math.sin(part / 9 * Math.PI) * 12), Math.round(y - 14 - height * (part + 1) / 10), 8, Math.ceil(height / 10) + 1);
+          }
+        }
       } else if (zone === 'veinash') {
         gfx.fillStyle(0x241820, 0.94);
         gfx.fillRect(x + 36, y - 132, 26, 132);
@@ -3442,11 +3754,13 @@ export class StepAScene extends Phaser.Scene {
       }
     }
     this.drawZoneProps(gfx, width);
+    this.drawChapterEffects();
+    if (place.id === 'veikai') this.drawVeikaiWindows(gfx, width);
     for (const house of this.houses) {
       house.node.setPosition(house.x - this.camX, this.groundScreenY + 2);
       house.node.setVisible(!bossSpan && house.x - this.camX > -320 && house.x - this.camX < width + 320);
     }
-    for (const npc of this.npcs) { npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x)); npc.node.setVisible(!bossSpan && locationAt(npc.x).id === place.id && npc.x - this.camX > -90 && npc.x - this.camX < width + 90); }
+    for (const npc of this.npcs) { npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x)); npc.node.setVisible(!bossSpan && this.npcHere(npc) && locationAt(npc.x).id === place.id && npc.x - this.camX > -90 && npc.x - this.camX < width + 90); }
     this.refreshInteractVisibility();
     for (const point of this.interacts) { point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x)); if (bossSpan) point.node.setVisible(false); }
     for (const ore of this.ores) {
@@ -3584,11 +3898,12 @@ export class StepAScene extends Phaser.Scene {
       }
       const quest = QUESTS[this.questStage];
       let questX: number | null = null;
-      if (quest?.event === 'talk') questX = this.npcs.find((npc) => npc.name === quest.target)?.x ?? null;
+      if (quest?.event === 'talk') questX = this.npcNamed(quest.target)?.x ?? null;
       else if (quest?.event === 'interact' || (quest?.event === 'collect' && quest.target === 'sakai')) {
         questX = this.interacts.filter((point) => !point.done && point.target === quest.target)
           .sort((a, b) => Math.abs(a.x - this.heroX) - Math.abs(b.x - this.heroX))[0]?.x ?? null;
       }
+      if (this.questStage >= VEIKAI_STAGE && this.questStage < QUEST_DONE_STAGE && this.heroX < 15400 && !this.bossArena) { this.travelTo('veikai'); return; }
       const nearby = this.nearestEnemy(460);
       const questEnemy = quest && (quest.event === 'kill' || quest.event === 'collect')
         ? this.enemies.filter((enemy) => enemy.alive && (quest.event === 'collect' ? enemy.drop === quest.target : enemy.kind === quest.target))
@@ -3727,7 +4042,7 @@ export class StepAScene extends Phaser.Scene {
         if (back) {
           enemy.alive = true; enemy.hp = enemy.maxHp; enemy.x = enemy.homeX; enemy.fuseAt = 0;
           enemy.attackAt = 0; enemy.lanternAt = 0; enemy.strikeAt = 0;
-          this.clearMarks(enemy);
+          this.clearMarks(enemy); this.setSunk(enemy, 0); enemy.hookAt = 0;
           enemy.bossMode = 'idle'; enemy.phase2 = false; enemy.chopHit = 0;
           enemy.sprite.clearTint();
           enemy.sprite.setScale(enemy.scale);
@@ -3759,6 +4074,7 @@ export class StepAScene extends Phaser.Scene {
       const provoked = time < enemy.provokedUntil && this.animMachine.state !== 'death'
         && !this.transitioning && !bossLocationAtX(this.heroX);
       const aggroRange = provoked ? Infinity : enemy.behaviour === 'pinecone' ? 270 : 190;
+      if (enemy.homeX > 16700 && this.updateRenumMob(enemy, time, dist, provoked || (this.isFoe(enemy) && Math.abs(dist) < 260))) continue;
       const chase = enemy.speed * (provoked && Math.abs(dist) > 120 ? PROVOKED_PACE : 1);
       if (enemy.behaviour === 'explode' && enemy.fuseAt > 0) {
         // Fused: swell and flash, then explode (hero can run out of radius)
@@ -3816,6 +4132,7 @@ export class StepAScene extends Phaser.Scene {
       }
       enemy.x = Phaser.Math.Clamp(enemy.x, place.fromX + 24, place.toX - 24);
     }
+    this.updateWaves(time, dt);
     for (const ore of this.ores) {
       if (ore.hp <= 0 && time >= ore.respawnAt) {
         ore.hp = ore.maxHp;

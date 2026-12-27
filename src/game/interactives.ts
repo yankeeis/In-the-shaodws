@@ -7,7 +7,7 @@ export const INTERACTIVE_SPRITES = [
   'travel-tablet', 'name-tablet', 'torch-unlit',
   'torch-lit', 'bell', 'bell-clapper', 'song-part', 'memory', 'guardian-sign', 'secret-door',
   'campfire', 'well', 'grave', 'notice-board', 'signpost', 'lamp-weak', 'lamp-bright',
-  'lift-lever', 'secret-runes', 'sluice-wheel', 'bell-shrine', 'upside-house',
+  'lift-lever', 'secret-runes', 'sluice-wheel', 'bell-shrine', 'upside-house', 'sea-shell',
 ] as const;
 export type InteractiveSprite = (typeof INTERACTIVE_SPRITES)[number];
 export const interactiveKey = (name: InteractiveSprite): string => `obj-${name}`;
@@ -34,6 +34,7 @@ export const INTERACT_SPRITES: Readonly<Record<string, InteractSpriteDef>> = {
   'sargo-zenklas': { before: 'guardian-sign', after: null, height: 54 },
   // Sap trees: quest objects for the 'gyvi-sakai' COLLECT quest — they
   // appear only while that quest is active (see interactVisible).
+  kriaukle: { before: 'sea-shell', after: null, height: 30 },
   sakai: { before: 'sap-tree', after: null, height: 50 },
 };
 /** Secret-place marker sprite per location (rotates through the pack). */
@@ -59,7 +60,7 @@ export const PROP_HEIGHTS: Readonly<Record<InteractiveSprite, number>> = {
   'song-part': 40, memory: 44, 'guardian-sign': 54, 'secret-door': 84,
   campfire: 42, well: 56, grave: 54, 'notice-board': 62, signpost: 56,
   'lamp-weak': 88, 'lamp-bright': 88, 'lift-lever': 40, 'secret-runes': 58,
-  'sluice-wheel': 56, 'bell-shrine': 72, 'upside-house': 92,
+  'sluice-wheel': 56, 'bell-shrine': 72, 'upside-house': 92, 'sea-shell': 30,
 };
 
 export const interactVisible = (

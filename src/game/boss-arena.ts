@@ -74,7 +74,7 @@ export const arenaCameraX = (
   return Math.round(Math.min(gate.arenaToX - viewportWidth, Math.max(gate.arenaFromX, wanted)));
 };
 
-export type BossIntroMotion = 'chop' | 'charge' | 'burrow' | 'slam' | 'swell' | 'drift' | 'flicker' | 'shadow';
+export type BossIntroMotion = 'chop' | 'charge' | 'burrow' | 'slam' | 'swell' | 'drift' | 'flicker' | 'shadow' | 'signal';
 export interface BossIntro {
   epithet: string;
   motion: BossIntroMotion;
@@ -92,6 +92,7 @@ export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   nashvei: { epithet: 'Mirusių vardų žynė', motion: 'drift', spriteFile: 'assets/zones/nashvei_attack.png', frameWidth: 192, frameHeight: 160 },
   oruzi: { epithet: 'Šviesos rijikas', motion: 'flicker', spriteFile: 'assets/zones/oruzi_attack.png', frameWidth: 192, frameHeight: 160 },
   shovei: { epithet: 'Tavo vardo šešėlis', motion: 'shadow', spriteFile: 'assets/zones/shovei_attack.png', frameWidth: 192, frameHeight: 160 },
+  tarren: { epithet: 'Paskutinis signalininkas', motion: 'signal', spriteFile: 'assets/zones/tarren_attack.png', frameWidth: 192, frameHeight: 160 },
 };
 export const bossIntroFor = (kind: string): BossIntro => BOSS_INTROS[kind] ?? BOSS_INTROS['kethtar']!;
 /** Boss intro/loading stays up long enough to actually see the animation. */

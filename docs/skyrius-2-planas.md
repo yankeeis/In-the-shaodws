@@ -87,7 +87,7 @@ Visos naujos, iš pirmo skyriaus nekartojama nė viena.
 | 28 | Du tie patys | Taroth | Pakalbėk su Bendravardžiu, išvyk į Veikai | Orutar → Veikai | 20 | |
 | 29 | Jūra, kuri išėjo | Tarkai | Nugalėk 10 Umrenzi | Renum | 20 | |
 | 30 | Kas čia šneka | Orume | Paklausyk 4 kriauklių | Renum | 21 | gobtuvas |
-| 31 | Laivas be įgulos | Bendravardis | Nugalėk 8 Saltar | Renum | 22 | |
+| 31 | Laivas be įgulos | Bendravardis | Nugalėk 6 Saltar | Renum | 22 | |
 | 32 | Paskutinis signalas | Bendravardis | Nugalėk Tarren | Renum | 23 | batai |
 | 33 | Švyturys eina | Orume | Nugalėk Kaigra | Renum | 25 | epinis |
 | 34 | Laukiami svečiai | Bendravardis | Pakalbėk su Neira, jo žmona | Veikai | 25 | |

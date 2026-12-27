@@ -21,6 +21,7 @@ interface BossTheme {
 const FOREST = ['bg-sunset-forest-layer4', 'bg-sunset-forest-layer6'] as const;
 const CAVE = ['bg-cave-mid', 'bg-cave-front'] as const;
 const SWAMP = ['dark-forest-trees-3', 'dark-forest-trees-1'] as const;
+const SEABED = ['renum-middle', 'renum-near'] as const;
 const GRAVES = ['bg-cemetery-mountains', 'bg-cemetery-graveyard'] as const;
 
 export const BOSS_THEMES: Readonly<Record<string, BossTheme>> = {
@@ -32,6 +33,7 @@ export const BOSS_THEMES: Readonly<Record<string, BossTheme>> = {
   nashvei: { sky: ['#0b0d1c', '#2c3358', '#8791bf'], glow: '#dfe6ff', far: '#2f365a', near: '#10132a', ground: '#0b0d1e', layers: SWAMP, particle: 'petal', particleColors: ['#eef2ff', '#a7b0dc'], entrance: 'float', ghosts: true },
   oruzi: { sky: ['#0d0508', '#3b0f16', '#a8371c'], glow: '#ff7a2e', far: '#3a141c', near: '#14070c', ground: '#0e0508', layers: GRAVES, particle: 'ember', particleColors: ['#ffd06a', '#ff6a2a'], entrance: 'flare', ghosts: false },
   shovei: { sky: ['#050308', '#1f0c2e', '#6b1d3c'], glow: '#d2365a', far: '#24102f', near: '#0b0512', ground: '#07030c', layers: GRAVES, particle: 'shard', particleColors: ['#8c5ad8', '#d2365a'], entrance: 'eyes', ghosts: true },
+  tarren: { sky: ['#0a1618', '#2c4a4a', '#a8b890'], glow: '#d8c878', far: '#304c4c', near: '#0e1c1e', ground: '#0a1416', layers: SEABED, particle: 'bubble', particleColors: ['#d8f0dc', '#7fa89c'], entrance: 'rise', ghosts: true },
 };
 
 const REVEAL_MS = 900;

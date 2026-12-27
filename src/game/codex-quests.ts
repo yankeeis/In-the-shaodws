@@ -204,6 +204,11 @@ export function claimGlobal(state: CodexQuestState, kind: EnemyKind, tier: numbe
   return { ...globalReward(kind, tier), kills };
 }
 export const NPC_RANDOM_LINES: Readonly<Record<string, readonly string[]>> = {
+  Tarkai: ['Taroth... ar jis dar stovi? Gerai.', 'Vartai girgžda tik nuo jūros pusės.', 'Vakar langų degė daugiau.'],
+  Neira: ['Sėsk. Sriuba dar šilta.', 'Turi jo vardą. Akis turi kitas.', 'Dukra klausė, kuris iš jūsų grįš vakarienės.'],
+  Duloru: ['Nematau tavęs, bet girdžiu, kad ginklas atšipęs.', 'Plienas nemeluoja. Žmonės – kartais.', 'Paduok. Pagal garsą pasakysiu, kiek jam liko.'],
+  Umilka: ['Šitą radau jūroje. Dabar ten galima vaikščioti!', 'Kriauklės kartais šneka. Nesakyk mamai.', 'Du eliksyrai geriau negu vienas.'],
+  Bendravardis: ['Ryte pamiršau, kur padėjau batus. Vakare – kam jų reikėjo.', 'Kai tave šaukia, atsisuku aš.', 'Jei pamiršiu jos veidą, primink, kad buvo gražus.'],
   Taroth: [
     'Vartai ramūs. Kol kas.', 'Tamsa už sienų vis dar klausosi vardų.',
     'Jei grįši gyvas — praleisiu be klausimų.', 'Lempa rusena. Tai geras ženklas.',

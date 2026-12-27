@@ -20,10 +20,10 @@ import type { SkillClass } from './skills';
 
 export type EncounterBossKind =
   | 'kethtar' | 'orunash' | 'dulzigra' | 'gradul'
-  | 'umgra' | 'nashvei' | 'oruzi' | 'shovei';
+  | 'umgra' | 'nashvei' | 'oruzi' | 'shovei' | 'tarren';
 
 export const ENCOUNTER_BOSS_KINDS: readonly EncounterBossKind[] = [
-  'kethtar', 'orunash', 'dulzigra', 'gradul', 'umgra', 'nashvei', 'oruzi', 'shovei',
+  'kethtar', 'orunash', 'dulzigra', 'gradul', 'umgra', 'nashvei', 'oruzi', 'shovei', 'tarren',
 ];
 
 export const isEncounterBoss = (kind: string): kind is EncounterBossKind =>
@@ -63,6 +63,7 @@ export const BOSS_REWARDS: Record<EncounterBossKind, BossRewardDef> = {
   nashvei: { kind: 'nashvei', name: 'Nashvei', mini: false, level: 15, tier: 5, prefix: 'Nashvei varpo' },
   oruzi: { kind: 'oruzi', name: 'Oruzi', mini: true, level: 18, tier: 6, prefix: 'Oruzi fakelo' },
   shovei: { kind: 'shovei', name: 'Shovei', mini: false, level: 20, tier: 7, prefix: 'Shovei šešėlio' },
+  tarren: { kind: 'tarren', name: 'Tarren', mini: true, level: 23, tier: 7, prefix: 'Tarren signalo' },
 };
 
 const CLASS_WEAPON_NOUN: Record<SkillClass, string> = {

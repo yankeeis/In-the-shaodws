@@ -9,7 +9,8 @@ export type EnemyKind =
   | 'shoilk' | 'kethilk' | 'oruilk' | 'kethum' | 'kethzi' | 'kethgra' | 'kethtar' | 'orunash'
   | 'dulilk' | 'shozi' | 'dulzi' | 'umzi' | 'orudul' | 'dultar' | 'dulzigra' | 'gradul'
   | 'umilk' | 'nashzi' | 'nashilk' | 'umketh' | 'nashoru' | 'umtar' | 'umgra' | 'nashvei'
-  | 'shotar' | 'tarnash' | 'veizi' | 'shonash' | 'veigra' | 'nashgra' | 'oruzi' | 'shovei';
+  | 'shotar' | 'tarnash' | 'veizi' | 'shonash' | 'veigra' | 'nashgra' | 'oruzi' | 'shovei'
+  | 'umrenzi' | 'renilk' | 'saltar' | 'tarren';
 export type MobBehaviour = 'melee' | 'pinecone' | 'explode' | 'split' | 'boss';
 export const ENEMY_BASE = { hp: 75, damage: 9 } as const;
 export const ENEMIES: Record<EnemyKind, {
@@ -54,6 +55,10 @@ export const ENEMIES: Record<EnemyKind, {
   nashgra: { name: 'Nashgra', hpMult: 3, damageMult: 1.6, speed: 44, height: 78, attackRange: 66, attackCooldownMs: 1600, drop: 'siūlas', gold: 18, behaviour: 'split' },
   oruzi: { name: 'Oruzi', hpMult: 3.2, damageMult: 1.9, speed: 58, height: 85, attackRange: 84, attackCooldownMs: 1350, drop: 'legendinis daiktas', gold: 900, behaviour: 'boss', fixedLevel: 18, xp: 1700 },
   shovei: { name: 'Shovei', hpMult: 6, damageMult: 1.9, speed: 78, height: 145, attackRange: 96, attackCooldownMs: 1300, drop: 'vardas', gold: 1500, behaviour: 'boss', fixedLevel: 20, xp: 1500 },
+  umrenzi: { name: 'Umrenzi', hpMult: 0.8, damageMult: 1.1, speed: 106, height: 26, attackRange: 50, attackCooldownMs: 1300, drop: 'žuvies dantis', gold: 11, behaviour: 'melee' },
+  renilk: { name: 'Renilk', hpMult: 0.6, damageMult: 0.6, speed: 44, height: 44, attackRange: 50, attackCooldownMs: 1500, drop: 'kriauklės šukė', gold: 11, behaviour: 'melee' },
+  saltar: { name: 'Saltar', hpMult: 1.5, damageMult: 1.2, speed: 56, height: 50, attackRange: 56, attackCooldownMs: 1400, drop: 'inkaro grandis', gold: 16, behaviour: 'melee' },
+  tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.5, speed: 52, height: 112, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
 };
 export interface MobStats {
   kind: EnemyKind; name: string; level: number; maxHp: number; damage: number;
@@ -72,8 +77,12 @@ export function mobLevelAt(x: number): number {
   // Veinash 11800+: 15-20).
   if (x < 8200) return Math.min(10, 5 + Math.floor((x - 4600) / 600));
   if (x < 11800) return Math.min(15, 10 + Math.floor((x - 8200) / 600));
-  return Math.min(20, 15 + Math.floor((x - 11800) / 600));
+  if (x < 15400) return Math.min(20, 15 + Math.floor((x - 11800) / 600));
+  return Math.min(25, 20 + Math.floor(Math.max(0, x - 16700) / 700));
 }
+export const LATE_LEVEL = 20;
+const growth = (level: number, early: number, late: number): number =>
+  early ** (Math.min(level, LATE_LEVEL) - 1) * late ** Math.max(0, level - LATE_LEVEL);
 export function xpForKill(enemyLevel: number, heroLevel: number): number {
   const base = 6 + 4 * enemyLevel;
   return heroLevel - enemyLevel >= 4 ? Math.floor(base * 0.25) : base;
@@ -85,14 +94,14 @@ export function mobStats(kind: EnemyKind, x: number): MobStats {
     kind,
     name: def.name,
     level,
-    maxHp: Math.round(ENEMY_BASE.hp * def.hpMult * 1.18 ** (level - 1)),
-    damage: Math.max(1, Math.round(ENEMY_BASE.damage * def.damageMult * 1.12 ** (level - 1))),
+    maxHp: Math.round(ENEMY_BASE.hp * def.hpMult * growth(level, 1.18, 1.1)),
+    damage: Math.max(1, Math.round(ENEMY_BASE.damage * def.damageMult * growth(level, 1.12, 1.07))),
     speed: def.speed,
     height: def.height,
     attackRange: def.attackRange,
     attackCooldownMs: def.attackCooldownMs,
     xp: def.xp ?? xpForKill(level, level),
-    gold: def.fixedLevel ? def.gold : Math.round(def.gold * 1.15 ** (level - 1)),
+    gold: def.fixedLevel ? def.gold : Math.round(def.gold * growth(level, 1.15, 1.08)),
     drop: def.drop,
     behaviour: def.behaviour,
   };
@@ -129,7 +138,7 @@ export const MOB_PLACEMENTS: readonly (readonly [EnemyKind, number])[] = [
 // 10 Umtar, 8 Nashoru, 5 Shotar, 5 Tarnash), mini-boss then boss near each
 // zone end. Kept separate from MOB_PLACEMENTS (Shoketh) until the scene's
 // world spans these x ranges; ALL_MOB_PLACEMENTS is the combined list.
-export type EnemyZoneId = 'umdul' | 'nashum' | 'veinash';
+export type EnemyZoneId = 'umdul' | 'nashum' | 'veinash' | 'renum';
 export const ZONE_PLACEMENTS: Record<EnemyZoneId, readonly (readonly [EnemyKind, number])[]> = {
   umdul: [
     ['dulilk', 4730], ['shozi', 4785], ['dultar', 4890], ['dulzi', 4995],
@@ -161,12 +170,21 @@ export const ZONE_PLACEMENTS: Record<EnemyZoneId, readonly (readonly [EnemyKind,
     ['tarnash', 14080], ['veizi', 14190], ['nashgra', 14397], ['shonash', 14410],
     ['oruzi', 14600], ['shovei', 15100],
   ],
+  renum: [
+    ['umrenzi', 16850], ['renilk', 16962], ['umrenzi', 17074], ['umrenzi', 17186],
+    ['renilk', 17298], ['umrenzi', 17410], ['umrenzi', 17522], ['umrenzi', 17634],
+    ['renilk', 17746], ['umrenzi', 17858], ['saltar', 18130], ['umrenzi', 18228],
+    ['saltar', 18326], ['renilk', 18424], ['saltar', 18522], ['umrenzi', 18620],
+    ['saltar', 18718], ['saltar', 18816], ['umrenzi', 18914], ['saltar', 19012],
+    ['tarren', 19310],
+  ],
 };
 export const ALL_MOB_PLACEMENTS: readonly (readonly [EnemyKind, number])[] = [
   ...MOB_PLACEMENTS,
   ...ZONE_PLACEMENTS.umdul,
   ...ZONE_PLACEMENTS.nashum,
   ...ZONE_PLACEMENTS.veinash,
+  ...ZONE_PLACEMENTS.renum,
 ];
 
 // Behaviour decisions (pure, tested).

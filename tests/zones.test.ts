@@ -3,14 +3,14 @@ import { ALL_MOB_PLACEMENTS, ENEMIES, MOB_PLACEMENTS, ZONE_PLACEMENTS, mobLevelA
 import type { EnemyKind } from '../src/data/enemies';
 import { FLOW_ENEMIES } from '../src/data/flow/enemies';
 import {
-  QUESTS, QUEST_DONE_STAGE, ZONE_GATE_STAGES, claimQuest, migrateQuestSave,
+  CHAPTER_TWO_STAGE, QUESTS, QUEST_DONE_STAGE, ZONE_GATE_STAGES, claimQuest, migrateQuestSave,
   questQueue, recordQuestEvent, zoneUnlocked,
 } from '../src/data/quests';
 import type { QuestEventType, QuestState } from '../src/data/quests';
 
 describe('zone enemies: Umdul, Nashum, Veinash', () => {
   it('all 32 kinds exist with flow multipliers/drops and sensible heights', () => {
-    expect(Object.keys(ENEMIES)).toHaveLength(32);
+    expect(Object.keys(ENEMIES)).toHaveLength(36);
     for (const flow of FLOW_ENEMIES) {
       const def = ENEMIES[flow.id as EnemyKind];
       expect(def, flow.id).toBeDefined();
@@ -45,8 +45,9 @@ describe('zone enemies: Umdul, Nashum, Veinash', () => {
       .toEqual([5, 5, 6, 10, 10]);
     expect([mobLevelAt(8200), mobLevelAt(8799), mobLevelAt(8800), mobLevelAt(11200), mobLevelAt(11799)])
       .toEqual([10, 10, 11, 15, 15]);
-    expect([mobLevelAt(11800), mobLevelAt(12399), mobLevelAt(12400), mobLevelAt(14800), mobLevelAt(99999)])
+    expect([mobLevelAt(11800), mobLevelAt(12399), mobLevelAt(12400), mobLevelAt(14800), mobLevelAt(15399)])
       .toEqual([15, 15, 16, 20, 20]);
+    expect([mobLevelAt(16700), mobLevelAt(18130), mobLevelAt(99999)]).toEqual([20, 22, 25]);
   });
   it('mixed placements per zone with quest counts and bosses near zone ends', () => {
     const count = (zone: keyof typeof ZONE_PLACEMENTS, kind: EnemyKind): number =>
@@ -64,7 +65,7 @@ describe('zone enemies: Umdul, Nashum, Veinash', () => {
     expect(at('nashum', 'nashvei')).toBe(11600);
     expect(at('veinash', 'oruzi')).toBe(14600);
     expect(at('veinash', 'shovei')).toBe(15100);
-    for (const placements of Object.values(ZONE_PLACEMENTS)) {
+    for (const placements of [ZONE_PLACEMENTS.umdul, ZONE_PLACEMENTS.nashum, ZONE_PLACEMENTS.veinash]) {
       expect(new Set(placements.map(([k]) => k)).size).toBe(8); // every zone kind placed
       for (let i = 1; i < placements.length; i += 1) {
         expect(placements[i]![0]).not.toBe(placements[i - 1]![0]); // no identical neighbours
@@ -76,7 +77,7 @@ describe('zone enemies: Umdul, Nashum, Veinash', () => {
     expect(ZONE_PLACEMENTS.veinash.every(([, x]) => x >= 11800)).toBe(true);
     expect(ALL_MOB_PLACEMENTS).toHaveLength(
       MOB_PLACEMENTS.length + ZONE_PLACEMENTS.umdul.length
-      + ZONE_PLACEMENTS.nashum.length + ZONE_PLACEMENTS.veinash.length);
+      + ZONE_PLACEMENTS.nashum.length + ZONE_PLACEMENTS.veinash.length + ZONE_PLACEMENTS.renum.length);
   });
 });
 
@@ -88,13 +89,13 @@ describe('quests 9-27', () => {
       'misko-sargas', 'pirma-kibirkstis',
     ]);
     expect(QUESTS[10]?.id).toBe('kuo-maitinasi-sviesa');
-    expect(QUESTS.filter((q) => !q.subStep && q.id !== 'tavo-vardas-iveiktas').map((q) => q.n))
-      .toEqual(Array.from({ length: 27 }, (_, i) => i + 1));
-    expect(QUESTS[QUEST_DONE_STAGE]?.id).toBe('tavo-vardas-iveiktas');
-    expect(QUESTS[QUEST_DONE_STAGE]?.label).toContain('Pirmas skyrius baigtas');
+    expect(QUESTS.filter((q) => !q.subStep && q.target !== '').map((q) => q.n))
+      .toEqual(Array.from({ length: 32 }, (_, i) => i + 1));
+    expect(QUESTS[QUEST_DONE_STAGE]?.id).toBe('skyrius-2-tesinys');
+    expect(QUESTS[QUEST_DONE_STAGE]?.label).toContain('tęsinys kuriamas');
   });
   it('flow rewards/items for quests 9-27 exact, subSteps rewardless', () => {
-    const main = QUESTS.filter((q) => q.n >= 9 && !q.subStep && q.id !== 'tavo-vardas-iveiktas');
+    const main = QUESTS.filter((q) => q.n >= 9 && q.n <= 27 && !q.subStep);
     expect(main.map((q) => [q.reward.xp, q.reward.gold, q.reward.item])).toEqual([
       [150, 120, ''], [180, 140, 'armor'], [220, 160, ''], [280, 220, 'boots'],
       [270, 200, ''], [450, 350, 'epic'], [200, 0, ''], [450, 300, ''],
@@ -195,8 +196,8 @@ describe('quests 9-27', () => {
     expect(QUESTS[state.stage]?.id).toBe('tavo-vardas-shovei');
     ev('kill', 'shovei');
     ev('talk', 'Taroth');
-    expect(state.stage).toBe(QUEST_DONE_STAGE);
-    expect(questQueue(state.stage, state.progress, state.pending)).toEqual([]);
+    expect(state.stage).toBe(CHAPTER_TWO_STAGE);
+    expect(questQueue(state.stage, state.progress, state.pending).map((entry) => entry.quest.id)).toEqual(['du-tie-patys']);
     expect(state.claimed).toHaveLength(27); // 8 Shoketh + 19 quests 9-27
     expect(items).toEqual(['armor', 'boots', 'epic', 'ring', 'amulet', 'epic', 'legendary']);
   });

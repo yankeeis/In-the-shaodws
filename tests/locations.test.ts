@@ -14,7 +14,7 @@ const progress = (questStage: number, level: number, defeatedBosses: string[] = 
 
 describe('locations', () => {
   it('has Orutar plus 4 zones x 3 named sub-locations covering the world without gaps', () => {
-    expect(LOCATIONS).toHaveLength(13);
+    expect(LOCATIONS).toHaveLength(16);
     const names = LOCATIONS.map((l) => l.name);
     for (const name of ['Pelenų takas', 'Šnabždančių medžių giria', 'Elnių kaukolių laukymė',
       'Užlieta šachta', 'Kristalų urvas', 'Nuskendusių vartų slėnis',
@@ -25,7 +25,7 @@ describe('locations', () => {
     for (let i = 1; i < LOCATIONS.length; i += 1) {
       expect(LOCATIONS[i]?.fromX).toBe(LOCATIONS[i - 1]?.toX);
     }
-    expect(LOCATIONS[LOCATIONS.length - 1]?.toX).toBe(15400);
+    expect(LOCATIONS[LOCATIONS.length - 1]?.toX).toBe(19500);
   });
 
   it('only starting Orutar has a campfire; every location has a tablet, secret and enemy mix', () => {
@@ -44,7 +44,8 @@ describe('locations', () => {
       expect(location.secretX).toBeGreaterThanOrEqual(location.fromX);
       expect(location.secretX).toBeLessThan(location.toX);
       expect(location.spawnX).toBeGreaterThanOrEqual(location.fromX);
-      if (location.zone !== 'orutar') expect(location.enemies.length).toBeGreaterThanOrEqual(4);
+      if (location.zone === 'orutar' || location.zone === 'veikai') expect(location.enemies).toHaveLength(0);
+      else expect(location.enemies.length).toBeGreaterThanOrEqual(location.zone === 'renum' ? 2 : 4);
     }
   });
 
@@ -109,7 +110,7 @@ describe('boss gates', () => {
   });
 
   it('every boss gate sits before its arena and defeated bosses stay repeatable', () => {
-    expect(BOSS_LOCATIONS).toHaveLength(8);
+    expect(BOSS_LOCATIONS).toHaveLength(9);
     for (const gate of BOSS_LOCATIONS) {
       expect(gate.arenaFromX).toBeLessThan(gate.arenaToX);
       expect(gate.arenaToX).toBeGreaterThan(gate.arenaFromX);
@@ -224,7 +225,7 @@ describe('respawn and arena bounds', () => {
     expect(locationAt(Number.NaN).id).toBe('orutar');
     expect(deathRespawnX(-100)).toBe(300);
     expect(deathRespawnX(Number.NaN)).toBe(300);
-    expect(locationAt(99999).id).toBe('veinash-3');
+    expect(locationAt(99999).id).toBe('renum-2');
   });
 
   it('bosses are clamped inside their gated arena', () => {

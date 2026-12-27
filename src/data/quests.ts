@@ -53,9 +53,19 @@ export const QUESTS: readonly QuestDef[] = [
   q('lempos-kambarys', 26, 'Lempos kambarys', 'Surink sargų ženklus', 'sargo-zenklas', 'interact', 3, 1200, 900, '', 19, 'Ilme', 'Nenoriu, kad už mane mokėtum dar kartą.'),
   q('tavo-vardas-shovei', 27, 'Tavo vardas', 'Nugalėk Shovei', 'shovei', 'kill', 1, 0, 0, '', 20, 'Shovei', 'Pasakyk mano vardą, ir viskas baigsis.', true),
   q('tavo-vardas', 27, 'Tavo vardas', 'Grįžk į Orutar ir pasakyk Taroth savo vardą', 'Taroth', 'talk', 1, 1500, 2000, '', 20, 'Taroth', 'Kai pirmą kartą atėjai, paklausiau tavo vardo. Tylėjai.'),
-  q('tavo-vardas-iveiktas', 27, 'Tavo vardas', 'Pirmas skyrius baigtas – Lempa vėl dega', '', 'talk', 1, 0, 0, '', 20, 'niekas', 'Lempa vėl dega.'),
+  q('du-tie-patys', 28, 'Du tie patys', 'Prie Orutar vartų kažkas stovi', 'Bendravardis', 'talk', 1, 750, 500, '', 20, 'Taroth', 'Prie vartų stovi žmogus. Jis pasakė tavo vardą.'),
+  q('jura-kuri-isejo-tarkai', 29, 'Jūra, kuri išėjo', 'Pakalbėk su vartų sargu Tarkai', 'Tarkai', 'talk', 1, 0, 0, '', 20, 'Bendravardis', 'Tarkai saugo Veikai vartus. Be jo leidimo prie jūros neišeisi.', true),
+  q('jura-kuri-isejo', 29, 'Jūra, kuri išėjo', 'Nugalėk Umrenzi jūros dugne', 'umrenzi', 'kill', 10, 1500, 1000, '', 20, 'Tarkai', 'Jie plaukia smėliu, lyg vanduo dar būtų.'),
+  q('kas-cia-sneka', 30, 'Kas čia šneka', 'Paklausyk kriauklių Druskos krante', 'kriaukle', 'interact', 4, 1650, 1100, 'elixir2', 21, 'Neira', 'Kriauklės kartoja tai, ką išgirdo paskutinį kartą.'),
+  q('laivas-be-igulos', 31, 'Laivas be įgulos', 'Nugalėk Saltar laivų lauke', 'saltar', 'kill', 6, 1800, 1200, '', 21, 'Bendravardis', 'Jūreiviai liko prie inkarų. Niekas jiems nepasakė, kad plaukti nebėra kur.'),
+  q('paskutinis-signalas', 32, 'Paskutinis signalas', 'Nugalėk Tarren', 'tarren', 'kill', 1, 2000, 1400, 'elixir2', 22, 'Bendravardis', 'Jis pūsdavo trimitą, kai grįždavo laivai.'),
+  q('skyrius-2-tesinys', 32, 'Kitas tu', '2 skyriaus pradžia įveikta – tęsinys kuriamas', '', 'talk', 1, 0, 0, '', 23, 'niekas', 'Švyturys juda.'),
 ];
 export const QUEST_DONE_STAGE = QUESTS.length - 1;
+export const questStageOf = (id: string): number => QUESTS.findIndex((quest) => quest.id === id);
+export const NAME_STAGE = questStageOf('tavo-vardas');
+export const CHAPTER_TWO_STAGE = questStageOf('du-tie-patys');
+export const VEIKAI_STAGE = questStageOf('jura-kuri-isejo-tarkai');
 // Zone gates: a zone opens once the previous zone's boss quest is done,
 // i.e. when the stage reaches the next quest (Umdul at quest 9 after
 // Orunash, Nashum at quest 15 after Gradul, Veinash at quest 22 after

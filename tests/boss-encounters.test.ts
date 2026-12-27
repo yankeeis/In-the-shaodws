@@ -19,14 +19,14 @@ import { QUESTS, claimQuest, recordQuestEvent } from '../src/data/quests';
 // Boss homes as placed by the scene (BOSS_STATS + ALL_MOB_PLACEMENTS).
 const HOME_X: Record<EncounterBossKind, number> = {
   kethtar: 3980, orunash: 4380, dulzigra: 7600, gradul: 8000,
-  umgra: 11200, nashvei: 11600, oruzi: 14600, shovei: 15100,
+  umgra: 11200, nashvei: 11600, oruzi: 14600, shovei: 15100, tarren: 19310,
 };
 // Where the hero ends up after leaving the boss sub-location (next
 // location's travel spawn, or the previous one for mini-bosses).
 const LEAVE_TO: Record<EncounterBossKind, string> = {
   kethtar: 'shoketh-2', orunash: 'umdul-1', dulzigra: 'umdul-2',
   gradul: 'nashum-1', umgra: 'nashum-2', nashvei: 'veinash-1',
-  oruzi: 'veinash-2', shovei: 'veinash-2',
+  oruzi: 'veinash-2', shovei: 'veinash-2', tarren: 'renum-1',
 };
 
 const ready = (kind: EncounterBossKind, heroX: number, now: number): boolean => {

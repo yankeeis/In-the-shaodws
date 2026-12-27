@@ -16,6 +16,9 @@ export const namedGreeting = (npc: string, name: string): string | null => {
     Dulkan: `Sveikas, ${name}. Ant ginklo iškalsiu ir tavo vardą.`,
     Ziveth: `${name}, tau nuolaidos vis tiek nebus. Bet vardas gražus.`,
     Ilme: `${name}. Kai Lempa plazda, girdžiu ją kartojant tavo vardą.`,
+    Tarkai: `${name}. Du tokie viename mieste. Vartai to nepamena.`,
+    Neira: `Jo irgi klausiau, ar alkanas. Sėsk, ${name}.`,
+    Umilka: `Tu irgi ${name}? Tada tau tiks tie patys batai!`,
   };
   return lines[npc] ?? null;
 };

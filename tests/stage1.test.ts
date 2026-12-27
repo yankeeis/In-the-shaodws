@@ -8,13 +8,13 @@ describe('stage1', () => {
     expect(INTRO_TEXTS).toHaveLength(5);
     expect(INTRO_TEXTS[4]).toContain('neturėjo ką atsakyti');
     expect(Object.keys(LANGUAGE)).toHaveLength(11);
-    expect(QUESTS.filter((q) => !q.subStep && q.id !== 'tavo-vardas-iveiktas').slice(0, 8).map((q) => q.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(QUESTS.filter((q) => !q.subStep && q.target !== '').slice(0, 8).map((q) => q.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(QUESTS.map((q) => q.title)).toContain('Pirmas plienas');
-    expect(NPCS.map((n) => n.name)).toEqual(['Taroth', 'Orume', 'Dulkan', 'Ziveth', 'Ilme']);
+    expect(NPCS.slice(0, 5).map((n) => n.name)).toEqual(['Taroth', 'Orume', 'Dulkan', 'Ziveth', 'Ilme']);
     for (const npc of NPCS) expect(DIALOGUES[npc.name]?.length).toBeGreaterThan(0);
   });
   it('flow rewards 1-8 exact', () => {
-    const rewards = QUESTS.filter((q) => !q.subStep && q.id !== 'tavo-vardas-iveiktas').slice(0, 8)
+    const rewards = QUESTS.filter((q) => !q.subStep && q.target !== '').slice(0, 8)
       .map((q) => [q.reward.xp, q.reward.gold, q.reward.item]);
     expect(rewards).toEqual([
       [20, 10, ''], [30, 20, ''], [40, 25, ''], [60, 40, 'hood'],

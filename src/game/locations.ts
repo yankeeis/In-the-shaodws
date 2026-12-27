@@ -8,7 +8,7 @@
 // loads that boss's separate arena/intro. Main bosses stay dead (grave
 // only); mini-bosses return later for repeat/global quests.
 
-export type ZoneKey = 'orutar' | 'shoketh' | 'umdul' | 'nashum' | 'veinash';
+export type ZoneKey = 'orutar' | 'shoketh' | 'umdul' | 'nashum' | 'veinash' | 'veikai' | 'renum';
 
 export interface LocationDef {
   id: string;
@@ -37,6 +37,8 @@ export interface LocationDef {
   ground: number;
   stone: number;
   hazeAlpha: number;
+  chapter?: 2;
+  walk?: { readonly stage: number; readonly reason: string };
 }
 
 export interface ProgressState {
@@ -130,6 +132,25 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiredStage: 24, requiredLevel: 15, requirementText: 'nugalėk Nashvei ir pereik Veinash vartus',
     enemies: ['Shonash', 'Veigra', 'Oruzi', 'Shovei'],
     tint: 0x9c6e6e, ground: 0x160c10, stone: 0x24181e, hazeAlpha: 0.25 }),
+  loc({ id: 'veikai', zone: 'veikai', zoneName: 'Veikai', name: 'Veikai', subtitle: 'vardų namai', chapter: 2,
+    walk: { stage: Infinity, reason: 'į Veikai vyksta tik laivas ant ratų – jis laukia prie Orutar vartų' },
+    fromX: 15400, toX: 16700, spawnX: 15500, campfireX: null, tabletX: 16640,
+    secretX: 16150, secretName: 'Vaiko piešinys', secretLine: 'Trys žmonės prie namo. Vieno veidas ištrintas.',
+    requiredStage: 34, requiredLevel: 1, requirementText: 'pakalbėk su žmogumi prie Orutar vartų', enemies: [],
+    tint: 0xffe2b8, ground: 0x2a1c22, stone: 0x40302e, hazeAlpha: 0.25 }),
+  loc({ id: 'renum-1', zone: 'renum', zoneName: 'Renum', name: 'Druskos krantas', subtitle: 'balso vanduo', chapter: 2,
+    walk: { stage: 35, reason: 'pakalbėk su Tarkai' },
+    fromX: 16700, toX: 18000, spawnX: 16780, campfireX: null, tabletX: 17940,
+    secretX: 17880, secretName: 'Kalbanti kriauklė', secretLine: 'Pridėjai prie ausies. Ji pasakė tavo vardą ir užsičiaupė.',
+    requiredStage: 35, requiredLevel: 1, requirementText: 'pakalbėk su Tarkai prie Veikai vartų',
+    enemies: ['Umrenzi', 'Renilk'],
+    tint: 0xffffff, ground: 0x39403a, stone: 0x565c4c, hazeAlpha: 0 }),
+  loc({ id: 'renum-2', zone: 'renum', zoneName: 'Renum', name: 'Gulinčių laivų laukas', subtitle: 'Tarren lokacija', chapter: 2,
+    fromX: 18000, toX: 19500, spawnX: 18070, campfireX: null, tabletX: 19050,
+    secretX: 18720, secretName: 'Kapitono žurnalas', secretLine: 'Paskutinis įrašas: jūra neišdžiūvo. Ji išėjo.',
+    requiredStage: 36, requiredLevel: 1, requirementText: 'nugalėk dešimt Umrenzi',
+    enemies: ['Saltar', 'Umrenzi', 'Renilk', 'Tarren'],
+    tint: 0xdce8dc, ground: 0x2f3834, stone: 0x4a5247, hazeAlpha: 0 }),
 ];
 
 export const locationAt = (x: number): LocationDef => {
@@ -219,6 +240,9 @@ export const BOSS_LOCATIONS: readonly BossLocationDef[] = [
   { kind: 'shovei', name: 'Shovei', mini: false, arenaFromX: 14880, arenaToX: 15400,
     requiredStage: 31, requiredLevel: 19, requiresDefeated: 'oruzi',
     requirementText: 'nugalėk Oruzi ir surink sargų ženklus („Lempos kambarys“)', unlocksText: 'tavo vardą' },
+  { kind: 'tarren', name: 'Tarren', mini: true, arenaFromX: 19080, arenaToX: 19500,
+    requiredStage: 38, requiredLevel: 20, requiresDefeated: null,
+    requirementText: 'atlik užduotį „Laivas be įgulos“', unlocksText: 'kelias prie švyturio' },
 ];
 
 export const bossLocationFor = (kind: string): BossLocationDef | undefined =>
@@ -276,6 +300,7 @@ export const clampBossArenaX = (gate: BossLocationDef, x: number): number => {
 export interface WalkStatus { open: boolean; reason: string }
 
 export const walkStatus = (location: LocationDef, progress: ProgressState): WalkStatus => {
+  if (location.walk && progress.questStage < location.walk.stage) return { open: false, reason: location.walk.reason };
   const previous = LOCATIONS[LOCATIONS.indexOf(location) - 1];
   if (!previous || previous.zone === 'orutar' || previous.zone === location.zone) return { open: true, reason: '' };
   const boss = BOSS_LOCATIONS.find((gate) => !gate.mini && gate.arenaToX === previous.toX);

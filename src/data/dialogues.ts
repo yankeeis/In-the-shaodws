@@ -1,3 +1,5 @@
+import { CHAPTER_TWO_STAGE, VEIKAI_STAGE } from './quests';
+
 export const DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   Taroth: [
     'Sustok, keliaivi. Kas nori įeiti į Orutar, pirmiausia pasako savo vardą.',
@@ -25,14 +27,32 @@ export const DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Aš Ilme, prižiūriu Lempą. Nuo tos nakties, kai ji užgeso, ji vis dar šalta kaip akmuo.',
     'Jei rasi būdą ją vėl uždegti, visas miestas tau bus dėkingas.',
   ],
+  Bendravardis: ['Čia aš gyvenu. Gyvenau. Neira žino tiksliau.', 'Jūra už vartų. Tarkai tave išleis, jei patikės.'],
+  Tarkai: ['Stovėk ten. Leisk į tave pasižiūrėti.', 'Čia Veikai. Pas mus visi turi vardus. Kol kas.'],
+  Neira: ['Tu turi jo vardą. Akis turi kitas. Sėsk, valgyk.', 'Klausimą užduosiu vėliau.'],
+  Duloru: ['Neskubėk. Pagal žingsnius sveri daugiau, negu atrodai.', 'Kalvė čia, kaltas ten, akių man nereikia. Rodyk ginklą.'],
+  Umilka: ['Tu iš ten, kur yra Lempa? Ar ji tikrai kalba?', 'Turiu eliksyrų. Radau juos laive. Nieko nevogiau!'],
 };
-export const NPCS = [
+export interface NpcDef {
+  readonly name: string; readonly role: string; readonly x: number; readonly sheet: string;
+  readonly fromStage?: number; readonly untilStage?: number; readonly scale?: number;
+}
+export const npcPresent = (npc: { readonly fromStage?: number | undefined; readonly untilStage?: number | undefined }, stage: number): boolean =>
+  stage >= (npc.fromStage ?? 0) && stage < (npc.untilStage ?? Infinity);
+export const NPCS: readonly NpcDef[] = [
   { name: 'Taroth', role: 'vartų sargas', x: 300, sheet: 'taroth' },
   { name: 'Orume', role: 'senolė', x: 520, sheet: 'orume' },
   { name: 'Dulkan', role: 'kalvis', x: 740, sheet: 'town-bearded-idle' },
-  { name: 'Ziveth', role: 'prekeivė', x: 900, sheet: 'town-woman-idle' },
+  { name: 'Ziveth', role: 'prekeivė', x: 900, sheet: 'town-woman-idle', untilStage: VEIKAI_STAGE },
   { name: 'Ilme', role: 'Lempos prižiūrėtoja', x: 1060, sheet: 'ilme' },
-] as const;
+  { name: 'Bendravardis', role: 'žmogus su tavo vardu', x: 100, sheet: 'town-hat-man-idle', fromStage: CHAPTER_TWO_STAGE, untilStage: VEIKAI_STAGE },
+  { name: 'Tarkai', role: 'vartų sargas', x: 15620, sheet: 'tarkai' },
+  { name: 'Neira', role: 'užeigos šeimininkė', x: 15800, sheet: 'neira' },
+  { name: 'Bendravardis', role: 'žmogus su tavo vardu', x: 15950, sheet: 'town-hat-man-idle' },
+  { name: 'Duloru', role: 'akla kalvė', x: 16270, sheet: 'duloru' },
+  { name: 'Umilka', role: 'jūros radinių pardavėja', x: 16430, sheet: 'umilka', scale: 0.8 },
+  { name: 'Ziveth', role: 'prekeivė', x: 16560, sheet: 'town-woman-idle', fromStage: VEIKAI_STAGE },
+];
 export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '0:Taroth': [
     'Sustok, keliaivi. Kas nori įeiti į Orutar, pirmiausia pasako savo vardą.',
@@ -70,6 +90,30 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Kai pirmą kartą stovėjai prie šitų vartų, paklausiau tavo vardo. Tylėjai.',
     'Shovei jo nebeturi. Vadinasi, jis vėl tavo. Klausiu dar kartą.',
   ],
+  '33:Taroth': ['Prie vartų stovi žmogus. Paklausiau vardo.', 'Eik pats. Aš nežinau, kaip tau tai pasakyti.'],
+  '33:Bendravardis': [
+    'Taroth|Stok. Kas nori įeiti, pasako savo vardą.',
+    'Nepažįstamasis|{VARDAS}.',
+    'Taroth|...Pakartok.',
+    'Nepažįstamasis|{VARDAS}. Kodėl taip žiūrit?',
+    'Taroth|Nes {VARDAS} stovi tau už nugaros.',
+    'Bendravardis|Tada jis ir yra tas, kuris mane žudo.',
+    'Bendravardis|Aš tavęs nekaltinu. Vakar pabudau, žmona pavadino mane {VARDAS}, ir pirmą kartą neatsisukau.',
+    'Bendravardis|Už išdžiūvusios jūros yra mano miestas. Ten gęsta langai. Padėk, kol dar žinau, ko prašau.',
+  ],
+  '34:Tarkai': [
+    'Kuo tu vardu?',
+    'Tu|{VARDAS}.',
+    'Tarkai|{VARDAS} prieš tris dienas išėjo pro šituos vartus. Su kitu veidu.',
+    'Tarkai|Vadinasi, tu tas, dėl kurio pas mus temsta. Sakyčiau, eik lauk. Bet man trūksta rankų.',
+    'Tarkai|Iš sausos jūros lenda Umrenzi. Plaukia smėliu, lyg vanduo dar būtų. Nugalėk dešimt, tada pakalbėsim.',
+  ],
+  '34:Bendravardis': ['Pirma Tarkai. Jis senas ir piktas, bet vartus atidaro tik jis.'],
+  '35:Tarkai': ['Umrenzi – už vartų, dešinėje. Kai smėlis ima kunkuliuoti, šok į šalį.'],
+  '36:Neira': ['Druskos krante guli kriauklės. Jos kartoja, ką išgirdo paskutinį kartą.', 'Paklausyk keturių. Noriu žinoti, ar ten yra jo balsas.'],
+  '37:Bendravardis': ['Už kranto guli laivai. Jūreiviai liko prie inkarų, niekas jiems nepasakė, kad plaukti nebėra kur.', 'Saltar meta inkarą ir traukia. Pašok, kai grandinė įsitempia.'],
+  '38:Bendravardis': ['Girdi? Tarren vėl pučia trimitą. Jis pūsdavo, kai grįždavo laivai.', 'Jis atkartoja viską, ką išgirsta. Ir tavo smūgius. Po aido jam pritrūksta oro.'],
+  '39:Bendravardis': ['Trimitas nutilo. Bet pažiūrėk į horizontą.', 'Švyturys... jis stovėjo kairiau.'],
   '0:Dulkan': ['Pirma pasikalbėk su Taroth prie vartų.'],
   '1:Dulkan': ['Pirma eik pas senolę Orume.'],
 };
@@ -77,3 +121,13 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
 /** Quest-specific lines for the current stage, else the NPC's generic lines. */
 export const dialogueLinesFor = (stage: number, name: string): readonly string[] =>
   QUEST_DIALOGUES[`${stage}:${name}`] ?? DIALOGUES[name] ?? [];
+
+export interface DialogueLine { readonly speaker: string; readonly text: string }
+export const dialogueLine = (raw: string, speaker: string, heroName: string): DialogueLine => {
+  const split = raw.indexOf('|');
+  const name = heroName || 'Bevardis';
+  return {
+    speaker: split > 0 ? raw.slice(0, split) : speaker,
+    text: raw.slice(split + 1).replaceAll('{VARDAS}', name),
+  };
+};

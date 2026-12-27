@@ -9,7 +9,7 @@ import {
 
 describe('separate boss location flow (no gates ever)', () => {
   it('every boss/mini has its own location, invisible trigger and return spot', () => {
-    expect(BOSS_LOCATIONS.length).toBe(8);
+    expect(BOSS_LOCATIONS.length).toBe(9);
     for (const gate of BOSS_LOCATIONS) {
       expect(bossTriggerX(gate)).toBe(gate.arenaFromX);
       expect(arenaEntryX(gate, 1)).toBeGreaterThan(gate.arenaFromX);
@@ -63,7 +63,7 @@ describe('per-boss intro animation', () => {
       expect(content.subtitle).toContain(intro.epithet);
       expect(content.subtitle).toContain('Lokacija');
     }
-    expect(epithets.size).toBe(8); expect(motions.size).toBe(8); expect(files.size).toBe(8);
+    expect(epithets.size).toBe(9); expect(motions.size).toBe(9); expect(files.size).toBe(9);
     expect(BOSS_INTRO_TIMING.totalMs).toBeGreaterThan(BOSS_INTRO_TIMING.swapMs);
   });
 });
