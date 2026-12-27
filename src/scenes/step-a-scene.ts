@@ -65,6 +65,8 @@ const BOTTOM_GAP = 90;
 const CAMERA_LEAD = 0.36;
 const EDGE_MARGIN = 16;
 const MOB_STRIKE_MS = 300;
+const PROVOKED_MS = 9000;
+const PROVOKED_PACE = 1.6;
 const MOB_SPACING = 34;
 const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
@@ -117,7 +119,7 @@ interface Enemy {
   bossMode: string; bossModeAt: number; phase2: boolean; chargeDir: number; chargeHit: boolean; lanternAt: number; chopHit: number; chopReady: number;
   homeX: number; x: number; hp: number; maxHp: number;
   damage: number; gold: number; attackAt: number; respawnAt: number; alive: boolean; deathAt: number;
-  marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
+  marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; provokedUntil: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
   node: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; hpBar: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text | null;
 }
@@ -872,7 +874,7 @@ export class StepAScene extends Phaser.Scene {
       bossMode: 'idle', bossModeAt: 0, phase2: false, chargeDir: 1, chargeHit: false, lanternAt: 0, chopHit: 0, chopReady: 0,
       homeX: x, x, hp: maxHp, maxHp, damage: stats.damage,
       gold: opts?.splitChild ? Math.ceil(stats.gold / 2) : stats.gold,
-      marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, iceBlock: null, markPips,
+      marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, provokedUntil: 0, iceBlock: null, markPips,
       attackAt: 0, respawnAt: 0, alive: true, deathAt: 0, node, sprite, hpBar, label,
     };
     this.enemies.push(enemy);
@@ -900,6 +902,7 @@ export class StepAScene extends Phaser.Scene {
       this.state.gold -= lost;
       const respawnLocation = deathRespawnLocation(this.heroX);
       const respawnX = deathRespawnX(this.heroX);
+      for (const enemy of this.enemies) enemy.provokedUntil = 0;
       this.auto = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
       this.time.delayedCall(900, () => {
         this.heroSprite.setAngle(0);
@@ -3154,13 +3157,14 @@ export class StepAScene extends Phaser.Scene {
     this.time.delayedCall(90, () => { if (enemy.alive) enemy.sprite.clearTint(); });
     if (enemy.behaviour !== 'boss') {
       enemy.staggerUntil = this.time.now + 130;
+      enemy.provokedUntil = this.time.now + PROVOKED_MS;
       this.tweens.killTweensOf(enemy.sprite);
       enemy.sprite.setX(away * 7);
       this.tweens.add({ targets: enemy.sprite, x: 0, duration: 150, ease: 'Quad.easeOut' });
     }
     this.floating(enemy.x, this.bodyY(enemy) - enemy.height * 0.5 - 16, crit ? `${amount}!` : String(amount), crit ? '#F2BF4C' : '#F3E6C8');
     if (enemy.hp > 0) return;
-    enemy.alive = false; enemy.deathAt = this.time.now;
+    enemy.alive = false; enemy.deathAt = this.time.now; enemy.provokedUntil = 0;
     this.clearMarks(enemy);
     enemy.fuseAt = 0;
     enemy.respawnAt = this.time.now + (enemy.behaviour === 'boss' ? BOSS_RESPAWN_MS : ENEMY_RESPAWN_MS);
@@ -3714,7 +3718,10 @@ export class StepAScene extends Phaser.Scene {
         }
         continue;
       }
-      const aggroRange = enemy.behaviour === 'pinecone' ? 270 : 190;
+      const provoked = time < enemy.provokedUntil && this.animMachine.state !== 'death'
+        && !this.transitioning && !bossLocationAtX(this.heroX);
+      const aggroRange = provoked ? Infinity : enemy.behaviour === 'pinecone' ? 270 : 190;
+      const chase = enemy.speed * (provoked && Math.abs(dist) > 120 ? PROVOKED_PACE : 1);
       if (enemy.behaviour === 'explode' && enemy.fuseAt > 0) {
         // Fused: swell and flash, then explode (hero can run out of radius)
         const left = Math.max(0, enemy.fuseAt - time);
@@ -3722,9 +3729,9 @@ export class StepAScene extends Phaser.Scene {
         if (Math.floor(time / 90) % 2 === 0) enemy.sprite.setTint(0xffa63d);
         else enemy.sprite.clearTint();
         if (time >= enemy.fuseAt) this.explodeOruilk(enemy);
-      } else if (enemy.kind === 'veigra' && Math.abs(dist) < 300 && this.facing === Math.sign(dist)) {
+      } else if (enemy.kind === 'veigra' && !provoked && Math.abs(dist) < 300 && this.facing === Math.sign(dist)) {
         if (enemy.sprite.anims.currentAnim?.key !== 'veigra-idle') enemy.sprite.play('veigra-idle', true);
-      } else if (this.isFoe(enemy) && Math.abs(dist) < aggroRange && Math.abs(this.heroY - groundAt(enemy.x)) < 90) {
+      } else if ((provoked || this.isFoe(enemy)) && Math.abs(dist) < aggroRange && (provoked || Math.abs(this.heroY - groundAt(enemy.x)) < 90)) {
         if (enemy.kind === 'umketh' && Math.abs(dist) > 70) this.heroX += Math.sign(enemy.x - this.heroX) * 42 * dt;
         if (enemy.kind === 'umilk' && Math.abs(dist) < 80) this.heroSlowUntil = time + 700;
         enemy.sprite.setFlipX(dist < 0);
@@ -3739,14 +3746,14 @@ export class StepAScene extends Phaser.Scene {
               || (enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-idle`
                 && enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-attack`)) enemy.sprite.play(`${enemy.kind}-idle`, true);
           } else {
-            enemy.x += (action === 'retreat' ? -Math.sign(dist) : Math.sign(dist)) * enemy.speed * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, false) * dt;
+            enemy.x += (action === 'retreat' ? -Math.sign(dist) : Math.sign(dist)) * chase * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, false) * dt;
             if (enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-run`) enemy.sprite.play(`${enemy.kind}-run`, true);
           }
         } else if (enemy.behaviour === 'explode' && oruilkShouldFuse(dist)) {
           enemy.fuseAt = time + ORUILK_FUSE_MS;
           enemy.sprite.play('oruilk-attack', true);
         } else if (Math.abs(dist) > enemy.attackRange) {
-          enemy.x += Math.sign(dist) * enemy.speed * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, false) * dt;
+          enemy.x += Math.sign(dist) * chase * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, false) * dt;
           if (enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-run`) enemy.sprite.play(`${enemy.kind}-run`, true);
         } else if (time >= enemy.attackAt) {
           enemy.attackAt = time + enemy.attackCooldownMs;
