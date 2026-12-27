@@ -20,7 +20,7 @@ describe('animated intro', () => {
 
   it('characters and lamp use loadable paths, each scene a different picture', () => {
     const css = readFileSync('src/style.css', 'utf8');
-    const intro = css.slice(css.indexOf('/* Animated full-screen intro'));
+    const intro = css.slice(css.indexOf('/* Animated full-screen intro'), css.indexOf('/* Travel tablet location select'));
     // Built CSS sits in dist/assets/ and public files in dist/assets/<path>,
     // so an intro url must not repeat the assets/ prefix (assets/assets = 404,
     // which left only the caption text on screen).

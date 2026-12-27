@@ -31,7 +31,7 @@ export const parseStepAState = (raw: string | null): StepAState => {
   if (!raw) return defaultStepAState();
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return {
+    const state: StepAState = {
       wave: clampInt(parsed['wave'], 1, STEP_A_MAX_WAVE, 1),
       loop: clampInt(parsed['loop'], 1, 999, 1),
       level: clampInt(parsed['level'], 1, 999, 1),
@@ -40,6 +40,10 @@ export const parseStepAState = (raw: string | null): StepAState => {
       kills: clampInt(parsed['kills'], 0, 999999999, 0),
       bossKills: clampInt(parsed['bossKills'], 0, 999999, 0),
     };
+    // A save whose xp already covers the next level (partial write, older
+    // build) must level up on load, not sit over-full until the next gain.
+    gainStepAXp(state, 0);
+    return state;
   } catch {
     return defaultStepAState();
   }
@@ -128,7 +132,8 @@ export const levelUpGains = (heroClass: HeroClassId): { readonly maxHp: number; 
 
 /** Adds XP, returns how many levels were gained (0 = none). */
 export const gainStepAXp = (state: StepAState, amount: number): number => {
-  state.xp += Math.max(0, Math.floor(amount));
+  if (!Number.isFinite(state.xp) || state.xp < 0) state.xp = 0;
+  state.xp += Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
   let levels = 0;
   while (state.xp >= xpNeededForLevel(state.level)) {
     state.xp -= xpNeededForLevel(state.level);

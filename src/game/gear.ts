@@ -57,6 +57,8 @@ export interface GearPiece {
   slot: GearSlotId;
   tier: number; // 1..7
   upgrade: number; // 0..10
+  /** Unique name (boss weapons); absent pieces use the tier/class name. */
+  name?: string;
 }
 export interface GearState {
   owned: GearPiece[];
@@ -75,6 +77,9 @@ export const gearName = (slot: GearSlotId, tier: number, heroClass: SkillClass):
   const index = Math.min(GEAR_MAX_TIER, Math.max(1, tier)) - 1;
   return slot === 'weapon' ? (WEAPON_NAMES[heroClass][index] ?? 'Ginklas') : (SLOT_NAMES[slot][index] ?? GEAR_SLOT_NAMES[slot]);
 };
+/** Display name of an owned piece: its unique name, else tier/class. */
+export const gearPieceName = (piece: GearPiece, heroClass: SkillClass): string =>
+  piece.name ?? gearName(piece.slot, piece.tier, heroClass);
 export const gearRarity = (tier: number): GearRarity =>
   TIER_RARITY[Math.min(GEAR_MAX_TIER, Math.max(1, tier)) - 1] ?? 'common';
 export const gearUnlockLevel = (slot: GearSlotId, tier: number): number =>
@@ -253,11 +258,14 @@ export const parseGearState = (
           const id = typeof record['id'] === 'string' && record['id'] ? record['id'] : `${slot}-t${tier}`;
           if (seen.has(id)) continue;
           seen.add(id);
+          const name = typeof record['name'] === 'string' && record['name'].trim()
+            ? record['name'].trim().slice(0, 60) : undefined;
           state.owned.push({
             id,
             slot: slot as GearSlotId,
             tier,
             upgrade: Math.min(GEAR_MAX_UPGRADE, Math.max(0, Math.floor(Number(record['upgrade']) || 0))),
+            ...(name ? { name } : {}),
           });
         }
       }

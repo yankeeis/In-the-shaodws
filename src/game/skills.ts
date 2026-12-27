@@ -8,9 +8,9 @@ export type SkillClass = 'assassin' | 'archer' | 'mage';
 export interface SkillDef {
   kind: SkillKind; name: string; description: string; unlockLevel: number;
   cooldownMs: number; damageMultiplier: number; range: number; radius: number;
-  /** Hard cap on enemies one cast can damage (never a screen wipe). */
+  /** Hard cap on enemies one cast can damage (99 = everyone in the geometry, per spec). */
   maxTargets: number;
-  /** One cast cannot take more than this share of a normal mob's full HP. */
+  /** Cap as a share of a normal mob's full HP (1 = the full approved %). */
   maxHpFraction: number;
 }
 
@@ -57,13 +57,13 @@ export const shadowLanding = (heroX: number, enemyX: number): { x: number; facin
   return { x: enemyX + (fromLeft ? 46 : -46), facing: fromLeft ? -1 : 1 };
 };
 
-/** Enemies the piercing arrow passes through, nearest first, with damage falloff. */
+/** Enemies the piercing arrow passes through, nearest first, all at the full 220%. */
 export const pierceHits = <T extends SkillTarget>(heroX: number, facing: number, range: number, targets: readonly T[], maxTargets = 3): { target: T; factor: number }[] =>
   targets
     .filter((t) => t.alive && (t.x - heroX) * facing > 0 && Math.abs(t.x - heroX) <= range)
     .sort((a, b) => Math.abs(a.x - heroX) - Math.abs(b.x - heroX))
     .slice(0, maxTargets)
-    .map((target, i) => ({ target, factor: Math.max(0.45, 1 - i * 0.3) }));
+    .map((target) => ({ target, factor: 1 }));
 
 /** Explosion: everyone in radius takes the full stated percentage. */
 export const explosionHits = <T extends SkillTarget>(centerX: number, radius: number, primary: T, targets: readonly T[], maxTargets = 3): { target: T; factor: number }[] =>
@@ -73,13 +73,13 @@ export const explosionHits = <T extends SkillTarget>(centerX: number, radius: nu
     .slice(0, maxTargets)
     .map((target) => ({ target, factor: 1 }));
 
-/** Area skills (dagger fan, arrow rain, frost ring, starfall): everyone in radius. */
+/** Area skills (frost ring): everyone in radius at the full stated %. */
 export const areaHits = <T extends SkillTarget>(centerX: number, radius: number, targets: readonly T[], maxTargets = 3): { target: T; factor: number }[] =>
   targets
     .filter((t) => t.alive && Math.abs(t.x - centerX) <= radius)
     .sort((a, b) => Math.abs(a.x - centerX) - Math.abs(b.x - centerX))
     .slice(0, maxTargets)
-    .map((target, i) => ({ target, factor: [1, 0.8, 0.65, 0.5][i] ?? 0.5 }));
+    .map((target) => ({ target, factor: 1 }));
 
 export const DEATH_DANCE_STRIKES = 3;
 
@@ -131,12 +131,41 @@ export const impactDelayMs = (dist: number, pxPerMs: number): number =>
   Math.round(Math.abs(dist) / Math.max(0.05, pxPerMs));
 
 /**
- * Skill damage against a normal mob is capped to a share of its full HP,
- * so one cast from full health can never wipe it (hero base damage is high
- * relative to Shoketh HP). Bosses are exempt in the scene.
+ * Skill damage against a normal mob is capped to the def's share of its
+ * full HP (currently 1 = the full approved percentage). Bosses are exempt
+ * in the scene.
  */
 export const cappedSkillDamage = (amount: number, targetMaxHp: number, maxHpFraction: number): number =>
   Math.max(1, Math.min(Math.round(amount), Math.floor(targetMaxHp * maxHpFraction)));
+
+/**
+ * Cooldown overlay denominator after Veizi steals a skill: the stolen
+ * remaining time can exceed the cast's own total (or the never-cast
+ * placeholder), which would pin the overlay at a wrong percentage.
+ */
+export const cooldownTotalAfterSteal = (currentTotal: number, remainingMs: number): number =>
+  Math.max(1, currentTotal, Math.ceil(remainingMs));
+
+export interface RainCandidate<T> { target: T; x: number; marks: number; }
+
+/**
+ * Arrow-rain zones: marked enemies inside the skill's range first (most
+ * marks first), else the group around the primary target, else the primary.
+ * A marked enemy beyond range must not be rained on from outside it.
+ */
+export const arrowRainZones = <T>(
+  heroX: number, range: number, radius: number, primaryX: number, primary: T,
+  candidates: readonly RainCandidate<T>[],
+): T[] => {
+  const marked = candidates
+    .filter((c) => c.marks > 0 && Math.abs(c.x - heroX) <= range)
+    .sort((a, b) => b.marks - a.marks);
+  if (marked.length > 0) return marked.map((c) => c.target);
+  const group = candidates
+    .filter((c) => Math.abs(c.x - primaryX) <= radius)
+    .sort((a, b) => Math.abs(a.x - primaryX) - Math.abs(b.x - primaryX));
+  return group.length > 0 ? group.map((c) => c.target) : [primary];
+};
 
 // --- Assassin mark system (Kraujas): skill 1 marks, 2 strengthens, 3 detonates.
 export const BLOOD_MARK_MS = 6000;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TALK_RANGE_PX, autoQuestAction, canTalkToNpc, nearestTalkNpc } from '../src/game/dialogue';
 import { resolveContextAction } from '../src/game/mining';
+import { QUESTS } from '../src/data/quests';
+import { DIALOGUES, QUEST_DIALOGUES, dialogueLinesFor } from '../src/data/dialogues';
 
 // Orutar NPC positions from src/data/dialogues.ts.
 const ORUME = { name: 'Orume', x: 520 };
@@ -41,5 +43,22 @@ describe('auto never opens dialogue', () => {
   it('auto quest-object interaction is unchanged', () => {
     expect(autoQuestAction('interact', 300, 1000)).toBe('move-right');
     expect(autoQuestAction('interact', 980, 1000)).toBe('interact');
+  });
+});
+
+describe('quest dialogue mapping', () => {
+  it('every talk quest has quest-specific dialogue, not the intro fallback', () => {
+    QUESTS.forEach((quest, stage) => {
+      if (quest.event !== 'talk' || !quest.target) return;
+      expect(QUEST_DIALOGUES[`${stage}:${quest.target}`], `${stage}:${quest.target}`).toBeDefined();
+      expect(dialogueLinesFor(stage, quest.target)).not.toEqual(DIALOGUES[quest.target]);
+    });
+  });
+
+  it('Taroth truth (stage 16) is not his first-meeting intro', () => {
+    const lines = dialogueLinesFor(16, 'Taroth');
+    expect(lines.join(' ')).toContain('pažinojau');
+    expect(lines.join(' ')).toContain('Tiltus');
+    expect(lines).not.toEqual(DIALOGUES['Taroth']);
   });
 });

@@ -38,8 +38,8 @@ const FONT = '"Jersey 10", sans-serif';
 const ARENA_WIDTH = balance.boss.arenaWidth;
 const HERO_START_X = 300;
 const BOSS_START_X = 1080;
-const EXIT_X = 95;
-const GATE_X = ARENA_WIDTH - 95;
+const BACK_X = 95;
+const NEXT_X = ARENA_WIDTH - 95;
 const DOOR_APPROACH_X = balance.zoneWidth - 200;
 
 type FightPhase = 'intro' | 'fighting' | 'won' | 'lost' | 'cleared';
@@ -188,7 +188,6 @@ export class BossScene extends Phaser.Scene {
   private telegraph!: Phaser.GameObjects.Graphics;
   private telegraphMark!: Phaser.GameObjects.Text;
   private rock!: Phaser.GameObjects.Graphics;
-  private gateDrawing!: Phaser.GameObjects.Graphics;
   private bossIndicator!: Phaser.GameObjects.Text;
   private groundRect!: Phaser.GameObjects.Rectangle;
   private groundTiles!: Phaser.GameObjects.TileSprite;
@@ -453,25 +452,16 @@ export class BossScene extends Phaser.Scene {
     for (const [key, x, scale] of propDefs) {
       this.props.push(this.add.image(x, 0, key).setOrigin(0.5, 1).setScale(scale).setDepth(4));
     }
-    const exit = this.add.container(EXIT_X, 0).setDepth(5);
-    const exitDrawing = this.add.graphics();
-    exitDrawing.fillStyle(0x3a3444, 1);
-    exitDrawing.fillRect(-58, -180, 20, 180);
-    exitDrawing.fillRect(38, -180, 20, 180);
-    exitDrawing.fillRect(-66, -196, 132, 22);
-    exitDrawing.fillStyle(0xe8a05c, 0.35);
-    exitDrawing.fillRect(-38, -174, 76, 174);
+    const exit = this.add.container(BACK_X, 0).setDepth(5);
     const exitSign = this.add.text(0, -212, lt.bossExitSign, { fontFamily: FONT, fontSize: '22px', color: '#F3E6C8' })
       .setOrigin(0.5).setStroke('#1c1210', 5);
-    exit.add([exitDrawing, exitSign]);
+    exit.add([exitSign]);
     exit.setName('boss-exit');
-    const gate = this.add.container(GATE_X, 0).setDepth(5);
-    this.gateDrawing = this.add.graphics();
-    const gateSign = this.add.text(0, -232, this.visual.gateSign, { fontFamily: FONT, fontSize: '23px', color: '#F2BF4C' })
+    const next = this.add.container(NEXT_X, 0).setDepth(5);
+    const nextSign = this.add.text(0, -232, this.visual.gateSign, { fontFamily: FONT, fontSize: '23px', color: '#F2BF4C' })
       .setOrigin(0.5).setStroke('#1c1210', 5);
-    gate.add([this.gateDrawing, gateSign]);
-    gate.setName('boss-gate');
-    this.redrawGate();
+    next.add([nextSign]);
+    next.setName('boss-next');
     this.telegraph = this.add.graphics().setDepth(6);
     this.telegraphMark = this.add.text(0, 0, '!', { fontFamily: FONT, fontSize: '44px', color: '#ff3524' })
       .setOrigin(0.5, 1).setDepth(7).setStroke('#1c1210', 6).setVisible(false);
@@ -492,33 +482,6 @@ export class BossScene extends Phaser.Scene {
       .setOrigin(0.5).setScrollFactor(0).setDepth(50).setStroke('#1c1210', 6).setVisible(false);
   }
 
-  private redrawGate(): void {
-    const open = bossDefeatedFlag(this.player, this.bossId) || this.phase === 'won';
-    const g = this.gateDrawing;
-    g.clear();
-    g.fillStyle(0x3a3444, 1);
-    g.fillRect(-66, -200, 24, 200);
-    g.fillRect(42, -200, 24, 200);
-    g.fillRect(-74, -216, 148, 26);
-    g.fillStyle(0x554a63, 1);
-    g.fillRect(-66, -200, 7, 200);
-    g.fillRect(42, -200, 7, 200);
-    if (open) {
-      g.fillStyle(this.bossId === 2 ? 0x2e2720 : this.bossId === 3 ? 0x854a62 : 0x24386e, 0.92);
-      g.fillRect(-42, -190, 84, 190);
-      g.fillStyle(0x7ab8e8, 0.5);
-      g.fillRect(-4, -190, 8, 190);
-      g.fillStyle(0xd8ecff, 0.9);
-      g.fillRect(-1, -190, 3, 190);
-    } else {
-      g.fillStyle(0x241f30, 1);
-      g.fillRect(-42, -190, 84, 190);
-      g.lineStyle(5, 0x8a93a8, 1);
-      for (let x = -30; x <= 30; x += 15) g.lineBetween(x, -190, x, 0);
-      g.lineBetween(-42, -150, 42, -150);
-      g.lineBetween(-42, -60, 42, -60);
-    }
-  }
 
   private makeFist(): Phaser.GameObjects.Graphics {
     const fist = this.add.graphics();
@@ -716,7 +679,7 @@ export class BossScene extends Phaser.Scene {
     this.groundTiles.setPosition(0, this.groundY - 6).setSize(ARENA_WIDTH, 88);
     this.groundTiles.setTileScale(1.4, 1.1);
     for (const prop of this.props) prop.setY(this.groundY + 4);
-    for (const name of ['boss-exit', 'boss-gate']) {
+    for (const name of ['boss-exit', 'boss-next']) {
       const node = this.children.getByName(name) as Phaser.GameObjects.Container | null;
       node?.setY(this.groundY);
     }
@@ -771,7 +734,6 @@ export class BossScene extends Phaser.Scene {
     this.heroSprite.play(`${this.player.heroClass}-idle`, true);
     this.rock.setVisible(false);
     this.hidePanel();
-    this.redrawGate();
     this.introNode?.classList.remove('hidden');
     this.updateBossBar();
     this.updateHud(this.time.now);
@@ -789,7 +751,6 @@ export class BossScene extends Phaser.Scene {
     this.rock.setVisible(false);
     this.hidePanel();
     this.introNode?.classList.add('hidden');
-    this.redrawGate();
     this.hud?.toast(this.visual.already);
     this.updateBossBar();
   }
@@ -821,7 +782,6 @@ export class BossScene extends Phaser.Scene {
       this.hud?.toast(lt.lootFound(gearName(reward)));
     }
     this.saveNow();
-    this.redrawGate();
     this.updateBossBar();
     this.updateHud(this.time.now);
     this.time.delayedCall(1000, () => {
@@ -891,11 +851,11 @@ export class BossScene extends Phaser.Scene {
   }
 
   private interact(): void {
-    if ((this.phase === 'won' || this.phase === 'cleared') && Math.abs(this.heroX - GATE_X) < 130) {
+    if ((this.phase === 'won' || this.phase === 'cleared') && Math.abs(this.heroX - NEXT_X) < 130) {
       this.travelNext();
       return;
     }
-    if (Math.abs(this.heroX - EXIT_X) < 110) {
+    if (Math.abs(this.heroX - BACK_X) < 110) {
       this.exitFight();
       return;
     }
@@ -919,8 +879,8 @@ export class BossScene extends Phaser.Scene {
   }
 
   private currentAction(): ContextAction {
-    if ((this.phase === 'won' || this.phase === 'cleared') && Math.abs(this.heroX - GATE_X) < 130) return 'enter';
-    if (Math.abs(this.heroX - EXIT_X) < 110) return 'enter';
+    if ((this.phase === 'won' || this.phase === 'cleared') && Math.abs(this.heroX - NEXT_X) < 130) return 'enter';
+    if (Math.abs(this.heroX - BACK_X) < 110) return 'enter';
     return 'attack';
   }
 

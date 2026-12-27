@@ -78,13 +78,15 @@ export interface QuestState { stage: number; kills: number; progress: number; cl
 const hasReward = (quest: QuestDef): boolean => quest.reward.gold > 0 || quest.reward.xp > 0 || quest.reward.item !== '';
 export function questQueue(stage: number, progress: number, pendingIds: readonly string[]): QuestEntry[] {
   const entries: QuestEntry[] = [];
-  for (const id of pendingIds) {
+  for (const id of new Set(pendingIds)) {
     const quest = QUESTS.find((item) => item.id === id);
-    if (quest) entries.push({ quest, status: 'completed', progress: quest.total });
+    // Rewardless subSteps are never claimable; a stale pending entry for one
+    // must not sit on top of the quest bar as a zero-reward "completed" quest.
+    if (quest && hasReward(quest)) entries.push({ quest, status: 'completed', progress: quest.total });
   }
   const active = QUESTS[stage];
   if (active && stage < QUEST_DONE_STAGE && !pendingIds.includes(active.id)) {
-    entries.push({ quest: active, status: 'active', progress: Math.min(Math.max(0, progress), active.total) });
+    entries.push({ quest: active, status: 'active', progress: Number.isFinite(progress) ? Math.min(Math.max(0, Math.floor(progress)), active.total) : 0 });
   }
   const rank = (entry: QuestEntry): number => (entry.status === 'completed' ? 0 : 2) + (entry.quest.kind === 'main' ? 0 : 1);
   return entries.sort((a, b) => rank(a) - rank(b));
@@ -97,31 +99,42 @@ export function completeQuest(pendingIds: readonly string[], claimedIds: readonl
 export function claimQuest(pendingIds: readonly string[], claimedIds: readonly string[], id: string): { pending: string[]; claimed: string[]; reward: QuestReward | null } {
   const quest = QUESTS.find((item) => item.id === id);
   if (!quest || claimedIds.includes(id) || !pendingIds.includes(id)) return { pending: [...pendingIds], claimed: [...claimedIds], reward: null };
+  if (!hasReward(quest)) return { pending: pendingIds.filter((p) => p !== id), claimed: [...claimedIds], reward: null };
   return { pending: pendingIds.filter((p) => p !== id), claimed: [...claimedIds, id], reward: quest.reward };
 }
 export function deliverItem(slotCount: number, alreadyHasSlot: boolean, item: string, waiting: readonly string[]): { delivered: boolean; waiting: string[] } {
   if (!item) return { delivered: true, waiting: [...waiting] };
-  if (alreadyHasSlot || slotCount < BAG_CAPACITY) return { delivered: true, waiting: [...waiting] };
+  const slots = Number.isFinite(slotCount) ? Math.max(0, Math.floor(slotCount)) : BAG_CAPACITY;
+  if (alreadyHasSlot || slots < BAG_CAPACITY) return { delivered: true, waiting: [...waiting] };
   return { delivered: false, waiting: [...waiting, item] };
 }
 export function normalizeQuest(stage: number, progress: number): { stage: number; kills: number; progress: number } {
-  const safeStage = Math.max(0, Math.min(QUEST_DONE_STAGE, Math.floor(stage) || 0));
-  const safeProgress = Math.max(0, Math.floor(progress) || 0);
+  const safeStage = Number.isFinite(stage) ? Math.max(0, Math.min(QUEST_DONE_STAGE, Math.floor(stage))) : 0;
+  const safeProgress = Number.isFinite(progress) ? Math.max(0, Math.floor(progress)) : 0;
   const quest = QUESTS[safeStage];
-  if (quest && safeStage < QUEST_DONE_STAGE && safeProgress >= quest.total && quest.total > 1) {
+  // Total-1 objectives count too: if progress 1 was saved but the stage was
+  // not (crash/quota between the separate save keys), the interact point is
+  // already marked done, so dropping the progress would softlock the quest.
+  if (quest && safeStage < QUEST_DONE_STAGE && safeProgress >= quest.total) {
     return { stage: Math.min(safeStage + 1, QUEST_DONE_STAGE), kills: safeProgress, progress: 0 };
   }
   return { stage: safeStage, kills: safeProgress, progress: safeProgress };
 }
 export function repairQuestState(stage: number, progress: number, claimed: readonly string[], pending: readonly string[]): QuestState {
-  const valid = new Set(QUESTS.map((item) => item.id));
-  const claimedClean = [...new Set(claimed.filter((id) => valid.has(id)))];
-  let pendingClean = [...new Set(pending.filter((id) => valid.has(id) && !claimedClean.includes(id)))];
+  // Unknown ids are preserved (a save written by a newer build must not lose
+  // claimed/pending quests when this build re-saves it); only the retired
+  // finished-Shoketh placeholder is dropped. Unknown ids never advance the
+  // stage or appear in the queue, they just round-trip.
+  const retired = new Set(['shoketh-iveiktas']);
+  const claimedClean = [...new Set(claimed.filter((id) => id && !retired.has(id)))].slice(0, 200);
+  let pendingClean = [...new Set(pending.filter((id) => id && !retired.has(id) && !claimedClean.includes(id)))].slice(0, 200);
   const normalized = normalizeQuest(stage, progress);
   let nextStage = normalized.stage;
   let nextProgress = normalized.progress;
-  const current = QUESTS[stage];
-  if (current && stage < QUEST_DONE_STAGE && progress >= current.total && current.total > 1) {
+  const safeStage = Number.isFinite(stage) ? Math.max(0, Math.min(QUEST_DONE_STAGE, Math.floor(stage))) : 0;
+  const safeProgress = Number.isFinite(progress) ? Math.max(0, Math.floor(progress)) : 0;
+  const current = QUESTS[safeStage];
+  if (current && safeStage < QUEST_DONE_STAGE && safeProgress >= current.total) {
     pendingClean = completeQuest(pendingClean, claimedClean, current.id);
   }
   for (const [index, quest] of QUESTS.entries()) {
@@ -134,6 +147,12 @@ export function repairQuestState(stage: number, progress: number, claimed: reado
   }
   const active = QUESTS[nextStage];
   if (active) nextProgress = Math.min(nextProgress, Math.max(0, active.total - 1));
+  // Drop stale rewardless pending entries (subSteps / ending marker); keep
+  // unknown ids so a newer save round-trips through this build.
+  pendingClean = pendingClean.filter((id) => {
+    const quest = QUESTS.find((item) => item.id === id);
+    return !quest || hasReward(quest);
+  });
   return { stage: nextStage, kills: nextProgress, progress: nextProgress, claimed: claimedClean, pending: pendingClean };
 }
 const OLD_ID_MAP: Readonly<Record<string, string>> = { 'bevardis-orume': 'bevardis', 'pirmas-ginklas-shoilk': 'pirmas-plienas' };
@@ -166,7 +185,8 @@ export function recordQuestEvent(state: QuestState, event: QuestEventType, targe
   if (!quest || repaired.stage >= QUEST_DONE_STAGE || quest.event !== event || quest.target !== target) {
     return { ...repaired, completedNow: false, advanced: false };
   }
-  const progress = event === 'collect' ? Math.min(quest.total, Math.max(repaired.progress, amount)) : Math.min(quest.total, repaired.progress + amount);
+  const safeAmount = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const progress = event === 'collect' ? Math.min(quest.total, Math.max(repaired.progress, safeAmount)) : Math.min(quest.total, repaired.progress + safeAmount);
   if (progress < quest.total) return { ...repaired, kills: progress, progress, completedNow: false, advanced: false };
   return {
     stage: Math.min(repaired.stage + 1, QUEST_DONE_STAGE), kills: 0, progress: 0,
@@ -185,8 +205,72 @@ export function advanceQuestOnKill(stage: number, kills: number): { stage: numbe
   return { stage: next.stage, kills: next.stage === stage ? next.progress : kills + 1 };
 }
 export function questBarLabel(quest: QuestDef, progress: number, heroLevel: number): string {
-  const base = `${quest.label}${quest.total > 1 ? ` ${Math.min(progress, quest.total)}/${quest.total}` : ''}`;
+  const safeProgress = Number.isFinite(progress) ? Math.max(0, Math.floor(progress)) : 0;
+  const base = `${quest.label}${quest.total > 1 ? ` ${Math.min(safeProgress, quest.total)}/${quest.total}` : ''}`;
   return heroLevel < quest.suggestedLevel ? `Pasiek ${quest.suggestedLevel} lygį · ${base}` : base;
+}
+export interface QuestItemsSave {
+  elixirCount: number; sapCount: number; waitingItems: string[];
+  questItems: Record<string, number>; inspectedHouses: number[];
+  foundLanterns: number[]; doneInteracts: string[];
+}
+const saveCount = (value: unknown, max: number): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(0, Math.floor(n))) : 0;
+};
+/** Parse the `-qitems` save blob. Always returns a complete, sanitized
+ *  state (never throws), so a corrupt blob resets every field — including
+ *  doneInteracts — instead of leaving stale values from a previous run. */
+export function parseQuestItems(raw: string | null): QuestItemsSave {
+  const empty: QuestItemsSave = {
+    elixirCount: 0, sapCount: 0, waitingItems: [], questItems: {},
+    inspectedHouses: [], foundLanterns: [], doneInteracts: [],
+  };
+  if (!raw) return empty;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw) as unknown; } catch { return empty; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return empty;
+  const record = parsed as Record<string, unknown>;
+  const strings = (value: unknown, cap: number): string[] =>
+    Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v.length > 0).slice(0, cap) : [];
+  const numbers = (value: unknown): number[] =>
+    Array.isArray(value)
+      ? [...new Set(value.filter((v): v is number => typeof v === 'number' && Number.isFinite(v)))].slice(0, 100)
+      : [];
+  const questItems: Record<string, number> = {};
+  const extra = record['extra'];
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    for (const [key, value] of Object.entries(extra as Record<string, unknown>).slice(0, 100)) {
+      const count = saveCount(value, 9999);
+      if (key && key.length <= 80 && count > 0) questItems[key] = count;
+    }
+  }
+  return {
+    elixirCount: saveCount(record['elixir'], 9999),
+    sapCount: saveCount(record['sap'], 9999),
+    waitingItems: strings(record['waiting'], 100),
+    questItems,
+    inspectedHouses: numbers(record['houses']),
+    foundLanterns: numbers(record['lanterns']),
+    doneInteracts: [...new Set(strings(record['done'], 500))],
+  };
+}
+/** Interact points are persisted separately from quest progress; if the two
+ *  desync (crash/quota between save keys, older build), done points stay
+ *  hidden while progress reads low and the quest can never finish. Raise
+ *  progress to the number of distinct done points for the active target,
+ *  completing the quest when every point is already done. */
+export function reconcileQuestInteractProgress(state: QuestState, doneInteracts: readonly string[]): QuestState {
+  const repaired = repairQuestState(state.stage, state.progress, state.claimed, state.pending);
+  const quest = QUESTS[repaired.stage];
+  if (!quest || repaired.stage >= QUEST_DONE_STAGE || quest.event !== 'interact') return repaired;
+  const done = new Set(doneInteracts.filter((entry) => entry.startsWith(`${quest.target}:`)));
+  const progress = Math.max(repaired.progress, Math.min(done.size, quest.total));
+  if (progress < quest.total) return { ...repaired, kills: progress, progress };
+  return {
+    stage: Math.min(repaired.stage + 1, QUEST_DONE_STAGE), kills: 0, progress: 0,
+    claimed: repaired.claimed, pending: completeQuest(repaired.pending, repaired.claimed, quest.id),
+  };
 }
 export function sideQuestHint(heroLevel: number): string {
   return heroLevel >= 3

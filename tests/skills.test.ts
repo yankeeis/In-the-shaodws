@@ -13,14 +13,14 @@ describe('first skills', () => {
     expect(shadowLanding(300, 200)).toEqual({ x: 154, facing: 1 });
   });
 
-  it('piercing arrow passes through a line with falloff, ignores behind/dead/far', () => {
+  it('piercing arrow passes through a line at full 220%, ignores behind/dead/far', () => {
     const targets = [
       { x: 300, alive: true }, { x: 180, alive: true }, { x: 240, alive: true },
       { x: 60, alive: true }, { x: 220, alive: false }, { x: 600, alive: true },
     ];
     const hits = pierceHits(100, 1, 380, targets);
     expect(hits.map((h) => h.target.x)).toEqual([180, 240, 300]);
-    expect(hits.map((h) => h.factor)).toEqual([1, 0.7, 0.45]);
+    expect(hits.map((h) => h.factor)).toEqual([1, 1, 1]); // approved % for everyone, no falloff
     expect(pierceHits(100, -1, 380, targets).map((h) => h.target.x)).toEqual([60]);
   });
 
@@ -61,14 +61,14 @@ describe('all class skills', () => {
     }
   });
 
-  it('area skills hit only capped nearest targets in radius, with falloff', () => {
+  it('area skills hit only capped nearest targets in radius, at full %', () => {
     const targets = [{ x: 50, alive: true }, { x: 150, alive: true }, { x: 400, alive: true }, { x: 120, alive: false }];
     expect(areaHits(100, 100, targets).map((h) => h.target.x)).toEqual([50, 150]);
     expect(areaHits(100, 40, targets)).toEqual([]);
     const crowd = [0, 20, 40, 60, 80].map((x) => ({ x, alive: true }));
     const hits = areaHits(0, 130, crowd, 3);
     expect(hits.map((h) => h.target.x)).toEqual([0, 20, 40]);
-    expect(hits.map((h) => h.factor)).toEqual([1, 0.8, 0.65]);
+    expect(hits.map((h) => h.factor)).toEqual([1, 1, 1]);
   });
 
   it('death dance: one strike each on up to 3 distinct nearest, never cycles', () => {
@@ -199,5 +199,33 @@ describe('assassin mark system (Kraujas)', () => {
     expect(assassinAutoSkill(3, [true, true, false], all)).toBe(0); // finisher on cooldown
     expect(assassinAutoSkill(0, [false, true, true], all)).toBe(-1); // wait to mark
     expect(assassinAutoSkill(1, all, [true, false, false])).toBe(0); // locked skills skipped
+  });
+});
+
+import { arrowRainZones, cooldownTotalAfterSteal } from '../src/game/skills';
+
+describe('arrow rain zones and stolen cooldown', () => {
+  it('marked enemies beyond skill range are not rained on', () => {
+    const near = { x: 300, alive: true }; const farMarked = { x: 560, alive: true };
+    const candidates = [
+      { target: farMarked, x: farMarked.x, marks: 3 },
+      { target: near, x: near.x, marks: 0 },
+    ];
+    // Hero at 100, range 340: farMarked is 460 away, so the group around
+    // the primary (near) is used instead of raining outside the range.
+    expect(arrowRainZones(100, 340, 130, near.x, near, candidates)).toEqual([near]);
+    const nearMarked = { x: 320, alive: true };
+    expect(arrowRainZones(100, 340, 130, near.x, near, [
+      { target: farMarked, x: farMarked.x, marks: 3 },
+      { target: nearMarked, x: nearMarked.x, marks: 1 },
+      { target: near, x: near.x, marks: 0 },
+    ])).toEqual([nearMarked]);
+    expect(arrowRainZones(100, 340, 130, near.x, near, [])).toEqual([near]);
+  });
+
+  it('stolen cooldown overlay total covers the stolen remaining time', () => {
+    expect(cooldownTotalAfterSteal(1, 5000)).toBe(5000); // never cast before
+    expect(cooldownTotalAfterSteal(14000, 5000)).toBe(14000);
+    expect(cooldownTotalAfterSteal(4000, 6500.2)).toBe(6501);
   });
 });

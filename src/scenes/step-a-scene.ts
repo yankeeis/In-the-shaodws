@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
-import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceStats, gearPower, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
+import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
 import type { GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
@@ -12,23 +12,41 @@ import type { HeroKind } from './hero-sprite';
 import { CAST_ORIGIN, SkillFxLayer, castAnimKey, fxKey, isCastTexture, loadSkillFx, makeSkillFxAnims } from './skill-fx';
 import type { FxPoint } from './skill-fx';
 import { loadSession, saveSession } from '../game/session';
-import { QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, questBarLabel, questQueue, QUEST_DONE_STAGE, recordQuestEvent, sideQuestHint } from '../data/quests';
+import { BAG_CAPACITY, QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, parseQuestItems, questBarLabel, questQueue, QUEST_DONE_STAGE, reconcileQuestInteractProgress, recordQuestEvent, sideQuestHint } from '../data/quests';
 import type { QuestEventType } from '../data/quests';
-import { DIALOGUES, NPCS, QUEST_DIALOGUES } from '../data/dialogues';
-import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
+import { DIALOGUES, NPCS, QUEST_DIALOGUES, dialogueLinesFor } from '../data/dialogues';
+import { ENEMIES } from '../data/enemies';
+import { SIDE_QUESTS, acceptSide, claimGlobal, claimSide, emptyCodex, globalTiers, inferCodex, parseCodex, randomNpcLine, recordCodexKill, recordSeen, recordSideMine, sideStatus } from '../game/codex-quests';
+import type { CodexQuestState } from '../game/codex-quests';
+import { codexPortrait } from '../game/codex-portrait';
+import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
-import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
+import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
-import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, pickaxeAngle, resolveContextAction } from '../game/mining';
+import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
+import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
+import { beginCharge, endCharge, idleCharge, resolveMove } from '../game/controls';
+import type { ChargeState } from '../game/controls';
 import { autoQuestAction, canTalkToNpc, nearestTalkNpc } from '../game/dialogue';
+import { itemIconFile, itemIconHtml, namedItemIcon } from '../game/item-icons';
+import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziveth-shop';
 import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_TIER_REQUIREMENTS, parseTalentRanks, talentBranches, talentEffects } from '../game/talents';
 import type { TalentEffects } from '../game/talents';
-import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip } from '../game/skill-sprites';
+import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
 import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_LANTERN_COOLDOWN_MS, kethtarPhaseAt, orunashChargeSpeed, orunashPhase, orunashThrowsLanterns } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
-import { BOSS_GATES, LOCATIONS, bossGateStatus, travelStatuses, walkStatus, deathRespawnLocation, hasCampfire, locationAt, locationById, lockedGateMessage, parseDefeatedBosses, parseReachedLocations, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
-import type { BossGateDef, LocationDef, ProgressState } from '../game/locations';
+import { MAIN_BOSS_KINDS, bossGraveFile, bossGraveKey, bossRespawnReady, grantBossReward, isEncounterBoss, isMainBoss, mainBossGone, parseClaimedBossRewards, repeatBossAmount } from '../game/boss-encounters';
+import type { MainBossKind } from '../game/boss-encounters';
+import { BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX, arenaReturnX, bossArenaContent, bossGraveVisible, bossHeroSeparationX, bossLocationAtX, bossTriggerX, clampMobOutOfBossLocations, sameBossSide, bossVisibleInWorld, clampArenaHeroX, insideArena } from '../game/boss-arena';
+import { showBossLoading } from '../ui/boss-loading';
+import type { BossLoadingOptions } from '../ui/boss-loading';
+import type { BossArenaState } from '../game/boss-arena';
+import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelStatuses, walkStatus, deathRespawnLocation, deathRespawnX, hasCampfire, locationAt, locationById, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
+import type { BossLocationDef, LocationDef, ProgressState } from '../game/locations';
 import { createAnimMachine, jumpFrame, requestAnim, resolveAnim } from '../game/animation-state';
+import { writeSaveEntries } from '../game/reset';
+import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, endingSprite, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
+import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
 import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
@@ -36,6 +54,7 @@ const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 15400;
 const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei'] as const;
 const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei']);
+const BOSS_KINDS: ReadonlySet<string> = new Set(BOSS_LOCATIONS.map((gate) => gate.kind));
 const zoneAt = (x: number): { id: string; name: string; subtitle: string; tint: number; ground: number; stone: number; hazeAlpha: number; location: LocationDef } => {
   const location = locationAt(x);
   return { id: location.zone, name: location.name, subtitle: location.subtitle,
@@ -45,7 +64,6 @@ const zoneAt = (x: number): { id: string; name: string; subtitle: string; tint: 
 const BOTTOM_GAP = 90;
 const CAMERA_LEAD = 0.36;
 const EDGE_MARGIN = 16;
-const EDGE_ARRIVAL = 48;
 const MOB_STRIKE_MS = 300;
 const MOB_SPACING = 34;
 const HOVER_OFFSET = -34;
@@ -98,13 +116,14 @@ interface Enemy {
   fuseAt: number; splitChild: boolean; scale: number; slowUntil: number; xp: number;
   bossMode: string; bossModeAt: number; phase2: boolean; chargeDir: number; chargeHit: boolean; lanternAt: number; chopHit: number;
   homeX: number; x: number; hp: number; maxHp: number;
-  damage: number; gold: number; attackAt: number; respawnAt: number; alive: boolean;
+  damage: number; gold: number; attackAt: number; respawnAt: number; alive: boolean; deathAt: number;
   marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
   node: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; hpBar: Phaser.GameObjects.Graphics;
+  label: Phaser.GameObjects.Text | null;
 }
 interface Ore { x: number; hp: number; maxHp: number; respawnAt: number; shakeUntil: number; node: Phaser.GameObjects.Image; crack: Phaser.GameObjects.Graphics; }
 interface Npc { x: number; name: string; line: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; }
-interface InteractPoint { x: number; target: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; done: boolean; line: string }
+interface InteractPoint { x: number; target: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; img: Phaser.GameObjects.Image | null; done: boolean; line: string; respawnAt?: number | undefined }
 
 // Stone tiers: [fromX, toX, topOffset] — negative is higher. Village flat at left.
 const TIERS: readonly (readonly [number, number, number])[] = [
@@ -114,9 +133,23 @@ const TIERS: readonly (readonly [number, number, number])[] = [
   [8200, 9000, 0], [9000, 9260, -34], [9260, 9520, -68], [9520, 11800, 0],
   [11800, 12600, 0], [12600, 12860, -38], [12860, 13120, -76], [13120, WORLD_W, 0],
 ];
+// Tier changes are ramps, not steps: the top eases over 110px centred on
+// each boundary, so the drawn ground, hero, enemies and props all follow
+// one continuous slope with no vertical discontinuity on screen.
+const RAMP_HALF = 55;
 const groundAt = (x: number): number => {
-  for (const [from, to, top] of TIERS) if (x >= from && x < to) return top;
-  return 0;
+  let top = 0;
+  for (const [from, to, tierTop] of TIERS) if (x >= from && x < to) top = tierTop;
+  for (let i = 1; i < TIERS.length; i += 1) {
+    const boundary = TIERS[i]![0];
+    const before = TIERS[i - 1]![2];
+    const after = TIERS[i]![2];
+    if (before !== after && x > boundary - RAMP_HALF && x < boundary + RAMP_HALF) {
+      const t = (x - (boundary - RAMP_HALF)) / (RAMP_HALF * 2);
+      return before + (after - before) * (t * t * (3 - 2 * t));
+    }
+  }
+  return top;
 };
 
 export class StepAScene extends Phaser.Scene {
@@ -140,21 +173,29 @@ export class StepAScene extends Phaser.Scene {
   private lastMoveDir = 0;
   private readonly animMachine: AnimMachine = createAnimMachine();
   private defeatedBosses: string[] = [];
+  private claimedBossRewards: string[] = [];
   private visitedSecrets: string[] = [];
   private locationId = '';
   private appliedLocationId = '';
   private transitioning = false;
   private transitionNode: HTMLDivElement | null = null;
+  private transitionNameNode: HTMLDivElement | null = null;
+  private transitionSubNode: HTMLDivElement | null = null;
+  private bossIntroUntil = 0;
+  private transitionTimers: number[] = [];
   private locBannerNode: HTMLDivElement | null = null;
   private locBannerTimer = 0;
-  private tabletNodes: { location: LocationDef; node: Phaser.GameObjects.Container; glow: Phaser.GameObjects.Graphics }[] = [];
-  private gateNodes: { gate: BossGateDef; node: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text }[] = [];
-  private campfireNodes: { location: LocationDef; node: Phaser.GameObjects.Container; flame: Phaser.GameObjects.Graphics }[] = [];
+  private tabletNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
+  private campfireNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
+  private propNodes: { x: number; node: Phaser.GameObjects.Image }[] = [];
   private secretNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
+  private graveNodes: { kind: string; x: number; node: Phaser.GameObjects.Container }[] = [];
+  private bossArena: BossArenaState | null = null;
   private questStage = 0;
   private questKills = 0;
   private questProgress = 0;
   private questOre = 0;
+  private codex: CodexQuestState = emptyCodex();
   private sapCount = 0;
   private questItems: Record<string, number> = {};
   private inspectedHouses: number[] = [];
@@ -188,8 +229,7 @@ export class StepAScene extends Phaser.Scene {
   private dialogueDone: (() => void) | null = null;
   private skillCastUntil = 0;
   private comboStep = 0;
-  private chargeStart = 0;
-  private chargePointer = -1;
+  private charge: ChargeState = idleCharge();
   private veiziStealAt = 0;
   private comboAt = -100000;
   private invulnUntil = 0;
@@ -217,7 +257,7 @@ export class StepAScene extends Phaser.Scene {
   private autoClaimAt = 0;
   private autoElixirAt = 0;
   private autoInteractAt = 0;
-  private gateToastAt = 0;
+  private bossToastAt = 0;
   private sheet: HTMLDivElement | null = null;
   private sheetBody: HTMLDivElement | null = null;
   private readonly skillBtns: HTMLButtonElement[] = [];
@@ -232,6 +272,8 @@ export class StepAScene extends Phaser.Scene {
   private selectedSlot: GearSlotId = 'weapon';
   private doneInteracts: string[] = [];
   private zoneId = '';
+  private swallowedUntil = 0;
+  private hazard = { x: 0, until: 0 };
   private heroSlowUntil = 0;
   private lastLevelBanner: { title: string; lines: string[] } | null = null;
 
@@ -274,11 +316,11 @@ export class StepAScene extends Phaser.Scene {
       if (!this.textures.exists(spec.key)) this.load.spritesheet(spec.key, spec.file, { frameWidth: spec.frameWidth, frameHeight: spec.frameHeight });
     }
     loadSkillFx(this);
-    if (!this.textures.exists('lantern')) this.load.image('lantern', 'assets/stage1/lantern.png');
+    for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
     if (!this.textures.exists('orutar-sky')) this.load.image('orutar-sky', 'assets/orutar-sky-faded.webp');
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
-    if (!this.textures.exists('ore-sheet')) this.load.spritesheet('ore-sheet', 'assets/overworld/Ores.png', { frameWidth: 32, frameHeight: 32 });
-    for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'town-houses', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard']) {
+    for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
+    for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard']) {
       if (!this.textures.exists(key)) this.load.image(key, encodeURI(imageByKey(key).file));
     }
   }
@@ -287,18 +329,21 @@ export class StepAScene extends Phaser.Scene {
     hideLoading();
     setMood('zone');
     this.state = parseStepAState(window.localStorage.getItem(SAVE_KEY));
-    this.oreCount = Number(window.localStorage.getItem(`${SAVE_KEY}-ore`) ?? 0) || 0;
+    this.oreCount = parseOreCount(window.localStorage.getItem(`${SAVE_KEY}-ore`));
     this.hp = this.heroMaxHp();
-    this.heroX = 180; this.heroY = 0; const savedQuest = migrateQuestSave(Number(window.localStorage.getItem(`${SAVE_KEY}-quest`) ?? 0) || 0, Number(window.localStorage.getItem(`${SAVE_KEY}-qkills`) ?? 0) || 0, window.localStorage.getItem(`${SAVE_KEY}-qclaimed`), window.localStorage.getItem(`${SAVE_KEY}-qpending`), Number(window.localStorage.getItem(`${SAVE_KEY}-qv`) ?? 1) || 1, window.localStorage.getItem(`${SAVE_KEY}-qprogress`)); this.questStage = savedQuest.stage; this.questProgress = savedQuest.progress; this.questKills = savedQuest.progress; this.claimedQuests = savedQuest.claimed; this.pendingClaims = savedQuest.pending; this.hasWeapon = window.localStorage.getItem(`${SAVE_KEY}-has-weapon`) === '1' || this.questStage > 2; try { const items = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-qitems`) ?? '{}') as { elixir?: unknown; waiting?: unknown; sap?: unknown; extra?: unknown; houses?: unknown; lanterns?: unknown }; this.elixirCount = Math.max(0, Number(items.elixir) || 0); this.sapCount = Math.max(0, Number(items.sap) || 0); this.waitingItems = Array.isArray(items.waiting) ? items.waiting.filter((v): v is string => typeof v === 'string') : []; this.inspectedHouses = Array.isArray(items.houses) ? items.houses.filter((v): v is number => typeof v === 'number') : []; this.foundLanterns = Array.isArray(items.lanterns) ? items.lanterns.filter((v): v is number => typeof v === 'number') : []; this.doneInteracts = Array.isArray((items as {done?:unknown}).done) ? ((items as {done:unknown[]}).done.filter((v): v is string => typeof v === 'string')) : []; this.questItems = {}; if (items.extra && typeof items.extra === 'object') for (const [k, v] of Object.entries(items.extra as Record<string, unknown>)) this.questItems[k] = Math.max(0, Number(v) || 0); } catch { this.elixirCount = 0; this.sapCount = 0; this.waitingItems = []; this.questItems = {}; this.inspectedHouses = []; this.foundLanterns = []; } this.vy = 0; this.auto = loadSession(240).player.autoMode === true;
+    this.heroX = 180; this.heroY = 0; const savedQuest = migrateQuestSave(Number(window.localStorage.getItem(`${SAVE_KEY}-quest`) ?? 0) || 0, Number(window.localStorage.getItem(`${SAVE_KEY}-qkills`) ?? 0) || 0, window.localStorage.getItem(`${SAVE_KEY}-qclaimed`), window.localStorage.getItem(`${SAVE_KEY}-qpending`), Number(window.localStorage.getItem(`${SAVE_KEY}-qv`) ?? 1) || 1, window.localStorage.getItem(`${SAVE_KEY}-qprogress`)); this.questStage = savedQuest.stage; this.questProgress = savedQuest.progress; this.questKills = savedQuest.progress; this.claimedQuests = savedQuest.claimed; this.pendingClaims = savedQuest.pending; this.hasWeapon = window.localStorage.getItem(`${SAVE_KEY}-has-weapon`) === '1' || this.questStage > 2; const items = parseQuestItems(window.localStorage.getItem(`${SAVE_KEY}-qitems`)); this.elixirCount = items.elixirCount; this.sapCount = items.sapCount; this.waitingItems = items.waitingItems; this.inspectedHouses = items.inspectedHouses; this.foundLanterns = items.foundLanterns; this.doneInteracts = [...items.doneInteracts]; this.questItems = items.questItems; for (const x of this.inspectedHouses) if (!this.doneInteracts.includes(`namas:${x}`)) this.doneInteracts.push(`namas:${x}`); for (const x of this.foundLanterns) if (!this.doneInteracts.includes(`žibintas:${x}`)) this.doneInteracts.push(`žibintas:${x}`); const reconciled = reconcileQuestInteractProgress({ stage: this.questStage, kills: this.questProgress, progress: this.questProgress, claimed: this.claimedQuests, pending: this.pendingClaims }, this.doneInteracts); this.questStage = reconciled.stage; this.questProgress = reconciled.progress; this.questKills = reconciled.progress; this.claimedQuests = reconciled.claimed; this.pendingClaims = reconciled.pending; this.vy = 0; this.auto = loadSession(240).player.autoMode === true;
     this.defeatedBosses = parseDefeatedBosses(window.localStorage.getItem(`${SAVE_KEY}-bosses`), this.questStage);
+    this.claimedBossRewards = parseClaimedBossRewards(window.localStorage.getItem(`${SAVE_KEY}-boss-rewards`));
+    this.codex = inferCodex(parseCodex(window.localStorage.getItem(`${SAVE_KEY}-codex`)), this.questStage, this.questProgress, this.defeatedBosses);
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
-    this.locationId = ''; this.transitioning = false; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0);
+    this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
+    this.charge = idleCharge(); this.comboStep = 0; this.comboAt = -100000; this.veiziStealAt = 0; this.heroSlowUntil = 0; this.lastMoveDir = 0; this.lastCombatAt = -100000;
     this.hitstopUntil = 0; this.setPace(1);
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.gateNodes = []; this.campfireNodes = []; this.secretNodes = []; this.heldPointers.clear();
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear();
     this.heroKind = loadSession(240).player.heroClass;
     this.talentRanks = parseTalentRanks(window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
@@ -325,6 +370,8 @@ export class StepAScene extends Phaser.Scene {
       this.scale.off('resize', this.layout, this);
       window.clearTimeout(this.toastTimer);
       window.clearTimeout(this.rewardTimer);
+      for (const timer of this.transitionTimers) window.clearTimeout(timer);
+      this.transitionTimers = [];
       this.overlay?.remove();
       this.overlay = null;
     });
@@ -411,8 +458,9 @@ export class StepAScene extends Phaser.Scene {
     this.horizonHaze = this.add.graphics().setDepth(2.2).setScrollFactor(0);
     // Village houses (one strip image, placed twice at different crops via scale/flip)
     for (const [x, flip] of [[280, false], [620, true], [940, false]] as const) {
-      const node = this.add.image(0, 0, 'town-houses').setOrigin(0.5, 1).setDepth(3)
-        .setScale(0.5).setFlipX(flip).setTint(0x6b4a3a);
+      const node = this.add.image(0, 0, interactiveKey('house')).setOrigin(0.5, 1).setDepth(3)
+        .setFlipX(flip);
+      node.setDisplaySize(Math.round(PROP_HEIGHTS.house * node.width / node.height), PROP_HEIGHTS.house);
       this.houses.push({ node, x });
     }
     this.worldGfx = this.add.graphics().setDepth(5);
@@ -424,9 +472,9 @@ export class StepAScene extends Phaser.Scene {
     const zoneObjects: readonly (readonly [string, number, string])[] = [
       ...[4950,5450,5950,6450,6950,7350].map((x): readonly [string,number,string] => ['kristalas', x, 'Kristalas pulsuoja kibirkšties ritmu.']),
       ...[5600,6400,7200].map((x): readonly [string,number,string] => ['keltuvas', x, 'Keltuvas girgžda ir kyla. Apačioje kažkas šnabžda.']),
-      ...[6000,6600,7200,7800].map((x): readonly [string,number,string] => ['sklende', x, 'Sklendė atsidaro. Vanduo traukiasi į tamsą.']),
+      ...[6000,6600,7200,7390].map((x): readonly [string,number,string] => ['sklende', x, 'Sklendė atsidaro. Vanduo traukiasi į tamsą.']),
       ...[8600,9600,10600].map((x): readonly [string,number,string] => ['tiltas', x, 'Tiltas vėl laiko. Pelkė po juo tyli.']),
-      ...[8800,9600,10400,11200].map((x): readonly [string,number,string] => ['giesmės dalis', x, 'Giesmės dalis: vardas, kurio nebegirdi niekas.']),
+      ...[8800,9600,10400,11050].map((x): readonly [string,number,string] => ['giesmės dalis', x, 'Giesmės dalis: vardas, kurio nebegirdi niekas.']),
       ['varpo-liezuvis', 10850, 'Varpo liežuvis sunkus ir šaltas.'],
       ['keliones-plokste', 12960, 'Kelionės plokštė atsiliepia. Veinash atrodo kaip Orutar be žmonių.'],
       ...[12400,13200,14000,14380].map((x): readonly [string,number,string] => ['prisiminimas', x, 'Prisiminimas: Ilme serga, tu stovi prie Lempos, sandoris, tamsa.']),
@@ -436,14 +484,20 @@ export class StepAScene extends Phaser.Scene {
       ['pabaiga', 15330, 'B: atiduodi vardą Lempai. Miestas išgelbėtas, tavęs niekas neprisimena. Taroth vėl klausia tavo vardo.'],
     ];
     for (const [target, x, line] of zoneObjects) this.makeInteract(x, target, line, this.doneInteracts.includes(`${target}:${x}`), false);
+    // Sap trees for 'Gyvi sakai': visible only while that quest is active,
+    // each gives 1 sap and regrows after 45 s (Kethum drops also count).
+    for (const x of [1750, 2050, 2450, 2850, 3200]) {
+      this.makeInteract(x, 'sakai', 'Gyvi sakai varva į indą. Lempai reikia kuro.', false, false);
+    }
     for (const [kind, x] of ALL_MOB_PLACEMENTS) this.makeEnemy(kind, x);
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
     this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
-    for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 11100, 12300, 13500, 14700]) {
-      const node = this.add.image(0, 0, 'ore-sheet', 5).setOrigin(0.5, 1).setDepth(6).setScale(1.5);
+    for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360]) {
+      const node = this.add.image(0, 0, interactiveKey('ore-rock')).setOrigin(0.5, 1).setDepth(6);
+      const size = oreDisplaySize(3, 3, node.width, node.height); node.setDisplaySize(size.width, size.height);
       const crack = this.add.graphics().setDepth(7);
       this.ores.push({ x, hp: 3, maxHp: 3, respawnAt: 0, shakeUntil: 0, node, crack });
     }
@@ -467,63 +521,78 @@ export class StepAScene extends Phaser.Scene {
     return { questStage: this.questStage, level: this.state.level, defeatedBosses: this.defeatedBosses };
   }
 
-  /** Stone travel tablets, boss gates, the single Orutar campfire, secret
-   *  markers. Pixel-stepped stone/flame shapes only — characters stay
-   *  generated sprites. No campfires outside starting Orutar. */
+  /** Generated sprites for travel tablets, the single Orutar campfire,
+   *  secret markers and world props. No boss gates exist at all. */
   private buildLocationProps(): void {
-    for (const location of LOCATIONS) {
-      // Travel tablet: stepped stone slab with glowing rune pixels.
-      const glow = this.add.graphics();
+    LOCATIONS.forEach((location, index) => {
       const tablet = this.add.container(0, 0).setDepth(7);
-      const stone = this.add.graphics();
-      stone.fillStyle(0x2b2b33, 1); stone.fillRect(-17, -78, 34, 78);
-      stone.fillStyle(0x3d3d48, 1); stone.fillRect(-13, -74, 26, 70);
-      stone.fillStyle(0x23232b, 1); stone.fillRect(-21, -8, 42, 8);
-      stone.fillStyle(0x17171e, 1);
-      for (let i = 0; i < 5; i += 1) stone.fillRect(-9, -66 + i * 13, 18 - (i % 2) * 6, 3);
-      const label = this.add.text(0, -92, 'Kelionės plokštė', { fontFamily: FONT, fontSize: '14px', color: '#F2BF4C' })
+      const stone = this.add.image(0, 0, interactiveKey('travel-tablet')).setOrigin(0.5, 1);
+      stone.setDisplaySize(Math.round(PROP_HEIGHTS['travel-tablet'] * stone.width / stone.height), PROP_HEIGHTS['travel-tablet']);
+      const label = this.add.text(0, -76, 'Kelionės plokštė', { fontFamily: FONT, fontSize: '14px', color: '#F2BF4C' })
         .setOrigin(0.5, 1).setStroke('#17100c', 4);
-      tablet.add([glow, stone, label]);
-      this.tabletNodes.push({ location, node: tablet, glow });
-      // The one campfire: starting Orutar only.
+      tablet.add([stone, label]);
+      this.tweens.add({ targets: stone, alpha: 0.82, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tabletNodes.push({ location, node: tablet });
       if (hasCampfire(location)) {
-        const flame = this.add.graphics();
         const fire = this.add.container(0, 0).setDepth(7);
-        const logs = this.add.graphics();
-        logs.fillStyle(0x3a2a1c, 1); logs.fillRect(-16, -6, 32, 6); logs.fillRect(-12, -11, 24, 5);
-        logs.fillStyle(0x55555f, 1); logs.fillRect(-20, -4, 7, 5); logs.fillRect(13, -4, 7, 5);
-        fire.add([logs, flame]);
-        this.campfireNodes.push({ location, node: fire, flame });
+        const img = this.add.image(0, 0, interactiveKey('campfire')).setOrigin(0.5, 1);
+        img.setDisplaySize(Math.round(PROP_HEIGHTS.campfire * img.width / img.height), PROP_HEIGHTS.campfire);
+        fire.add(img);
+        this.tweens.add({ targets: img, scaleY: img.scaleY * 1.06, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.campfireNodes.push({ location, node: fire });
       }
-      // Secret place marker: faint rune stones.
       const secret = this.add.container(0, 0).setDepth(6);
-      const runes = this.add.graphics();
-      runes.fillStyle(0x3d3d48, 1); runes.fillRect(-12, -22, 9, 22); runes.fillRect(4, -15, 8, 15);
-      runes.fillStyle(0xf2bf4c, 0.9); runes.fillRect(-9, -17, 3, 3); runes.fillRect(6, -11, 3, 3);
-      secret.add(runes);
+      const marker = this.add.image(0, 0, interactiveKey(secretSprite(index))).setOrigin(0.5, 1);
+      const markerH = PROP_HEIGHTS[secretSprite(index)]; marker.setDisplaySize(Math.round(markerH * marker.width / Math.max(1, marker.height)), markerH);
+      secret.add(marker);
       this.secretNodes.push({ location, node: secret });
+    });
+    for (const [name, x, height] of WORLD_PROPS) {
+      const node = this.add.image(0, 0, interactiveKey(name)).setOrigin(0.5, 1).setDepth(6);
+      node.setDisplaySize(Math.round(height * node.width / Math.max(1, node.height)), height);
+      this.propNodes.push({ x, node });
     }
-    for (const gate of BOSS_GATES) {
-      const node = this.add.container(0, 0).setDepth(8);
-      const g = this.add.graphics();
-      g.fillStyle(0x23232b, 1); g.fillRect(-8, -132, 16, 132); g.fillRect(-30, -140, 60, 14);
-      g.fillStyle(0x3d3d48, 1); g.fillRect(-5, -128, 10, 124);
-      const label = this.add.text(0, -150, gate.name, { fontFamily: FONT, fontSize: '16px', color: '#F2BF4C' })
+    // Boss graves/bones: after a kill ONLY the grave remains in that boss
+    // location — main bosses forever (distinct generated skeleton/grave),
+    // mini-bosses until they return (generic grave sprite). Shown only to
+    // a hero inside the location; never from outside, never while alive.
+    for (const gate of BOSS_LOCATIONS) {
+      const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
+      const x = boss?.homeX ?? (gate.arenaFromX + gate.arenaToX) / 2;
+      const main = isMainBoss(gate.kind);
+      const node = this.add.container(0, 0).setDepth(6);
+      const img = main
+        ? this.add.image(0, 0, bossGraveKey(gate.kind as MainBossKind)).setOrigin(0.5, 1)
+        : this.add.image(0, 0, interactiveKey('grave')).setOrigin(0.5, 1);
+      const graveH = main ? 74 : 54;
+      img.setDisplaySize(Math.round(graveH * img.width / Math.max(1, img.height)), graveH);
+      const label = this.add.text(0, -(graveH + 6), main ? `${gate.name} kapas` : `${gate.name} griaučiai`,
+        { fontFamily: FONT, fontSize: '14px', color: '#cbb8d8' })
         .setOrigin(0.5, 1).setStroke('#17100c', 4);
-      node.add([g, label]);
-      this.gateNodes.push({ gate, node, label });
+      node.add([img, label]);
+      node.setVisible(false);
+      this.graveNodes.push({ kind: gate.kind, x, node });
+      if (boss && mainBossGone(gate.kind, this.defeatedBosses)) {
+        boss.alive = false; boss.hp = 0; boss.bossMode = 'dead'; boss.node.setVisible(false);
+      }
     }
   }
 
-  private nearestGate(): BossGateDef | null {
-    return BOSS_GATES.find((gate) => Math.abs(gate.gateX - this.heroX) < 80) ?? null;
+  /** Grave with an unclaimed unique weapon (bag was full at the kill, or
+   *  an old save defeated the main boss before rewards existed). */
+  private nearestGraveReward(): MainBossKind | null {
+    return MAIN_BOSS_KINDS.find((kind) => mainBossGone(kind, this.defeatedBosses)
+      && !this.claimedBossRewards.includes(kind)
+      && Math.abs((this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999) - this.heroX) < 90
+      && sameBossSide(this.heroX, this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999)) ?? null;
   }
+
   private nearestCampfire(): LocationDef | null {
     return LOCATIONS.find((location) => hasCampfire(location)
-      && location.campfireX !== null && Math.abs(location.campfireX - this.heroX) < 70) ?? null;
+      && location.campfireX !== null && Math.abs(location.campfireX - this.heroX) < 70 && sameBossSide(this.heroX, location.campfireX)) ?? null;
   }
   private nearestSecret(): LocationDef | null {
-    return LOCATIONS.find((location) => !this.visitedSecrets.includes(location.id) && Math.abs(location.secretX - this.heroX) < 70) ?? null;
+    return LOCATIONS.find((location) => !this.visitedSecrets.includes(location.id) && Math.abs(location.secretX - this.heroX) < 70 && sameBossSide(this.heroX, location.secretX)) ?? null;
   }
 
   /** Location select (travel tablet + map share it). Locked rows are dark,
@@ -549,6 +618,22 @@ export class StepAScene extends Phaser.Scene {
       button.addEventListener('click', () => this.travelTo(button.dataset['travelLoc'] ?? '')));
   }
 
+  /** Fresh encounter next time: a boss the hero died to / travelled away
+   *  from resets to full HP at home, never left damaged at an edge. */
+  private resetBossEncounter(kind: string | undefined): void {
+    if (!kind) return;
+    const boss = this.enemies.find((enemy) => enemy.kind === kind);
+    if (!boss || !boss.alive || mainBossGone(kind, this.defeatedBosses)) return; // a killed boss stays dead (grave)
+    boss.alive = true; boss.hp = boss.maxHp; boss.x = boss.homeX;
+    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0;
+    boss.phase2 = false; boss.strikeAt = 0; boss.fuseAt = 0;
+    this.clearMarks(boss);
+    boss.sprite.clearTint(); boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
+    boss.sprite.play(`${boss.kind}-idle`, true);
+    boss.node.setVisible(false); // never standing in the open world
+    this.bossIntroUntil = 0;
+  }
+
   private travelTo(id: string): void {
     const location = locationById(id);
     if (!location || this.transitioning) return;
@@ -558,33 +643,49 @@ export class StepAScene extends Phaser.Scene {
       return;
     }
     this.closePanel();
-    this.transitioning = true;
-    this.held.clear(); this.heldPointers.clear(); this.keys.clear(); this.chargeStart = 0;
+    this.clearControls();
+    this.resetBossEncounter(this.bossArena?.kind);
+    this.bossArena = null;
     sfx('door');
-    this.transitionNode?.classList.add('on');
-    window.setTimeout(() => {
+    this.beginLocationTransition(location, () => {
       this.heroX = location.spawnX;
       this.heroY = groundAt(this.heroX);
       this.vy = 0; this.grounded = true; this.facing = 1;
       this.locationId = '';
       this.positionWorld();
       this.save(); this.refreshUi();
-      this.showLocationBanner(location);
-      window.setTimeout(() => {
-        this.transitionNode?.classList.remove('on');
-        this.transitioning = false;
-      }, 340);
-    }, 340);
+    });
   }
 
   private crossEdge(from: LocationDef, direction: 1 | -1): void {
     const target = LOCATIONS[LOCATIONS.indexOf(from) + direction];
     if (!target || this.transitioning) return;
+    // Never edge-cross out of a live boss arena into the next zone.
+    if (this.bossArena) return;
+    // Walking back into a sub-location whose far end is a boss location:
+    // the boss flow decides — locked: stay out with the reason; live and
+    // unlocked: its intro/arena; dead: walk in past the grave.
+    if (direction < 0) {
+      const gate = BOSS_LOCATIONS.find((entry) => entry.arenaToX === target.toX);
+      const boss = gate ? this.enemies.find((enemy) => enemy.kind === gate.kind) : undefined;
+      if (gate && boss?.alive) {
+        const status = bossLocationStatus(gate, this.progress());
+        if (!status.unlocked) {
+          if (this.time.now >= this.bossToastAt) {
+            this.bossToastAt = this.time.now + 3000;
+            this.toast(lockedBossMessage(status));
+          }
+          return;
+        }
+        this.enterBossArena(gate, -1);
+        return;
+      }
+    }
     if (direction > 0) {
       const status = walkStatus(target, this.progress());
       if (!status.open) {
-        if (this.time.now >= this.gateToastAt) {
-          this.gateToastAt = this.time.now + 3000;
+        if (this.time.now >= this.bossToastAt) {
+          this.bossToastAt = this.time.now + 3000;
           this.toast(`${target.name}: ${status.reason}`);
         }
         return;
@@ -592,23 +693,105 @@ export class StepAScene extends Phaser.Scene {
     }
     const firstTime = !this.reachedLocations.includes(target.id);
     if (firstTime) this.reachedLocations.push(target.id);
-    this.transitioning = true;
-    this.chargeStart = 0;
+    // Walking crossing: held direction is kept, so the hero walks on once
+    // the loading fade lifts; arrival is just inside the crossed edge.
+    this.charge = idleCharge();
     sfx('door');
-    this.transitionNode?.classList.add('on');
-    window.setTimeout(() => {
-      this.heroX = direction > 0 ? target.fromX + EDGE_ARRIVAL : target.toX - EDGE_ARRIVAL;
+    this.beginLocationTransition(target, () => {
+      this.heroX = crossingArrivalX(target, direction);
       this.heroY = groundAt(this.heroX);
       this.vy = 0; this.grounded = true; this.facing = direction;
       this.locationId = target.id;
       this.positionWorld();
       this.save(); this.refreshUi();
-      this.showLocationBanner(target);
-      window.setTimeout(() => {
-        this.transitionNode?.classList.remove('on');
-        this.transitioning = false;
-      }, 160);
-    }, 240);
+    });
+  }
+
+  /** Dark-fade loading screen: destination name + small Lamp indicator.
+   *  `onSwap` runs while fully dark; movement resumes at totalMs. */
+  private beginLocationTransition(location: LocationDef, onSwap: () => void): void {
+    const content = locationTransitionContent(location);
+    this.beginTransition(content.title, content.subtitle, onSwap);
+  }
+
+  private beginTransition(title: string, subtitle: string, onSwap: () => void, boss?: BossLoadingOptions): void {
+    this.transitioning = true;
+    const timing = boss ? BOSS_INTRO_TIMING : LOCATION_TRANSITION;
+    let close = (): void => {
+      this.transitionNode?.classList.remove('on');
+      this.transitionNode?.setAttribute('aria-hidden', 'true');
+    };
+    if (boss && this.overlay) close = showBossLoading(this, this.overlay, boss);
+    else {
+      if (this.transitionNameNode) this.transitionNameNode.textContent = title;
+      if (this.transitionSubNode) this.transitionSubNode.textContent = subtitle;
+      this.transitionNode?.setAttribute('aria-hidden', 'false');
+      this.transitionNode?.classList.add('on');
+    }
+    const later = (ms: number, fn: () => void): void => {
+      this.transitionTimers.push(window.setTimeout(fn, ms));
+    };
+    later(timing.swapMs, onSwap);
+    later(timing.fadeOutAtMs, close);
+    later(timing.totalMs, () => { this.transitioning = false; });
+  }
+
+  /** Separate arena per boss: walking into the invisible trigger at the
+   *  boss-location edge plays that boss's intro/loading animation into its
+   *  own arena; victory returns to the original pre-trigger spot. */
+  private enterBossArena(gate: BossLocationDef, side: 1 | -1): void {
+    if (this.transitioning || this.bossArena) return;
+    const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
+    if (!boss?.alive) return;
+    this.clearControls();
+    this.charge = idleCharge();
+    sfx('bossHit');
+    // Boss always starts the fight at its home spot, never standing on top
+    // of the hero at the arena edge (the Orunash-overlap screenshot).
+    boss.x = boss.homeX; boss.hp = boss.maxHp; boss.phase2 = false;
+    this.clearMarks(boss);
+    this.tweens.killTweensOf(boss.sprite);
+    boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
+    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0;
+    boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 700;
+    boss.lanternAt = boss.attackAt;
+    boss.sprite.clearTint();
+    boss.sprite.setFlipX(side > 0);
+    boss.sprite.play(`${boss.kind}-idle`, true);
+    this.bossIntroUntil = this.time.now + BOSS_INTRO_TIMING.totalMs + 350;
+    const content = bossArenaContent(gate, locationAt(bossTriggerX(gate)).name);
+    this.beginTransition(content.title, content.subtitle, () => {
+      this.bossArena = { kind: gate.kind, returnX: arenaReturnX(gate, side), returnFacing: side };
+      this.heroX = arenaEntryX(gate, side);
+      this.heroY = groundAt(this.heroX);
+      this.vy = 0; this.grounded = true; this.facing = side;
+      this.positionWorld();
+      this.save(); this.refreshUi();
+    }, {
+      kind: gate.kind, name: gate.name, epithet: content.intro.epithet, level: boss.level, mini: gate.mini,
+      place: locationAt(bossTriggerX(gate)).name, intro: content.intro,
+    });
+  }
+
+  private leaveBossArenaAfterVictory(kind: string): void {
+    const arena = this.bossArena;
+    if (!arena || arena.kind !== kind) return;
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === kind);
+    this.time.delayedCall(1700, () => {
+      if (!this.bossArena || this.bossArena.kind !== kind || this.transitioning) return;
+      this.clearControls();
+      sfx('door');
+      const place = locationAt(arena.returnX);
+      this.beginTransition(place.name, `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
+        this.bossArena = null;
+        this.heroX = arena.returnX;
+        this.heroY = groundAt(this.heroX);
+        this.vy = 0; this.grounded = true; this.facing = arena.returnFacing;
+        this.locationId = '';
+        this.positionWorld();
+        this.save(); this.refreshUi();
+      });
+    });
   }
 
   private showLocationBanner(location: LocationDef): void {
@@ -634,24 +817,32 @@ export class StepAScene extends Phaser.Scene {
     this.npcs.push({ x, name, line, node, bang });
   }
 
-  private makeInteract(x: number, target: string, line: string, done: boolean, lantern: boolean): void {
+  private makeInteract(x: number, target: string, line: string, done: boolean, _lantern: boolean): void {
     const node = this.add.container(0, 0).setDepth(7);
-    if (lantern) {
-      const img = this.add.image(0, -26, 'lantern').setScale(1.1);
+    const def = INTERACT_SPRITES[target];
+    let img: Phaser.GameObjects.Image | null = null;
+    const spriteName = target === 'pabaiga' ? endingSprite(x) : done ? def?.after : def?.before;
+    if (def && def.before) {
+      img = this.add.image(0, 0, interactiveKey(spriteName ?? def.before)).setOrigin(0.5, 1);
+      const ratio = img.width / Math.max(1, img.height);
+      img.setDisplaySize(Math.round(def.height * ratio), def.height);
+      if (target === 'giesmės dalis' || target === 'prisiminimas') {
+        img.setY(-26);
+        this.tweens.add({ targets: img, y: -33, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      }
       node.add(img);
-      this.tweens.add({ targets: img, y: -32, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      if (target === 'keltuvas') {
+        const lever = this.add.image(52, 0, interactiveKey('lift-lever')).setOrigin(0.5, 1);
+        lever.setDisplaySize(Math.round(PROP_HEIGHTS['lift-lever'] * lever.width / lever.height), PROP_HEIGHTS['lift-lever']); node.add(lever);
+      }
+      if (target === 'sklende' && x % 1200 === 0 && !done) img.setTexture(interactiveKey('sluice-wheel'));
+      img.setVisible(!(done && !def.after));
     }
-    if (!lantern && target !== 'namas' && target !== 'keliones-plokste') {
-      const pretty: Record<string,string> = { sklende:'sklendė', 'varpo-liezuvis':'varpo liežuvis', 'sargo-zenklas':'sargo ženklas' };
-      const label = this.add.text(0, -44, pretty[target] ?? target, { fontFamily: FONT, fontSize: '15px', color: '#F3E6C8' }).setOrigin(0.5, 1).setStroke('#17100c', 4);
-      node.add(label);
-    }
-    const bang = this.add.text(0, lantern ? -64 : -118, '!', { fontFamily: FONT, fontSize: '24px', color: '#F2BF4C' })
+    const bang = this.add.text(0, -(def?.height ? def.height + 26 : 118), '!', { fontFamily: FONT, fontSize: '24px', color: '#F2BF4C' })
       .setOrigin(0.5, 1).setStroke('#17100c', 4);
     node.add(bang);
     this.tweens.add({ targets: bang, y: bang.y - 6, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    node.setVisible(!done);
-    this.interacts.push({ x, target, node, bang, done, line });
+    this.interacts.push({ x, target, node, bang, img, done, line });
   }
   private makeEnemy(kind: EnemyKind, x: number, opts?: { hp?: number; scale?: number; splitChild?: boolean; level?: number }): Enemy {
     const stats = mobStats(kind, x);
@@ -682,14 +873,14 @@ export class StepAScene extends Phaser.Scene {
       homeX: x, x, hp: maxHp, maxHp, damage: stats.damage,
       gold: opts?.splitChild ? Math.ceil(stats.gold / 2) : stats.gold,
       marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, iceBlock: null, markPips,
-      attackAt: 0, respawnAt: 0, alive: true, node, sprite, hpBar,
+      attackAt: 0, respawnAt: 0, alive: true, deathAt: 0, node, sprite, hpBar, label,
     };
     this.enemies.push(enemy);
     return enemy;
   }
 
   private hurtHero(rawAmount: number): void {
-    if (this.time.now < this.invulnUntil) return; // Mirties šokis vanish
+    if (this.hp <= 0 || this.transitioning || this.time.now < this.invulnUntil) return; // dead heroes take no further hits: one death, one gold loss, one respawn
     this.lastCombatAt = this.time.now;
     const amount = Math.max(1, Math.round(rawAmount - this.heroArmor()));
     this.hp -= amount;
@@ -702,18 +893,21 @@ export class StepAScene extends Phaser.Scene {
     }
     this.refreshUi();
     if (this.hp <= 0) {
+      this.charge = idleCharge(); // a charge held through death must not fire at respawn
       requestAnim(this.animMachine, { state: 'death' }, this.time.now);
       this.heroSprite.setAngle(-72);
       const lost = Math.floor(this.state.gold * 0.05);
       this.state.gold -= lost;
       const respawnLocation = deathRespawnLocation(this.heroX);
+      const respawnX = deathRespawnX(this.heroX);
+      this.auto = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
       this.time.delayedCall(900, () => {
         this.heroSprite.setAngle(0);
         requestAnim(this.animMachine, { state: 'idle' }, this.time.now);
         this.hp = this.heroMaxHp();
-        this.heroX = respawnLocation.tabletX; this.heroY = groundAt(this.heroX); this.vy = 0; this.grounded = true;
+        this.heroX = respawnX; this.heroY = groundAt(this.heroX); this.vy = 0; this.grounded = true;
         this.locationId = '';
-        this.toast(lost > 0 ? `Atsigavai prie kelionės plokštės (${respawnLocation.name}) · -${lost} aukso` : `Atsigavai prie kelionės plokštės (${respawnLocation.name})`);
+        this.toast(lost > 0 ? `Atsigavai lokacijos pradžioje (${respawnLocation.name}) · -${lost} aukso` : `Atsigavai lokacijos pradžioje (${respawnLocation.name})`);
         this.save();
         this.refreshUi();
         this.positionWorld();
@@ -726,7 +920,7 @@ export class StepAScene extends Phaser.Scene {
     const fromY = groundAt(enemy.x) - 118;
     const targetX = this.heroX;
     const targetY = groundAt(targetX);
-    const node = this.add.image(fromX - this.camX, this.groundScreenY + fromY, 'lantern').setDepth(12);
+    const node = this.add.image(fromX - this.camX, this.groundScreenY + fromY, interactiveKey('lantern-branch')).setDepth(12); node.setDisplaySize(30, 34);
     const state = { t: 0 };
     this.tweens.add({
       targets: state, t: 1, duration: 780, ease: 'Linear',
@@ -747,16 +941,26 @@ export class StepAScene extends Phaser.Scene {
   // Kethtar: chase, then 3 telegraphed axe chops, then tired 2 s.
   // Orunash: chase, telegraphed charge, lantern throws; phase 2 dark.
   private updateBoss(enemy: Enemy, time: number, dt: number): void {
-    const gate = BOSS_GATES.find((entry) => entry.kind === enemy.kind);
-    if (gate && !bossGateStatus(gate, this.progress()).unlocked) {
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
+    if (gate && !bossLocationStatus(gate, this.progress()).unlocked) {
       const idleKey = `${enemy.kind}-idle`;
       if (enemy.sprite.anims.currentAnim?.key !== idleKey) enemy.sprite.play(idleKey, true);
       return; // arena locked: boss waits, cannot be fought early
     }
+    // During the intro/loading animation the boss holds its pose at home;
+    // it must not chase or hit the hero behind the loading screen.
+    if (this.transitioning || this.time.now < this.bossIntroUntil) {
+      const idleKey = enemy.kind === 'orunash' && enemy.phase2 ? 'orunash2-run' : `${enemy.kind}-idle`;
+      if (enemy.sprite.anims.currentAnim?.key !== idleKey) enemy.sprite.play(idleKey, true);
+      return;
+    }
+    if (gate && enemy.bossMode !== 'charge') {
+      enemy.x = bossHeroSeparationX(enemy.x, this.heroX, gate);
+    }
     const dist = this.heroX - enemy.x;
-    const near = Math.abs(dist) < 340 && Math.abs(this.heroY - groundAt(enemy.x)) < 110;
+    const near = this.isFoe(enemy) && Math.abs(dist) < 340 && Math.abs(this.heroY - groundAt(enemy.x)) < 110;
     const arena = enemy.kind === 'kethtar' ? 240 : 320;
-    const clampArena = (): void => { enemy.x = Phaser.Math.Clamp(enemy.x, enemy.homeX - arena, enemy.homeX + arena); };
+    const clampArena = (): void => { enemy.x = gate ? clampBossArenaX(gate, enemy.x) : Phaser.Math.Clamp(enemy.x, enemy.homeX - arena, enemy.homeX + arena); };
     if (enemy.kind !== 'kethtar' && enemy.kind !== 'orunash') {
       // Generic zone boss: chase, telegraphed slam/charge, phase 2 faster.
       const phase2 = enemy.hp < enemy.maxHp / 2;
@@ -765,13 +969,26 @@ export class StepAScene extends Phaser.Scene {
         enemy.sprite.setFlipX(dist < 0); enemy.sprite.setTint(Math.floor(time / 110) % 2 === 0 ? 0xffb0a0 : 0xffffff);
         if (time - enemy.bossModeAt >= 650) {
           enemy.bossMode = 'idle'; enemy.attackAt = time + (phase2 ? 850 : 1250); enemy.sprite.clearTint();
-          enemy.sprite.play(`${enemy.kind}-attack`, true); sfx('hit'); this.cameras.main.shake(110, 0.003);
+          enemy.sprite.play(`${enemy.kind}-attack`, true); sfx('hit'); this.cameras.main.shake(130, 0.005);
+          this.bossStrikePose(enemy, Math.sign(dist) || 1);
+          this.bossStrikeFx(enemy, enemy.x + (Math.sign(dist) || 1) * (enemy.attackRange + 14));
           if (Math.abs(dist) <= enemy.attackRange + 46 && Math.abs(this.heroY - groundAt(enemy.x)) < 70) this.hurtHero(enemy.damage);
           if (enemy.kind === 'gradul' || enemy.kind === 'nashvei' || enemy.kind === 'shovei') {
-            const tx = this.heroX; this.fx.groundMark(tx, groundAt(tx), 70, 0xff5a6a, 500);
-            this.time.delayedCall(500, () => { if (Math.abs(this.heroX - tx) < 70 && this.grounded) this.hurtHero(Math.round(enemy.damage * 0.8)); });
+            const tx = this.heroX;
+            this.hazard = { x: tx, until: time + 640 };
+            this.fx.groundMark(tx, groundAt(tx), 70, 0xff5a6a, 620);
+            this.time.delayedCall(620, () => {
+              if (!enemy.alive || this.bossArena?.kind !== enemy.kind) return;
+              this.bossStrikeFx(enemy, tx);
+              sfx('fire');
+              if (Math.abs(this.heroX - tx) < 70 && this.grounded) this.hurtHero(Math.round(enemy.damage * 0.8));
+            });
           }
-          if (enemy.kind === 'umgra' && Math.abs(dist) < 90) { this.heroSlowUntil = time + 1600; this.toast('Umgra tave prarijo — spausk veiksmą!'); }
+          if (enemy.kind === 'umgra' && Math.abs(dist) < 90) {
+            this.heroSlowUntil = time + 1600;
+            this.swallowedUntil = time + 1600;
+            this.toast('Umgra tave prarijo — spausk veiksmą!');
+          }
         }
         return;
       }
@@ -780,7 +997,7 @@ export class StepAScene extends Phaser.Scene {
       if (Math.abs(dist) > enemy.attackRange) {
         enemy.x += Math.sign(dist) * enemy.speed * (phase2 ? 1.3 : 1) * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true) * dt; clampArena();
         if (enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-run`) enemy.sprite.play(`${enemy.kind}-run`, true);
-      } else if (time >= enemy.attackAt) { enemy.bossMode = 'tele'; enemy.bossModeAt = time; }
+      } else if (time >= enemy.attackAt) { enemy.bossMode = 'tele'; enemy.bossModeAt = time; this.bossWindupPose(enemy, Math.sign(dist) || 1); }
       else if (enemy.sprite.anims.currentAnim?.key !== `${enemy.kind}-idle`) enemy.sprite.play(`${enemy.kind}-idle`, true);
       return;
     }
@@ -868,6 +1085,41 @@ export class StepAScene extends Phaser.Scene {
     } else if (enemy.sprite.anims.currentAnim?.key !== 'orunash-idle' && !enemy.phase2) enemy.sprite.play('orunash-idle', true);
   }
 
+  private bossWindupPose(enemy: Enemy, dir: number): void {
+    this.tweens.killTweensOf(enemy.sprite);
+    enemy.sprite.setPosition(0, 6).setScale(enemy.scale);
+    this.tweens.add({ targets: enemy.sprite, x: -dir * 12, scaleY: enemy.scale * 0.9, scaleX: enemy.scale * 1.06, duration: 560, ease: 'Quad.easeOut' });
+  }
+
+  private bossStrikePose(enemy: Enemy, dir: number): void {
+    this.tweens.killTweensOf(enemy.sprite);
+    enemy.sprite.setPosition(dir * 24, 6).setScale(enemy.scale * 0.96, enemy.scale * 1.08);
+    this.tweens.add({ targets: enemy.sprite, x: 0, scaleX: enemy.scale, scaleY: enemy.scale, delay: 90, duration: 260, ease: 'Quad.easeOut' });
+  }
+
+  private bossStrikeFx(enemy: Enemy, x: number): void {
+    const y = groundAt(x);
+    if (enemy.kind === 'gradul') {
+      this.fx.play('boltpop', x, y - 24, { scale: 2 });
+      this.fx.shards(x, y - 8, [0x7fdcff, 0x3a5a86, 0x24344f], 16, 62, 420);
+    } else if (enemy.kind === 'nashvei') {
+      this.fx.play('ice-b', x, y + 3);
+      this.fx.shards(x, y - 20, [0xeef2ff, 0xa7b0dc], 12, 50, 420);
+    } else if (enemy.kind === 'oruzi') {
+      this.fx.play('firepop', x, y - 30, { scale: 0.9 });
+      this.fx.shards(x, y - 24, [0xffd06a, 0xff6a2a], 14, 56, 420);
+    } else if (enemy.kind === 'shovei') {
+      this.fx.play('cross', x, y - 30, { scale: 1.3 });
+      this.fx.shards(x, y - 24, [0x8c5ad8, 0xd2365a], 14, 56, 420);
+    } else if (enemy.kind === 'umgra') {
+      this.fx.play('smoke', x, y + 4, { tint: 0xa8d65a });
+      this.fx.shards(x, y - 14, [0xa8d65a, 0x5d8f3f], 16, 58, 420);
+    } else {
+      this.fx.play('smoke', x, y + 4, { tint: 0xc9a88a });
+      this.fx.shards(x, y - 8, [0xa08470, 0x6d5a55, 0x3d3434], 18, 62, 420);
+    }
+  }
+
   private bossLeash(enemy: Enemy, dt: number): void {
     if (Math.abs(enemy.x - enemy.homeX) > 6) {
       enemy.x += Math.sign(enemy.homeX - enemy.x) * enemy.speed * 0.8 * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, this.time.now, enemy.behaviour === 'boss') * dt;
@@ -950,7 +1202,7 @@ export class StepAScene extends Phaser.Scene {
           <button type="button" class="sa-small sa-map">${ICONS.map}<span>Žemėlapis</span></button>
         </div>
       </div>
-      <div class="sa-toast"></div><div class="sa-loc-banner"></div><div class="sa-transition"></div>
+      <div class="sa-toast"></div><div class="sa-loc-banner"></div><div class="sa-transition" aria-hidden="true" role="status"><div class="sa-transition-card"><svg class="sa-transition-lamp" viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2v8" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M14 18l10-8 10 8z" fill="#3d2c1c" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path d="M16 18h16l-2 22H18z" fill="rgba(242,191,76,.16)" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path class="sa-transition-flame" d="M24 24c3.5 4.5 5 7.5 5 10.5a5 5 0 1 1-10 0C19 31.5 20.5 28.5 24 24z" fill="#F2BF4C"/><path d="M15 44h18" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M24 44v10M17 58h14" stroke="#a98547" stroke-width="3" stroke-linecap="round"/></svg><div class="sa-transition-name"></div><div class="sa-transition-sub"></div><div class="sa-transition-loading"><span>Kraunama…</span><span class="sa-transition-bar"><span class="sa-transition-bar-fill"></span></span></div></div></div>
       <div class="sa-reward hidden"></div>
       <div class="sa-skills"></div><button type="button" class="sa-elixir" aria-label="Eliksyras (Q)"><span class="sa-elixir-icon"></span><span class="sa-elixir-count">0</span></button>
       <div class="sa-controls">
@@ -986,6 +1238,8 @@ export class StepAScene extends Phaser.Scene {
     this.questBadge = overlay.querySelector('.sa-quest-count');
     this.toastNode = overlay.querySelector('.sa-toast');
     this.transitionNode = overlay.querySelector('.sa-transition');
+    this.transitionNameNode = overlay.querySelector('.sa-transition-name');
+    this.transitionSubNode = overlay.querySelector('.sa-transition-sub');
     this.locBannerNode = overlay.querySelector('.sa-loc-banner');
     this.rewardNode = overlay.querySelector('.sa-reward');
     this.actionBtn = overlay.querySelector('.sa-action');
@@ -1036,21 +1290,27 @@ export class StepAScene extends Phaser.Scene {
     overlay.querySelector('.sa-jump')?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.jump(); });
     this.actionBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      if (this.chargeStart > 0) return;
+      if (this.charge.source !== null) return;
       if (this.heroKind === 'archer' && this.contextKind() === 'attack') {
-        this.chargePointer = event.pointerId;
-        this.chargeStart = performance.now();
+        this.charge = beginCharge(this.charge, event.pointerId, performance.now());
+        // Capture so sliding off the button still delivers the release;
+        // without it the charge stuck and every later tap was ignored.
+        try { this.actionBtn?.setPointerCapture(event.pointerId); } catch { /* inactive pointer */ }
         this.fx.gather(this.heroX + 28 * this.facing, this.heroY - 32, [0xf2bf4c, 0xfff3c8], 600);
       } else this.contextAction();
     });
     const releaseCharge = (event: PointerEvent): void => {
-      if (this.chargeStart > 0 && event.pointerId === this.chargePointer) {
-        const held = performance.now() - this.chargeStart; this.chargeStart = 0; this.chargePointer = -1;
-        this.contextAction(held);
-      }
+      const ended = endCharge(this.charge, event.pointerId, performance.now());
+      this.charge = ended.state;
+      if (ended.heldMs !== null) this.contextAction(ended.heldMs);
+    };
+    // A cancelled pointer (system gesture, capture loss) must not shoot.
+    const cancelCharge = (event: PointerEvent): void => {
+      this.charge = endCharge(this.charge, event.pointerId, performance.now(), true).state;
     };
     this.actionBtn?.addEventListener('pointerup', releaseCharge);
-    this.actionBtn?.addEventListener('pointercancel', releaseCharge);
+    this.actionBtn?.addEventListener('pointercancel', cancelCharge);
+    this.actionBtn?.addEventListener('lostpointercapture', cancelCharge);
     this.autoBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       this.auto = !this.auto;
@@ -1077,11 +1337,12 @@ export class StepAScene extends Phaser.Scene {
     });
     const keydown = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();
-      if (key === 'a' || key === 'arrowleft') this.keys.add('left');
-      if (key === 'd' || key === 'arrowright') this.keys.add('right');
+      if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
+      if (key === 'd' || key === 'arrowright') { this.keys.add('right'); this.lastMoveDir = 1; if (key === 'arrowright') event.preventDefault(); }
+      if (key === 'arrowdown') event.preventDefault();
       if (key === 'w' || key === 'arrowup' || key === ' ') { event.preventDefault(); if (!event.repeat) this.jump(); }
-      if (key === 'j' && !event.repeat) {
-        if (this.heroKind === 'archer' && this.contextKind() === 'attack') this.chargeStart = performance.now();
+      if (key === 'j' && !event.repeat && this.charge.source === null) {
+        if (this.heroKind === 'archer' && this.contextKind() === 'attack') this.charge = beginCharge(this.charge, 'key', performance.now());
         else this.contextAction();
       }
       if (key === 'q' && !event.repeat) this.useElixir();
@@ -1091,18 +1352,38 @@ export class StepAScene extends Phaser.Scene {
     };
     const keyup = (event: KeyboardEvent): void => {
       const key = event.key.toLowerCase();
-      if (key === 'j' && this.chargeStart > 0) {
-        const held = performance.now() - this.chargeStart; this.chargeStart = 0; this.contextAction(held);
+      // Space/arrows must not activate whichever button still has focus.
+      if (key === ' ' || key.startsWith('arrow')) event.preventDefault();
+      if (key === 'j') {
+        const ended = endCharge(this.charge, 'key', performance.now());
+        this.charge = ended.state;
+        if (ended.heldMs !== null) this.contextAction(ended.heldMs);
       }
       if (key === 'a' || key === 'arrowleft') this.keys.delete('left');
       if (key === 'd' || key === 'arrowright') this.keys.delete('right');
     };
+    // App switch / notification / hidden tab can swallow pointerup and
+    // keyup; drop every held input instead of walking or charging forever.
+    const clearOnBlur = (): void => this.clearControls();
+    const clearOnHidden = (): void => { if (document.visibilityState === 'hidden') this.clearControls(); };
     window.addEventListener('keydown', keydown);
     window.addEventListener('keyup', keyup);
+    window.addEventListener('blur', clearOnBlur);
+    document.addEventListener('visibilitychange', clearOnHidden);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('keydown', keydown);
       window.removeEventListener('keyup', keyup);
+      window.removeEventListener('blur', clearOnBlur);
+      document.removeEventListener('visibilitychange', clearOnHidden);
     });
+  }
+
+  /** Drop all held movement/charge input and its pressed styling. */
+  private clearControls(): void {
+    this.held.clear(); this.heldPointers.clear(); this.keys.clear();
+    this.charge = idleCharge();
+    this.overlay?.querySelectorAll('.sa-move-btn.pressed')
+      .forEach((button) => button.classList.remove('pressed'));
   }
 
   private effects(): TalentEffects { return talentEffects(this.heroKind, this.talentRanks); }
@@ -1153,17 +1434,18 @@ export class StepAScene extends Phaser.Scene {
   }
   private closePanel(): void {
     this.overlay?.classList.remove('panel-open');
-    const done = this.dialogueDone; this.dialogueDone = null;
+    // Closing a dialogue early (X / tab switch) must not complete it: the
+    // talk-quest callback fires only from the final dialogue line.
+    this.dialogueDone = null;
     this.panelTab = '';
     this.sheet?.classList.add('hidden');
     this.overlay?.querySelectorAll('[data-tab]').forEach((b) => b.classList.remove('active'));
-    done?.();
   }
   private showPanel(tab: string): void {
     this.overlay?.classList.add('panel-open');
     this.panelTab = tab;
     const compact = tab === '';
-    this.held.clear(); this.keys.clear();
+    this.clearControls();
     this.sheet?.classList.toggle('compact', compact);
     if (this.sheet) {
       this.sheet.style.height = compact ? 'auto' : '';
@@ -1180,8 +1462,39 @@ export class StepAScene extends Phaser.Scene {
     // no matter which code path asks for it.
     const npc = this.npcs.find((entry) => entry.name === name);
     if (!npc || !canTalkToNpc(npc, this.heroX)) return;
-    this.dialogueDone = onDone ?? null;
-    const lines = QUEST_DIALOGUES[`${this.questStage}:${name}`] ?? DIALOGUES[name] ?? [];
+    const mainQuest = QUESTS[this.questStage];
+    const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
+      || mainQuest?.giver === name || mainQuest?.target === name;
+    const npcSide = SIDE_QUESTS.filter((q) => q.giver === name)
+      .map((q) => ({ q, status: sideStatus(this.codex, q, this.questStage, this.state.level) }))
+      .filter((entry) => entry.status === 'claimable' || entry.status === 'available' || entry.status === 'active')
+      .sort((a, b) => ({ claimable: 0, available: 1, active: 2 }[a.status as 'claimable'|'available'|'active']
+        - { claimable: 0, available: 1, active: 2 }[b.status as 'claimable'|'available'|'active']))[0];
+    let lines: readonly string[];
+    let sideAction: (() => void) | null = null;
+    if (!mainRelevant && npcSide?.status === 'claimable') {
+      const q = npcSide.q;
+      lines = [`„${q.title}“ įvykdyta. Štai atlygis: ${q.gold} aukso, ${q.xp} patirties${q.elixirs ? `, ${q.elixirs} eliksyrai` : ''}.`];
+      sideAction = () => { if (claimSide(this.codex, q.id)) this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title); };
+    } else if (!mainRelevant && npcSide?.status === 'available') {
+      const q = npcSide.q;
+      const targetName = q.target === 'ore' ? 'rūdos' : ENEMIES[q.target].name;
+      lines = [q.line, `Šalutinė užduotis „${q.title}“: ${q.total} × ${targetName}. Atlygis: ${q.gold} aukso, ${q.xp} patirties${q.elixirs ? `, ${q.elixirs} eliksyrai` : ''}.`];
+      sideAction = () => { if (acceptSide(this.codex, q.id)) this.toast(`Nauja šalutinė užduotis: ${q.title}`); };
+    } else if (!mainRelevant && npcSide?.status === 'active') {
+      const q = npcSide.q;
+      lines = [`„${q.title}“: ${this.codex.sideProgress[q.id] ?? 0}/${q.total}. ${q.line}`];
+    } else if (!mainRelevant && this.codex.talked.includes(name)) {
+      lines = [randomNpcLine(name)];
+    } else {
+      lines = dialogueLinesFor(this.questStage, name);
+    }
+    this.dialogueDone = () => {
+      if (!this.codex.talked.includes(name)) this.codex.talked.push(name);
+      sideAction?.();
+      this.save();
+      onDone?.();
+    };
     let index = 0;
     const openedAt = performance.now();
     const render = (): void => {
@@ -1195,6 +1508,13 @@ export class StepAScene extends Phaser.Scene {
     };
     render();
     this.showPanel('');
+  }
+  private grantCodexReward(gold: number, xp: number, elixirs: number, title: string): void {
+    this.state.gold += gold;
+    this.elixirCount = Math.min(99, this.elixirCount + elixirs);
+    this.applyXp(xp);
+    this.showRewardBanner(title, [`+${gold} aukso · +${xp} patirties${elixirs ? ` · +${elixirs} eliksyrai` : ''}`]);
+    sfx('levelup'); this.save(); this.refreshUi();
   }
   private weaponName(): string {
     return this.heroKind === 'archer' ? 'Medinis lankas' : this.heroKind === 'mage' ? 'Lazda su liepsna' : 'Du durklai';
@@ -1240,9 +1560,35 @@ export class StepAScene extends Phaser.Scene {
     const activeQuest = queue.find((e) => e.status === 'active')?.quest;
     const gate = activeQuest && this.state.level < activeQuest.suggestedLevel
       ? `<p>Pasiek ${activeQuest.suggestedLevel} lygį. ${sideQuestHint(this.state.level)}</p>` : '';
-    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${ICONS.book} Užduotys</h2><span class="pn-count-box">${queue.length}</span></div>${rows || '<p>Užduočių nėra.</p>'}${gate}`;
+    const sideRows = SIDE_QUESTS.map((q) => ({ q, status: sideStatus(this.codex, q, this.questStage, this.state.level) }))
+      .filter((entry) => entry.status !== 'locked' && entry.status !== 'claimed')
+      .map(({ q, status }) => {
+        const targetName = q.target === 'ore' ? 'rūda' : ENEMIES[q.target].name;
+        const progress = this.codex.sideProgress[q.id] ?? 0;
+        const action = status === 'available' ? `<button type="button" class="pn-btn" data-side-accept="${q.id}">Priimti</button>`
+          : status === 'claimable' ? `<button type="button" class="pn-btn" data-side-claim="${q.id}">Atsiimk atlygį</button>` : '';
+        return `<div class="pn-selected pn-quest-row${status === 'claimable' ? ' done' : ''}"><span class="pn-sel-text"><b>${status === 'claimable' ? '✓ ' : ''}${q.title}</b><small>${q.total} × ${targetName} · ${progress}/${q.total} · ${q.giver}<br>Atlygis: ${q.gold} aukso, ${q.xp} patirties${q.elixirs ? `, ${q.elixirs} eliksyrai` : ''}</small></span>${action}</div>`;
+      }).join('');
+    const globalRows = globalTiers(this.codex).slice(0, 8).map((g) => `
+      <div class="pn-selected pn-quest-row${g.kills >= g.tier ? ' done' : ''}"><span class="pn-sel-text"><b>Globali: ${ENEMIES[g.kind].name} ${g.tier}</b>
+      <small>${g.kills}/${g.tier} · Atlygis: ${g.gold} aukso, ${g.xp} patirties, ${g.elixirs} eliksyrai</small></span>
+      ${g.kills >= g.tier ? `<button type="button" class="pn-btn" data-global-claim="${g.kind}:${g.tier}">Atsiimk atlygį</button>` : ''}</div>`).join('');
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${ICONS.book} Užduotys</h2><span class="pn-count-box">${queue.length}</span></div>${rows || '<p>Užduočių nėra.</p>'}${gate}<h2>Šalutinės</h2>${sideRows || '<p>Šalutinių užduočių kol kas nėra.</p>'}<h2>Globalios</h2>${globalRows}`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((button) =>
       button.addEventListener('click', () => this.claimReward(button.dataset['claim'] ?? '')));
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-side-accept]').forEach((button) =>
+      button.addEventListener('click', () => { if (acceptSide(this.codex, button.dataset['sideAccept'] ?? '')) { this.save(); this.renderQuestsPanel(); } }));
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-side-claim]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const q = claimSide(this.codex, button.dataset['sideClaim'] ?? '');
+        if (q) { this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title); this.renderQuestsPanel(); }
+      }));
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-global-claim]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const [kind, tier] = (button.dataset['globalClaim'] ?? '').split(':');
+        const reward = kind && tier ? claimGlobal(this.codex, kind as EnemyKind, Number(tier)) : null;
+        if (reward) { this.grantCodexReward(reward.gold, reward.xp, reward.elixirs, `Globali: ${ENEMIES[reward.kind].name} ${reward.tier}`); this.renderQuestsPanel(); }
+      }));
   }
   private flyReward(icon: string, label: string, target: Element | null): void {
     if (!this.overlay || !this.questBar || !target) return;
@@ -1338,10 +1684,8 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
     if (this.panelTab === 'quests') this.renderQuestsPanel();
   }
-  private slotIcon(slot: GearSlotId): string {
-    return slot === 'weapon' ? this.weaponIcon() : slot === 'hood' ? ICONS.helmet
-      : slot === 'armor' ? ICONS.armor : slot === 'boots' ? ICONS.boots
-      : slot === 'ring' ? ICONS.ring : ICONS.amulet;
+  private slotIcon(slot: GearSlotId, tier = 1, unique = false): string {
+    return itemIconHtml(itemIconFile(slot, tier, this.heroKind, unique));
   }
   /** Dulkan's smithy: level-gated shop + upgrades to +10 (gold + ore). */
   private renderSmithPanel(): void {
@@ -1358,7 +1702,7 @@ export class StepAScene extends Phaser.Scene {
           ? '<button type="button" class="pn-btn" disabled>Turi</button>'
           : `<button type="button" class="pn-btn" data-buy="${offer.slot}" ${this.state.gold < offer.price ? 'disabled' : ''}>${ICONS.coin} ${offer.price}</button>`;
       return `<div class="pn-selected pn-shop-row">
-        <span class="pn-sel-icon ${rarity}">${this.slotIcon(offer.slot)}</span>
+        <span class="pn-sel-icon ${rarity}">${this.slotIcon(offer.slot, offer.tier)}</span>
         <span class="pn-sel-text"><b class="${rarity}-text">${gearName(offer.slot, offer.tier, this.heroKind)}</b>
         <small>${GEAR_SLOT_NAMES[offer.slot]} · ${RARITY_NAMES[rarity]} · nuo ${offer.unlockLevel} lygio<br>${stats}${next}</small></span>
         ${action}</div>`;
@@ -1374,8 +1718,8 @@ export class StepAScene extends Phaser.Scene {
           ? '<button type="button" class="pn-btn" disabled>MAX +10</button>'
           : `<button type="button" class="pn-btn" data-upgrade="${piece.id}" ${this.state.gold < cost.gold || this.oreCount < cost.ore ? 'disabled' : ''}>+${piece.upgrade + 1} · ${cost.gold} aukso · ${cost.ore} rūdos</button>`;
         return `<div class="pn-selected pn-shop-row">
-          <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot)}</span>
-          <span class="pn-sel-text"><b>${gearName(piece.slot, piece.tier, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}</b>
+          <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot, piece.tier, Boolean(piece.name))}</span>
+          <span class="pn-sel-text"><b>${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}</b>
           <small>${now}${cost ? `<br>→ ${after}` : ''}</small></span>${action}</div>`;
       }).join('');
     this.sheetBody.innerHTML = `
@@ -1421,8 +1765,37 @@ export class StepAScene extends Phaser.Scene {
         this.state.gold -= result.cost.gold;
         this.oreCount -= result.cost.ore;
         sfx('levelup');
-        this.toast(`${gearName(piece.slot, piece.tier, this.heroKind)} +${piece.upgrade} · Kovos galia ${beforePower} → ${this.heroPower()}`);
+        this.toast(`${gearPieceName(piece, this.heroKind)} +${piece.upgrade} · Kovos galia ${beforePower} → ${this.heroPower()}`);
         this.save(); this.renderSmithPanel(); this.refreshUi();
+      }));
+  }
+  /** Ziveth's shop: HP elixirs for gold (same elixirCount save/inventory/use button). */
+  private renderZivethPanel(): void {
+    if (!this.sheetBody) return;
+    const row = (count: number, price: number, label: string): string => `
+      <div class="pn-selected pn-shop-row">
+        <span class="pn-sel-icon common">${namedItemIcon('elixir-red')}</span>
+        <span class="pn-sel-text"><b>Gyvybės eliksyras ×${count}</b>
+        <small>${label}<br>Turi: ${this.elixirCount} / ${ELIXIR_MAX} · gydo 50% gyvybių</small></span>
+        <button type="button" class="pn-btn" data-elixir="${count}" data-price="${price}" ${this.state.gold < price || this.elixirCount + count > ELIXIR_MAX ? 'disabled' : ''}>${ICONS.coin} ${price}</button>
+      </div>`;
+    this.sheetBody.innerHTML = `
+      <div class="pn-title-row"><h2>${ICONS.heart} Ziveth krautuvėlė</h2>
+        <span class="pn-count-box">${ICONS.coin} ${this.state.gold}</span></div>
+      <p class="pn-shop-note">Gyvybės eliksyrai kelyje pravers. Naudok raudoną mygtuką kairėje arba Q.</p>
+      ${row(1, ELIXIR_PRICE, 'Vienas eliksyras')}
+      ${row(ELIXIR_BUNDLE.count, ELIXIR_BUNDLE.price, 'Penki pigiau — sutaupai 15 aukso')}`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-elixir]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const count = Number(button.dataset['elixir'] ?? 0);
+        const price = Number(button.dataset['price'] ?? 0);
+        const result = buyElixirs(this.state.gold, this.elixirCount, count, price);
+        if (!result.ok) { this.toast(result.reason === 'full' ? 'Eliksyrų pilna' : 'Neužtenka aukso'); return; }
+        this.state.gold = result.gold;
+        this.elixirCount = result.elixirs;
+        sfx('coin');
+        this.toast(`Nupirkai gyvybės eliksyrą ×${count} · turi ${this.elixirCount}`);
+        this.save(); this.renderZivethPanel(); this.refreshUi();
       }));
   }
   private renderHeroPanel(): void {
@@ -1432,19 +1805,19 @@ export class StepAScene extends Phaser.Scene {
     const slot = (slotId: GearSlotId): string => {
       const piece = equippedPiece(this.gear, slotId);
       const rarity = piece ? gearRarity(piece.tier) : 'empty';
-      return `<button type="button" class="pn-slot ${rarity}${this.selectedSlot === slotId ? ' selected' : ''}" data-slot="${slotId}" title="${GEAR_SLOT_NAMES[slotId]}">${this.slotIcon(slotId)}${piece && piece.upgrade > 0 ? `<span class="pn-count">+${piece.upgrade}</span>` : ''}</button>`;
+      return `<button type="button" class="pn-slot ${rarity}${this.selectedSlot === slotId ? ' selected' : ''}" data-slot="${slotId}" title="${GEAR_SLOT_NAMES[slotId]}">${this.slotIcon(slotId, piece?.tier ?? 1, Boolean(piece?.name))}${piece && piece.upgrade > 0 ? `<span class="pn-count">+${piece.upgrade}</span>` : ''}</button>`;
     };
     const selected = equippedPiece(this.gear, this.selectedSlot);
     const inBag = this.gear.owned.filter((piece) => piece.slot === this.selectedSlot && piece.id !== selected?.id)
       .sort((a, b) => b.tier - a.tier)[0];
     const detail = selected
-      ? `<span class="pn-sel-icon ${gearRarity(selected.tier)}">${this.slotIcon(selected.slot)}</span>
-         <span class="pn-sel-text"><b class="${gearRarity(selected.tier)}-text">${gearName(selected.slot, selected.tier, this.heroKind)}${selected.upgrade > 0 ? ` +${selected.upgrade}` : ''}</b>
+      ? `<span class="pn-sel-icon ${gearRarity(selected.tier)}">${this.slotIcon(selected.slot, selected.tier, Boolean(selected.name))}</span>
+         <span class="pn-sel-text"><b class="${gearRarity(selected.tier)}-text">${gearPieceName(selected, this.heroKind)}${selected.upgrade > 0 ? ` +${selected.upgrade}` : ''}</b>
          <small>${RARITY_NAMES[gearRarity(selected.tier)]} · ${gearStatsText(gearPieceStats(selected))}<br>Tobulinti gali pas Dulkan iki +10</small></span>
          <button type="button" class="pn-btn" data-act="unequip">Nuimti</button>`
       : inBag
-        ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot)}</span>
-           <span class="pn-sel-text"><b>${gearName(inBag.slot, inBag.tier, this.heroKind)}</b>
+        ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot, inBag.tier, Boolean(inBag.name))}</span>
+           <span class="pn-sel-text"><b>${gearPieceName(inBag, this.heroKind)}</b>
            <small>Krepšyje · ${gearStatsText(gearPieceStats(inBag))}</small></span>
            <button type="button" class="pn-btn" data-act="equip-bag" data-piece="${inBag.id}">Uždėti</button>`
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
@@ -1509,16 +1882,16 @@ export class StepAScene extends Phaser.Scene {
       const worn = this.gear.equipped[piece.slot] === piece.id;
       items.push({
         id: `gear:${piece.id}`,
-        name: `${gearName(piece.slot, piece.tier, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}`,
+        name: `${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}`,
         desc: `${GEAR_SLOT_NAMES[piece.slot]} · ${RARITY_NAMES[gearRarity(piece.tier)]} · ${gearStatsText(gearPieceStats(piece))}${worn ? ' · Užsidėtas' : ''}`,
-        rarity: gearRarity(piece.tier), icon: this.slotIcon(piece.slot), count: 1,
+        rarity: gearRarity(piece.tier), icon: this.slotIcon(piece.slot, piece.tier, Boolean(piece.name)), count: 1,
       });
     }
-    if (this.oreCount > 0) items.push({ id: 'ore', name: 'Rūda', desc: 'Dulkan tobulinimui · Paprasta', rarity: 'common', icon: ICONS.crystal, count: this.oreCount });
-    if (this.elixirCount > 0) items.push({ id: 'elixir', name: 'Eliksyras', desc: 'Atstato gyvybes · Paprastas', rarity: 'common', icon: ICONS.heart, count: this.elixirCount });
-    if (this.sapCount > 0) items.push({ id: 'sap', name: 'Sakai', desc: 'Gyvi sakai Lempai · Užduoties daiktas', rarity: 'common', icon: ICONS.leaf, count: this.sapCount });
-    if ((this.questItems['key'] ?? 0) > 0) items.push({ id: 'key', name: 'Laukymės raktas', desc: 'Atrakina Orunash laukymę · Užduoties daiktas', rarity: 'rare', icon: ICONS.star, count: 1 });
-    if ((this.questItems['rare'] ?? 0) > 0) items.push({ id: 'rare', name: 'Kibirkšties talismanas', desc: 'Retas daiktas iš Orunash', rarity: 'rare', icon: ICONS.crystal, count: 1 });
+    if (this.oreCount > 0) items.push({ id: 'ore', name: 'Rūda', desc: 'Dulkan tobulinimui · Paprasta', rarity: 'common', icon: namedItemIcon('ore'), count: this.oreCount });
+    if (this.elixirCount > 0) items.push({ id: 'elixir', name: 'Eliksyras', desc: 'Gydo 50% gyvybių · Paprastas · pas Ziveth 30 aukso', rarity: 'common', icon: namedItemIcon('elixir-red'), count: this.elixirCount });
+    if (this.sapCount > 0) items.push({ id: 'sap', name: 'Sakai', desc: 'Gyvi sakai Lempai · Užduoties daiktas', rarity: 'common', icon: namedItemIcon('sap-jar'), count: this.sapCount });
+    if ((this.questItems['key'] ?? 0) > 0) items.push({ id: 'key', name: 'Laukymės raktas', desc: 'Atrakina Orunash laukymę · Užduoties daiktas', rarity: 'rare', icon: namedItemIcon('clearing-key'), count: 1 });
+    if ((this.questItems['rare'] ?? 0) > 0) items.push({ id: 'rare', name: 'Kibirkšties talismanas', desc: 'Retas daiktas iš Orunash', rarity: 'rare', icon: namedItemIcon('lamp-spark'), count: 1 });
     return items;
   }
   private renderBagPanel(): void {
@@ -1540,19 +1913,21 @@ export class StepAScene extends Phaser.Scene {
           <span class="pn-sel-text"><b>${selected.name}</b><small>${selected.desc}</small></span>
           ${piece && !worn ? `<button type="button" class="pn-btn" data-act="equip">Uždėti</button>
           <button type="button" class="pn-btn" data-act="sell">Parduoti ${gearSellValue(piece)}</button>` : ''}
-          ${piece && worn ? '<button type="button" class="pn-btn" data-act="unequip">Nuimti</button>' : ''}`
+          ${piece && worn ? '<button type="button" class="pn-btn" data-act="unequip">Nuimti</button>' : ''}
+          ${selected.id === 'elixir' ? '<button type="button" class="pn-btn" data-act="use-elixir">Naudoti</button>' : ''}`
         : '<span class="pn-sel-text"><b>Tuščia</b><small>Daiktų dar nėra</small></span>'}
       </div>
       <div class="pn-bag-grid">${cells}</div>`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((button) =>
       button.addEventListener('click', () => { this.selectedBag = button.dataset['item'] ?? ''; this.renderBagPanel(); }));
+    this.sheetBody.querySelector('[data-act="use-elixir"]')?.addEventListener('click', () => { this.useElixir(); this.renderBagPanel(); });
     this.sheetBody.querySelector('[data-act="equip"]')?.addEventListener('click', () => {
       if (!piece) return;
       const beforePower = this.heroPower();
       equipGear(this.gear, piece.id);
       this.hp = Math.min(this.heroMaxHp(), this.hp + gearPieceStats(piece).maxHp);
       sfx('click');
-      this.toast(`${gearName(piece.slot, piece.tier, this.heroKind)} · Kovos galia ${beforePower} → ${this.heroPower()}`);
+      this.toast(`${gearPieceName(piece, this.heroKind)} · Kovos galia ${beforePower} → ${this.heroPower()}`);
       this.save(); this.renderBagPanel(); this.refreshUi();
     });
     this.sheetBody.querySelector('[data-act="unequip"]')?.addEventListener('click', () => {
@@ -1581,7 +1956,7 @@ export class StepAScene extends Phaser.Scene {
       const cells = [0, 1, 2].map((col) => {
         const index = row * 3 + col;
         const def = defs[index];
-        return `<button type="button" class="pn-talent${locked ? ' locked' : ''}${this.selectedTalent === index ? ' selected' : ''}" data-talent="${index}" title="${def?.name ?? ''}">${def ? ICONS[def.icon] : ''}<span class="pn-count">${this.talentRanks[index] ?? 0}</span></button>`;
+        return `<button type="button" class="pn-talent${locked ? ' locked' : ''}${this.selectedTalent === index ? ' selected' : ''}" data-talent="${index}" title="${def?.name ?? ''}">${def ? `<img src="${talentIconFile(this.heroKind, def.id)}" alt="" class="pn-talent-icon" />` : ''}<span class="pn-count">${this.talentRanks[index] ?? 0}</span></button>`;
       }).join('');
       return `<div class="pn-talent-row">${cells}${locked ? `<span class="pn-lock-req">${ICONS.lock} ${spent}/${req[row]} ${ICONS.star}</span>` : ''}</div>`;
     }).join('');
@@ -1592,7 +1967,7 @@ export class StepAScene extends Phaser.Scene {
       <div class="pn-title-row"><h2>${ICONS.star} ${this.className()} talentai</h2><span class="pn-count-box">${ICONS.star} ${available}</span></div>
       ${header}${rows}
       <div class="pn-selected">
-        <span class="pn-sel-text"><b>${sel?.name ?? ''}</b><small>${sel?.branch ?? ''} · ${sel?.desc ?? ''}</small>
+        ${sel ? `<img src="${talentIconFile(this.heroKind, sel.id)}" alt="" class="pn-talent-icon pn-talent-icon-big" />` : ''}<span class="pn-sel-text"><b>${sel?.name ?? ''}</b><small>${sel?.branch ?? ''} · ${sel?.desc ?? ''}</small>
         <span class="pn-dots">${Array.from({ length: TALENT_MAX_RANK }, (_, i) => `<i class="${i < rank ? 'on' : ''}"></i>`).join('')}</span></span>
         <button type="button" class="pn-btn pn-plus" data-act="plus" ${available <= 0 || rank >= TALENT_MAX_RANK || selLocked ? 'disabled' : ''}>+</button>
       </div>`;
@@ -1601,7 +1976,7 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody.querySelector('[data-act="plus"]')?.addEventListener('click', () => {
       const beforeMax = this.heroMaxHp();
       this.talentRanks[this.selectedTalent] = Math.min(TALENT_MAX_RANK, rank + 1);
-      window.localStorage.setItem(`${SAVE_KEY}-talents-${this.heroKind}`, JSON.stringify(this.talentRanks));
+      writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-talents-${this.heroKind}`, JSON.stringify(this.talentRanks)]]);
       this.hp += Math.max(0, this.heroMaxHp() - beforeMax);
       sfx('levelup');
       this.renderTalentsPanel(); this.refreshUi();
@@ -1609,23 +1984,25 @@ export class StepAScene extends Phaser.Scene {
   }
   private renderMonstersPanel(): void {
     if (!this.sheetBody) return;
-    const kills = this.state.kills;
-    const bonus = Math.floor(kills / 100);
-    const dots = (n: number): string =>
-      `<span class="pn-dots">${[10, 50, 100].map((t) => `<i class="${n >= t ? 'on' : ''}"></i>`).join('')}</span>`;
-    const row = (name: string, count: string, known: boolean, n: number): string => `
-      <div class="pn-monster-row">
-        <span class="pn-monster-portrait${known ? '' : ' unknown'}"></span>
-        <span class="pn-sel-text"><b>${known ? name : '???'}</b>${dots(n)}</span>
-        <span class="pn-monster-count">${count}</span>
+    const bonus = Math.floor(this.state.kills / 100);
+    const rows = (Object.keys(ENEMIES) as EnemyKind[]).map((kind) => {
+      const kills = this.codex.killsByKind[kind] ?? 0;
+      const known = this.codex.seen.includes(kind) || kills > 0;
+      const main = isMainBoss(kind);
+      const tier = [500, 1000, 1500].find((value) => !this.codex.globalClaimed.includes(`${kind}:${value}`)) ?? 1500;
+      const portrait = codexPortrait(kind);
+      const avatar = known
+        ? `<span class="pn-monster-portrait" style="background-image:url('${portrait.file}');background-size:${portrait.sheetW}px auto;background-position:${portrait.posX}px ${portrait.posY}px"></span>`
+        : '<span class="pn-monster-portrait unknown">?</span>';
+      return `<div class="pn-monster-row">
+        ${avatar}
+        <span class="pn-sel-text"><b>${known ? ENEMIES[kind].name : '???'}</b><small>${!known ? 'Dar nesutiktas' : main ? (kills > 0 ? 'Pagrindinis bosas · nugalėtas, liko kapas' : 'Pagrindinis bosas · kovojama vieną kartą') : `Globali užduotis: ${kills}/${tier}`}</small></span>
+        <span class="pn-monster-count">${known ? (main ? `${Math.min(kills, 1)} / 1` : `${kills} / ${tier}`) : (main ? '? / 1' : '? / 500')}</span>
       </div>`;
+    }).join('');
     this.sheetBody.innerHTML = `
       <div class="pn-title-row"><h2>${ICONS.book} Monstrai</h2><span class="pn-count-box">${ICONS.star} +${bonus} %</span></div>
-      ${row('Shoilk', `${kills} / 100`, true, kills)}
-      ${row('Kethzi', '? / 100', false, 0)}
-      ${row('Kethgra', '? / 100', false, 0)}
-      ${row('Kethtar', '? / 5', false, 0)}
-      ${row('Orunash', '? / 5', false, 0)}`;
+      <p>Viso nugalėta: ${this.state.kills}. Globalios užduotys: 500 / 1000 / 1500 (pagrindiniams bosams — ne, jie nugalimi vieną kartą).</p>${rows}`;
   }
 
   private layout = (): void => {
@@ -1667,20 +2044,26 @@ export class StepAScene extends Phaser.Scene {
   };
 
   private save(): void {
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
-    window.localStorage.setItem(`${SAVE_KEY}-ore`, String(this.oreCount));
-    window.localStorage.setItem(`${SAVE_KEY}-quest`, String(this.questStage));
-    window.localStorage.setItem(`${SAVE_KEY}-qkills`, String(this.questProgress));
-    window.localStorage.setItem(`${SAVE_KEY}-qprogress`, String(this.questProgress));
-    window.localStorage.setItem(`${SAVE_KEY}-qv`, String(QUEST_SAVE_VERSION));
-    window.localStorage.setItem(`${SAVE_KEY}-qclaimed`, JSON.stringify(this.claimedQuests));
-    window.localStorage.setItem(`${SAVE_KEY}-qpending`, JSON.stringify(this.pendingClaims));
-    window.localStorage.setItem(`${SAVE_KEY}-has-weapon`, this.hasWeapon ? '1' : '0');
-    window.localStorage.setItem(`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts }));
-    window.localStorage.setItem(`${SAVE_KEY}-gear`, JSON.stringify(this.gear));
-    window.localStorage.setItem(`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses));
-    window.localStorage.setItem(`${SAVE_KEY}-reached`, JSON.stringify(this.reachedLocations));
-    window.localStorage.setItem(`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets));
+    // Same keys/values as before; writeSaveEntries keeps a quota/private-mode
+    // failure on one key from crashing the game or skipping the rest.
+    writeSaveEntries(window.localStorage, [
+      [SAVE_KEY, JSON.stringify(this.state)],
+      [`${SAVE_KEY}-ore`, String(this.oreCount)],
+      [`${SAVE_KEY}-quest`, String(this.questStage)],
+      [`${SAVE_KEY}-qkills`, String(this.questProgress)],
+      [`${SAVE_KEY}-qprogress`, String(this.questProgress)],
+      [`${SAVE_KEY}-qv`, String(QUEST_SAVE_VERSION)],
+      [`${SAVE_KEY}-qclaimed`, JSON.stringify(this.claimedQuests)],
+      [`${SAVE_KEY}-qpending`, JSON.stringify(this.pendingClaims)],
+      [`${SAVE_KEY}-has-weapon`, this.hasWeapon ? '1' : '0'],
+      [`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts })],
+      [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
+      [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
+      [`${SAVE_KEY}-boss-rewards`, JSON.stringify(this.claimedBossRewards)],
+      [`${SAVE_KEY}-reached`, JSON.stringify(this.reachedLocations)],
+      [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
+      [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
+    ]);
   }
 
   private toast(message: string): void {
@@ -1757,27 +2140,52 @@ export class StepAScene extends Phaser.Scene {
     const quest = QUESTS[this.questStage];
     const target = quest?.event === 'talk' ? quest.target : '';
     for (const npc of this.npcs) npc.bang.setVisible(npc.name === target);
-    for (const point of this.interacts) {
-      const active = !point.done && quest?.event === 'interact' && quest.target === point.target;
-      point.node.setVisible(active);
-      point.bang.setVisible(active);
-    }
+    this.refreshInteractVisibility();
     this.autoBtn?.classList.toggle('active', this.auto);
     this.skillBtns.forEach((button, index) => {
       button.classList.toggle('locked', !skillUnlocked(this.heroKind, index, this.state.level));
     });
   }
 
+  /** Quest objects: visible only while their quest is the active one
+   *  (finished ones stay only with an 'after' sprite). Re-evaluated every
+   *  frame from positionWorld, so a quest change by any path (claim,
+   *  dialogue, kill, load repair) can never leave active quest objects
+   *  hidden until some unrelated UI refresh. */
+  private refreshInteractVisibility(): void {
+    const quest = QUESTS[this.questStage];
+    for (const point of this.interacts) {
+      if (point.done && point.respawnAt !== undefined && this.time.now >= point.respawnAt) {
+        point.done = false; point.respawnAt = undefined; // sap tree regrew
+      }
+      const active = !point.done && quest !== undefined
+        && interactVisible(point.target, false, quest.target, quest.event);
+      point.node.setVisible(interactVisible(point.target, point.done, quest?.target, quest?.event));
+      point.bang.setVisible(active);
+      const def = INTERACT_SPRITES[point.target];
+      if (point.img && def) {
+        const name = point.target === 'pabaiga' ? endingSprite(point.x) : point.target === 'sklende' && !point.done && point.x % 1200 === 0 ? 'sluice-wheel' : point.done ? def.after : def.before;
+        if (name && point.img.texture.key !== interactiveKey(name)) {
+          point.img.setTexture(interactiveKey(name));
+          // Re-apply the sensible display height for the new sprite so a
+          // texture swap can never inherit a raw native-size scale.
+          if (def.height > 0) point.img.setDisplaySize(Math.round(def.height * point.img.width / Math.max(1, point.img.height)), def.height);
+        }
+        point.img.setVisible(!(point.done && !def.after));
+      }
+    }
+  }
+
   private nearestNpc(): Npc | null {
-    return nearestTalkNpc(this.npcs, this.heroX);
+    return nearestTalkNpc(this.npcs.filter((npc) => sameBossSide(this.heroX, npc.x)), this.heroX);
   }
   private nearestOre(): Ore | null {
-    return this.ores.find((ore) => ore.hp > 0 && Math.abs(ore.x - this.heroX) < 62) ?? null;
+    return this.ores.find((ore) => ore.hp > 0 && Math.abs(ore.x - this.heroX) < 62 && sameBossSide(this.heroX, ore.x)) ?? null;
   }
   private nearestEnemy(range: number, maxHeight = 110): Enemy | null {
     let best: Enemy | null = null;
     for (const enemy of this.enemies) {
-      if (!this.isFoe(enemy)) continue;
+      if (!this.isFoe(enemy, range)) continue;
       if (Math.abs(groundAt(enemy.x) - this.heroY) > maxHeight) continue;
       const dist = Math.abs(enemy.x - this.heroX);
       if (dist <= range && (!best || dist < Math.abs(best.x - this.heroX))) best = enemy;
@@ -1787,20 +2195,31 @@ export class StepAScene extends Phaser.Scene {
 
   private nearestInteract(): InteractPoint | null {
     const quest = QUESTS[this.questStage];
-    if (!quest || quest.event !== 'interact') return null;
+    if (!quest || (quest.event !== 'interact' && !(quest.event === 'collect' && quest.target === 'sakai'))) return null;
     return this.interacts.find((point) => !point.done && point.target === quest.target
-      && Math.abs(point.x - this.heroX) < 95) ?? null;
+      && Math.abs(point.x - this.heroX) < 95 && sameBossSide(this.heroX, point.x)) ?? null;
   }
   private contextKind(): 'talk' | 'mine' | 'attack' | 'interact' {
+    // Inside a boss location the button is attack — never a talk/mine icon
+    // borrowed from the world outside. Exceptions: grave weapon, ending.
+    if (bossLocationAtX(this.heroX)) {
+      return this.nearestGraveReward() || this.nearestInteract()?.target === 'pabaiga'
+        ? 'interact' : 'attack';
+    }
     const enemy = this.nearestEnemy(1000);
     const enemyDist = enemy ? Math.abs(enemy.x - this.heroX) : null;
     const threatened = enemyDist !== null && enemyDist < 130;
-    if (!threatened && (this.nearestGate() || this.nearestCampfire() || this.nearestSecret())) return 'interact';
-    if (this.nearestInteract() && (enemyDist === null || enemyDist >= 80)) return 'interact';
+    const npc = this.nearestNpc();
+    const campfire = this.nearestCampfire();
+    const npcCloser = npc !== null && campfire !== null
+      && Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX);
+    if (!threatened && (this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret())) return 'interact';
+    if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
       this.nearestNpc() !== null,
       this.nearestOre() !== null,
       enemyDist,
+      this.attackRange(),
     );
   }
 
@@ -1848,17 +2267,43 @@ export class StepAScene extends Phaser.Scene {
   }
   private bodyOf(enemy: Enemy): FxPoint { return { x: enemy.x, y: this.bodyY(enemy) }; }
 
-  private isFoe(enemy: Enemy): boolean {
-    if (!enemy.alive || locationAt(enemy.homeX).id !== locationAt(this.heroX).id) return false;
-    const gate = BOSS_GATES.find((entry) => entry.kind === enemy.kind);
-    return !gate || bossGateStatus(gate, this.progress()).unlocked;
+  private attackRange(): number {
+    return (this.heroKind === 'assassin' ? 86 : 300) + this.effects().rangeBonus;
+  }
+  // One targeting rule everywhere (manual, Auto, skills, delayed
+  // projectiles, damage): same sub-location, on screen, in range.
+  // No shooting into the next location before entering it, and no
+  // off-screen shots just because weapon range exceeds the phone screen.
+  private isFoe(enemy: Enemy, range?: number): boolean {
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
+    // Ordinary mobs are never targets inside/behind a boss location, and
+    // never targets of a hero inside one (no invisible hits either way).
+    if (!gate && (bossLocationAtX(enemy.x) || bossLocationAtX(this.heroX))) return false;
+    return heroCanTargetEnemy({
+      alive: enemy.alive,
+      // A boss is a target ONLY inside its own arena, after its intro:
+      // no shooting an invisible boss standing in the world before the
+      // trigger, and no hits during the loading/intro animation.
+      gateUnlocked: !gate || (this.bossArena?.kind === gate.kind
+        && this.time.now >= this.bossIntroUntil
+        && bossLocationStatus(gate, this.progress()).unlocked),
+      transitioning: this.transitioning,
+      heroX: this.heroX, enemyX: enemy.x, enemyHomeX: enemy.homeX,
+      camX: (() => { const g = this.bossArena ? BOSS_LOCATIONS.find((entry) => entry.kind === this.bossArena?.kind) : undefined;
+        return g ? arenaCameraX(g, this.heroX, this.scale.width, this.camLead)
+          : cameraXForLocation(this.heroX, this.scale.width, this.camLead); })(),
+      viewportWidth: this.scale.width,
+      enemyHalfWidth: Math.min(48, enemy.height * 0.35),
+      range,
+    });
   }
   private foes(maxHeight = 110): Enemy[] {
     return this.enemies.filter((enemy) => this.isFoe(enemy) && Math.abs(groundAt(enemy.x) - this.heroY) < maxHeight);
   }
 
   private useElixir(): void {
-    if (this.elixirCount <= 0) { this.toast('Neturi eliksyro — gauk už užduotis'); return; }
+    if (this.hp <= 0) return; // no elixir (manual or Auto) wasted while awaiting respawn
+    if (this.elixirCount <= 0) { this.toast('Neturi eliksyro — nusipirk pas Ziveth Orutar'); return; }
     if (this.hp >= this.heroMaxHp()) { this.toast('Gyvybės pilnos'); return; }
     this.elixirCount -= 1;
     const heal = Math.round(this.heroMaxHp() * 0.5);
@@ -1871,22 +2316,22 @@ export class StepAScene extends Phaser.Scene {
   private contextAction(heldMs = 0): void {
     if (this.transitioning || this.animMachine.state === 'death') return;
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    if (this.time.now < this.swallowedUntil) { this.swallowedUntil = 0; this.heroSlowUntil = 0; }
     const kind = this.contextKind();
     const questPoint = kind === 'interact' ? this.nearestInteract() : null;
-    // Walking onward is the way to the next location; the stone tablet is
-    // only a landmark. Fast travel lives in the Žemėlapis button.
-    const gate = questPoint || kind !== 'interact' ? null : this.nearestGate();
-    if (gate) {
-      const status = bossGateStatus(gate, this.progress());
-      if (status.unlocked) {
-        this.toast(status.defeated ? `${gate.name} arena — gali kovoti dar kartą` : `${gate.name} arena atverta`);
-        sfx('door');
-      } else {
-        this.toast(lockedGateMessage(status));
-        sfx('click');
-      }
+    const graveKind = !questPoint && kind === 'interact' ? this.nearestGraveReward() : null;
+    if (graveKind) {
+      const reward = grantBossReward(this.gear, this.claimedBossRewards, graveKind,
+        this.heroKind, this.bagItems().length >= BAG_CAPACITY);
+      if (reward.type === 'unique') {
+        this.showRewardBanner('Boso ginklas!', [reward.name,
+          `${gearStatsText(gearPieceStats(reward.piece))} · paimtas nuo ${ENEMIES[graveKind].name} kapo`]);
+        sfx('levelup'); this.save(); this.refreshUi();
+      } else this.toast('Krepšys pilnas — atlaisvink vietą ir paimk ginklą nuo kapo');
       return;
     }
+    // Walking onward is the way to the next location; the stone tablet is
+    // only a landmark. Fast travel lives in the Žemėlapis button.
     const campfire = questPoint || kind !== 'interact' ? null : this.nearestCampfire();
     if (campfire) {
       this.hp = this.heroMaxHp();
@@ -1914,6 +2359,14 @@ export class StepAScene extends Phaser.Scene {
       if (!point) return;
       sfx('click');
       point.done = true;
+      if (point.target === 'sakai') {
+        point.respawnAt = this.time.now + 45000; // regrows, not saved as done
+        this.sapCount += 1;
+        this.showRewardBanner('Gyvi sakai', [`Sakai ${Math.min(this.sapCount, 5)}/5 — Ilme laukia prie Lempos`]);
+        this.applyQuestEvent('collect', 'sakai', this.sapCount);
+        this.refreshUi();
+        return;
+      }
       if (point.target === 'namas') this.inspectedHouses.push(point.x);
       if (point.target === 'žibintas') this.foundLanterns.push(point.x);
       this.doneInteracts.push(`${point.target}:${point.x}`);
@@ -1936,6 +2389,7 @@ export class StepAScene extends Phaser.Scene {
         }
         this.applyQuestEvent('talk', npc.name);
         if (npc.name === 'Dulkan') { this.renderSmithPanel(); this.showPanel('smith'); }
+        if (npc.name === 'Ziveth') { this.renderZivethPanel(); this.showPanel('ziveth'); }
       });
       return;
     }
@@ -1951,7 +2405,7 @@ export class StepAScene extends Phaser.Scene {
     this.attackAt = now + Math.round(520 * (1 - this.effects().attackSpeedPct));
     this.swing();
     sfx(this.heroKind === 'mage' ? 'fire' : 'swing');
-    const enemy = this.nearestEnemy((this.heroKind === 'assassin' ? 86 : 300) + this.effects().rangeBonus);
+    const enemy = this.nearestEnemy(this.attackRange());
     if (enemy) {
       this.facing = enemy.x >= this.heroX ? 1 : -1;
       const fx = this.effects();
@@ -1966,7 +2420,7 @@ export class StepAScene extends Phaser.Scene {
         amount = Math.round(amount * assassinComboMultiplier(this.comboStep));
         const step = this.comboStep;
         this.time.delayedCall(140, () => {
-          if (!enemy.alive) return;
+          if (!this.isFoe(enemy, this.attackRange() + 24)) return;
           const at = this.bodyOf(enemy);
           this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: step === 2 ? 1 : 0.75 });
           sfx('hit');
@@ -2005,13 +2459,16 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private mineImpact(ore: Ore): void {
-    if (ore.hp <= 0) return;
+    // Swing started next to the ore; death, travel or being pulled away
+    // before the pickaxe lands must not mine remotely.
+    if (!mineImpactAllowed(ore.hp, this.heroX, ore.x, this.heroDown)) return;
     const now = this.time.now;
     ore.hp -= 1;
     ore.shakeUntil = now + 280;
     ore.node.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
     this.time.delayedCall(70, () => ore.node.clearTint());
-    ore.node.setScale(1.5 - (ore.maxHp - ore.hp) * 0.12);
+    const size = oreDisplaySize(ore.hp, ore.maxHp, ore.node.width, ore.node.height);
+    ore.node.setDisplaySize(size.width, size.height);
     this.drawCracks(ore);
     this.oreChips(ore, ore.hp <= 0 ? 18 : 10);
     sfx('hit');
@@ -2021,7 +2478,11 @@ export class StepAScene extends Phaser.Scene {
     ore.crack.setVisible(false);
     this.oreCount += 1;
     this.questOre += 1;
-    this.floating(ore.x, groundAt(ore.x) - 62, '+1 rūda', '#F2BF4C');
+    for (const doneId of recordSideMine(this.codex)) {
+      const doneQuest = SIDE_QUESTS.find((q) => q.id === doneId);
+      if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
+    }
+    this.floating(ore.x, groundAt(ore.x) - 52, '+1 rūda', '#F2BF4C');
     this.toast(`Rūda +1 (${this.oreCount})`);
     sfx('coin');
     this.save(); this.refreshUi();
@@ -2033,9 +2494,9 @@ export class StepAScene extends Phaser.Scene {
     g.clear();
     if (stage === 0) return;
     const lines: readonly (readonly [number, number, number, number])[] = stage === 1
-      ? [[-4, -42, 2, -30], [2, -30, -3, -18], [2, -30, 9, -24]]
-      : [[-4, -44, 2, -30], [2, -30, -5, -14], [2, -30, 12, -22], [-12, -34, -4, -26],
-         [10, -40, 4, -28], [-2, -18, 6, -8], [12, -22, 15, -12]];
+      ? [[-3, -34, 2, -24], [2, -24, -2, -14], [2, -24, 7, -19]]
+      : [[-3, -30, 2, -21], [2, -21, -4, -10], [2, -21, 9, -16], [-9, -25, -3, -19],
+         [8, -28, 3, -20], [-1, -13, 5, -6], [9, -16, 11, -9]];
     g.lineStyle(2, 0x120d0a, 0.95);
     for (const [x0, y0, x1, y1] of lines) g.lineBetween(x0, y0, x1, y1);
     g.lineStyle(1, 0xd8c9a8, 0.55);
@@ -2044,7 +2505,7 @@ export class StepAScene extends Phaser.Scene {
 
   private oreChips(ore: Ore, count: number): void {
     const cx = ore.x - this.camX;
-    const cy = this.groundScreenY + groundAt(ore.x) - 36;
+    const cy = this.groundScreenY + groundAt(ore.x) - 24;
     const colors = [0x9aa6b4, 0x6e7a88, 0xF2BF4C, 0xd8c9a8];
     for (let i = 0; i < count; i += 1) {
       const spark = i % 4 === 2;
@@ -2068,7 +2529,7 @@ export class StepAScene extends Phaser.Scene {
 
   private shootArrow(enemy: Enemy, amount: number, crit: boolean, charged = false): void {
     this.time.delayedCall(250, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
       this.releaseBow();
       const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 33 };
       const dist = Math.abs(enemy.x - from.x);
@@ -2086,7 +2547,7 @@ export class StepAScene extends Phaser.Scene {
   }
   private castSpell(enemy: Enemy, amount: number, crit: boolean): void {
     this.time.delayedCall(260, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
       const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 46 };
       this.fx.fly('bolt', from, () => this.bodyOf(enemy), {
         durationMs: Math.max(150, Math.abs(enemy.x - from.x) * 1.4), arc: 6, trail: [0x6fd8ff, 0x3a7ab8],
@@ -2142,13 +2603,21 @@ export class StepAScene extends Phaser.Scene {
     const { facing } = this;
     this.fx.gather(this.heroX, this.heroY - 28, palette, windupMs);
     this.time.delayedCall(windupMs, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       const startX = this.heroX;
       const { fromX, toX } = locationAt(startX);
       let landingX = Phaser.Math.Clamp(enemy.x + facing * 64, fromX + 40, toX - 40);
-      for (const gate of BOSS_GATES) {
-        if (facing > 0 && startX < gate.gateX && landingX >= gate.gateX
-          && !bossGateStatus(gate, this.progress()).unlocked) landingX = gate.gateX - 4;
+      const arenaGate = this.bossArena ? BOSS_LOCATIONS.find((g) => g.kind === this.bossArena?.kind) : undefined;
+      if (arenaGate) landingX = clampArenaHeroX(arenaGate, landingX);
+      for (const gate of BOSS_LOCATIONS) {
+        // Dash never crosses the invisible boss trigger: entering a boss
+        // location is walking in, which plays the intro/loading.
+        if (!this.bossArena && facing > 0 && startX < bossTriggerX(gate) && landingX >= bossTriggerX(gate)) {
+          landingX = bossTriggerX(gate) - 4;
+        }
+        if (!this.bossArena && facing < 0 && startX > gate.arenaToX && landingX <= gate.arenaToX) {
+          landingX = gate.arenaToX + 4;
+        }
       }
       const targets = dashPathTargets(startX, landingX, this.foes(140));
       const hitDone = new Set<Enemy>();
@@ -2235,7 +2704,7 @@ export class StepAScene extends Phaser.Scene {
     const charge = this.fx.sprite('fireball', staff.x, staff.y, { facing, scale: 0.2 });
     this.tweens.add({ targets: charge, scale: 0.8, duration: windupMs, ease: 'Quad.easeIn', onComplete: () => charge.destroy() });
     this.time.delayedCall(windupMs, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       this.heroLunge(5);
       sfx('fire');
       this.fx.fly('fireball', staff, () => this.bodyOf(enemy), {
@@ -2265,7 +2734,7 @@ export class StepAScene extends Phaser.Scene {
       this.time.delayedCall(windupMs + i * 90, () => {
         const alive = pool.filter((entry) => entry.alive);
         const target = alive[i % Math.max(1, alive.length)];
-        if (!target || this.heroDown) return;
+        if (!target || this.heroDown || !this.isFoe(target, def.range)) return;
         const side = target.x >= this.heroX ? 1 : -1;
         const from = { x: this.heroX + side * 30, y: this.heroY - 44 };
         const spread = (i - 2) * 9;
@@ -2325,15 +2794,12 @@ export class StepAScene extends Phaser.Scene {
   private arrowRain(def: SkillDef, enemy: Enemy, amount: number): void {
     const { windupMs, palette } = SKILL_FX[def.kind];
     const { facing } = this;
-    const reach = this.foes().filter((target) => Math.abs(target.x - this.heroX) <= def.range + 120);
-    const marked = reach.filter((target) => this.marksOf(target) > 0)
-      .sort((a, b) => this.marksOf(b) - this.marksOf(a));
-    const group = reach.filter((target) => Math.abs(target.x - enemy.x) <= def.radius)
-      .sort((a, b) => Math.abs(a.x - enemy.x) - Math.abs(b.x - enemy.x));
-    const zones = (marked.length > 0 ? marked : group.length > 0 ? group : [enemy]).map((target) => ({ target, x: target.x }));
+    const candidates = this.foes().map((target) => ({ target, x: target.x, marks: this.marksOf(target) }));
+    const zones = arrowRainZones(this.heroX, def.range, def.radius, enemy.x, enemy, candidates)
+      .map((target) => ({ target, x: target.x }));
     for (const zone of zones) this.fx.groundMark(zone.x, groundAt(zone.x), 38, palette[0], windupMs + ARCHER_RAIN_MS + 260);
     this.time.delayedCall(windupMs, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       this.heroLunge(-3);
       sfx('swing');
       const bow = { x: this.heroX + 28 * facing, y: this.heroY - 58 };
@@ -2377,7 +2843,7 @@ export class StepAScene extends Phaser.Scene {
     const { facing } = this;
     this.fx.gather(this.heroX + 34 * facing, this.heroY - 33, palette, windupMs);
     this.time.delayedCall(windupMs, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       this.releaseBow();
       sfx('swing');
       const from = { x: this.heroX + 32 * facing, y: this.heroY - 33 };
@@ -2492,7 +2958,7 @@ export class StepAScene extends Phaser.Scene {
     const signMs = windupMs + STARFALL_DELAY_MS;
     this.fx.gather(this.heroX + 14 * facing, this.heroY - 66, palette, windupMs);
     this.time.delayedCall(windupMs, () => {
-      if (this.heroDown) return;
+      if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       sfx('levelup');
       const rune = this.fx.sprite('rune', centerX, groundY, { scale: 0.2, alpha: 0.2, behind: true });
       this.tweens.add({ targets: rune, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
@@ -2541,7 +3007,7 @@ export class StepAScene extends Phaser.Scene {
       ? this.nearestEnemy(def.radius)
       : this.nearestEnemy(effDef.range);
     if (!enemy) { this.toast(selfArea ? 'Nėra priešo aplink' : 'Nėra priešo šalia'); return; }
-    this.chargeStart = 0; this.chargePointer = -1; // skill cancels archer charge
+    this.charge = idleCharge(); // skill cancels archer charge
     this.skillCdTotal[index] = Math.max(1, Math.round(def.cooldownMs * (1 - this.effects().skillCooldownPct)));
     this.skillAt[index] = now + this.skillCdTotal[index];
     const amount = Math.round(this.heroDamage() * def.damageMultiplier * (1 + this.effects().skillDamagePct));
@@ -2565,20 +3031,23 @@ export class StepAScene extends Phaser.Scene {
     this.damageEnemy(enemy, capped, crit);
   }
   private damageEnemy(enemy: Enemy, amount: number, crit = false): void {
-    if (!enemy.alive) return;
-    const gate = BOSS_GATES.find((entry) => entry.kind === enemy.kind);
-    if (gate && !bossGateStatus(gate, this.progress()).unlocked) {
-      if (this.time.now >= this.gateToastAt) {
-        this.gateToastAt = this.time.now + 3000;
-        this.toast(lockedGateMessage(bossGateStatus(gate, this.progress())));
+    // Delayed projectiles/AoE re-check at impact: a foe that is no longer
+    // visible in this sub-location (hero crossed over, transition, foe
+    // left the screen) takes no damage from off-screen.
+    if (!this.isFoe(enemy)) return;
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
+    if (gate && !bossLocationStatus(gate, this.progress()).unlocked) {
+      if (this.time.now >= this.bossToastAt) {
+        this.bossToastAt = this.time.now + 3000;
+        this.toast(lockedBossMessage(bossLocationStatus(gate, this.progress())));
       }
       return;
     }
     this.lastCombatAt = this.time.now;
     if (enemy.kind === 'kethtar' && enemy.bossMode === 'tired') amount = Math.round(amount * KETHTAR_TIRED_DAMAGE_MULT);
-    if (enemy.kind === 'dulilk' && (this.heroX - enemy.x) * (enemy.sprite.flipX ? -1 : 1) > 0) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 70, 'Kiautas!', '#9adcff'); }
-    if (enemy.kind === 'oruzi' && this.doneInteracts.filter((d) => d.startsWith('fakelas:')).length < 5) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 100, 'Uždek fakelus!', '#ffb03a'); }
-    if (enemy.kind === 'veizi' && this.time.now >= this.veiziStealAt && Math.random() < 0.25) { this.veiziStealAt = this.time.now + 5000; const i = Math.floor(Math.random() * 3); this.skillAt[i] = Math.max(this.skillAt[i] ?? 0, this.time.now + 5000); this.toast('Veizi pavogė gebėjimą 5 s!'); }
+    if (enemy.kind === 'dulilk') amount = dulilkDamage(amount, this.heroX, enemy.x, enemy.sprite.flipX ? -1 : 1);
+    if (enemy.kind === 'oruzi' && this.questStage <= QUESTS.findIndex((quest) => quest.id === 'sviesos-rijikas-fakelai') && this.doneInteracts.filter((d) => d.startsWith('fakelas:')).length < 5) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 100, 'Uždek fakelus!', '#ffb03a'); }
+    if (enemy.kind === 'veizi' && this.time.now >= this.veiziStealAt && Math.random() < 0.25) { this.veiziStealAt = this.time.now + 5000; const i = Math.floor(Math.random() * 3); this.skillAt[i] = Math.max(this.skillAt[i] ?? 0, this.time.now + 5000); this.skillCdTotal[i] = cooldownTotalAfterSteal(this.skillCdTotal[i] ?? 1, (this.skillAt[i] ?? 0) - this.time.now); this.toast('Veizi pavogė gebėjimą 5 s!'); }
     enemy.hp -= amount;
     const lifesteal = this.effects().lifestealPct;
     if (lifesteal > 0 && this.hp > 0) this.hp = Math.min(this.heroMaxHp(), this.hp + amount * lifesteal);
@@ -2600,7 +3069,7 @@ export class StepAScene extends Phaser.Scene {
     }
     this.floating(enemy.x, this.bodyY(enemy) - enemy.height * 0.5 - 16, crit ? `${amount}!` : String(amount), crit ? '#F2BF4C' : '#F3E6C8');
     if (enemy.hp > 0) return;
-    enemy.alive = false;
+    enemy.alive = false; enemy.deathAt = this.time.now;
     this.clearMarks(enemy);
     enemy.fuseAt = 0;
     enemy.respawnAt = this.time.now + (enemy.behaviour === 'boss' ? BOSS_RESPAWN_MS : ENEMY_RESPAWN_MS);
@@ -2617,17 +3086,41 @@ export class StepAScene extends Phaser.Scene {
       this.tweens.add({ targets: enemy.sprite, x: away * 16, angle: away * 24, alpha: 0, scaleY: enemy.scale * 0.6, duration: enemy.behaviour === 'boss' ? 900 : 380, ease: 'Quad.easeIn' });
       this.fx.play('smoke', at.x, groundAt(enemy.x) + 4, { scale: enemy.behaviour === 'boss' ? 1.6 : 0.8 });
     }
-    if (enemy.behaviour === 'boss') {
+    let killGold = enemy.gold;
+    let killXp = enemy.behaviour === 'boss' ? enemy.xp : xpForKill(enemy.level, this.state.level);
+    let dropLabel = enemy.drop;
+    if (enemy.behaviour === 'boss' && isEncounterBoss(enemy.kind)) {
       enemy.bossMode = 'dead';
-      if (!this.defeatedBosses.includes(enemy.kind)) this.defeatedBosses.push(enemy.kind);
-      const gateDef = BOSS_GATES.find((entry) => entry.kind === enemy.kind);
-      this.toast(gateDef ? `${enemy.name} nugalėtas! Atsiveria: ${gateDef.unlocksText}` : `${enemy.name} nugalėtas!`);
+      const firstDefeat = !this.defeatedBosses.includes(enemy.kind);
+      if (firstDefeat) this.defeatedBosses.push(enemy.kind);
+      if (!firstDefeat) { killGold = repeatBossAmount(enemy.gold); killXp = repeatBossAmount(enemy.xp); }
+      // Unique class weapon once per boss; repeats pay ore instead.
+      // Quest gold/XP/item stay with the quest claim, exactly once.
+      const reward = grantBossReward(this.gear, this.claimedBossRewards, enemy.kind,
+        this.heroKind, this.bagItems().length >= BAG_CAPACITY);
+      this.oreCount += reward.ore;
+      const gateDef = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
+      if (reward.type === 'unique') {
+        dropLabel = reward.name;
+        this.showRewardBanner('Boso ginklas!', [reward.name,
+          `${gearStatsText(gearPieceStats(reward.piece))} · krepšyje, tobulinamas pas Dulkan`]);
+        this.toast(gateDef && firstDefeat
+          ? `${enemy.name} nugalėtas! Atsiveria: ${gateDef.unlocksText}`
+          : `${enemy.name} nugalėtas! Ginklas: ${reward.name}`);
+      } else if (reward.type === 'bag-full') {
+        dropLabel = `${reward.ore} rūda`;
+        this.toast(isMainBoss(enemy.kind) ? `${enemy.name} nugalėtas! Krepšys pilnas — ginklą paimsi nuo jo kapo` : `${enemy.name} nugalėtas! Krepšys pilnas — atlaisvink vietą ir kovok vėl dėl ginklo`);
+      } else {
+        dropLabel = `${reward.ore} rūda`;
+        this.toast(`${enemy.name} nugalėtas dar kartą! +${reward.ore} rūda`);
+      }
       sfx('levelup');
       this.save();
+      this.leaveBossArenaAfterVictory(enemy.kind);
     }
     if (enemy.behaviour === 'split' && !enemy.splitChild) {
       for (const child of kethumSplit(enemy.maxHp)) {
-        this.makeEnemy(enemy.kind === 'nashgra' ? 'shoilk' : 'kethum', Phaser.Math.Clamp(enemy.x + child.offsetX, 60, WORLD_W - 60),
+        this.makeEnemy(enemy.kind === 'nashgra' ? 'shoilk' : 'kethum', clampMobOutOfBossLocations(Phaser.Math.Clamp(enemy.x + child.offsetX, 60, WORLD_W - 60), enemy.homeX),
           { hp: child.hp, scale: child.scale, splitChild: true, level: enemy.level });
       }
       this.toast('Kethum skilo į dvi!');
@@ -2641,7 +3134,11 @@ export class StepAScene extends Phaser.Scene {
     }
     enemy.hpBar.clear();
     this.state.kills += 1;
-    this.state.gold += Math.round(enemy.gold * (1 + this.effects().goldPct));
+    for (const doneId of recordCodexKill(this.codex, enemy.kind)) {
+      const doneQuest = SIDE_QUESTS.find((q) => q.id === doneId);
+      if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
+    }
+    this.state.gold += Math.round(killGold * (1 + this.effects().goldPct));
     // All classes/skills/Auto funnel through damageEnemy, so counting here
     // covers every kill. Counts even before Dulkan (stage < 3).
     if (enemy.drop === 'sakai') {
@@ -2660,9 +3157,9 @@ export class StepAScene extends Phaser.Scene {
         this.toast(`${enemy.name} ${this.questProgress}/${questBefore.total}`);
       }
     }
-    this.applyXp(Math.round((enemy.behaviour === 'boss' ? enemy.xp : xpForKill(enemy.level, this.state.level)) * (1 + this.effects().xpPct)));
-    this.floating(enemy.x, groundAt(enemy.x) - enemy.height - 34, `+ ${enemy.drop}`, '#cfe3a8');
-    this.floating(enemy.x, groundAt(enemy.x) - 104, `+${enemy.gold} auksas`, '#F2BF4C');
+    this.applyXp(Math.round(killXp * (1 + this.effects().xpPct)));
+    this.floating(enemy.x, groundAt(enemy.x) - enemy.height - 34, `+ ${dropLabel}`, '#cfe3a8');
+    this.floating(enemy.x, groundAt(enemy.x) - 104, `+${killGold} auksas`, '#F2BF4C');
     this.save();
     this.refreshUi();
     this.time.delayedCall(enemy.behaviour === 'boss' ? 2400 : 700, () => enemy.node.setVisible(false));
@@ -2739,18 +3236,24 @@ export class StepAScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
     const place = locationAt(this.heroX);
-    const span = place.toX - place.fromX;
-    this.camX = Math.round(span <= width ? place.fromX - (width - span) / 2
-      : Phaser.Math.Clamp(this.heroX - width * this.camLead, place.fromX, place.toX - width));
+    const arenaGate = this.bossArena ? BOSS_LOCATIONS.find((g) => g.kind === this.bossArena?.kind) : undefined;
+    // Hero inside a boss location (fight, or walking past a grave): that
+    // location holds only hero + boss/grave — no world clutter at all.
+    const bossSpan = arenaGate ?? bossLocationAtX(this.heroX);
+    this.camX = arenaGate
+      ? arenaCameraX(arenaGate, this.heroX, width, this.camLead)
+      : cameraXForLocation(this.heroX, width, this.camLead);
     this.fx.follow(this.camX, this.groundScreenY);
     this.floatLayer.setPosition(-this.camX, this.groundScreenY);
     this.edgeGfx.clear();
     this.edgeGfx.fillStyle(0x0b090d, 1);
-    if (place.fromX > this.camX) this.edgeGfx.fillRect(0, 0, place.fromX - this.camX, height);
-    if (place.toX < this.camX + width) this.edgeGfx.fillRect(place.toX - this.camX, 0, this.camX + width - place.toX, height);
+    const viewFrom = arenaGate ? this.camX : place.fromX;
+    const viewTo = arenaGate ? this.camX + width : place.toX;
+    if (viewFrom > this.camX) this.edgeGfx.fillRect(0, 0, viewFrom - this.camX, height);
+    if (viewTo < this.camX + width) this.edgeGfx.fillRect(viewTo - this.camX, 0, this.camX + width - viewTo, height);
     for (const { location, node } of this.edgeSigns) {
       const near = location.fromX === place.toX;
-      node.setVisible(near);
+      node.setVisible(near && !bossSpan);
       if (!near) continue;
       const status = walkStatus(location, this.progress());
       node.setText(status.open ? `${location.name}  ▶` : `${location.name}\n${status.reason}`)
@@ -2779,49 +3282,77 @@ export class StepAScene extends Phaser.Scene {
     }
     const gfx = this.worldGfx;
     gfx.clear();
-    // Black cobblestone ground + stone tiers
-    for (const [from, to, top] of TIERS) {
-      const x0 = from - this.camX;
-      const x1 = to - this.camX;
-      if (x1 < -40 || x0 > width + 40) continue;
-      const y = this.groundScreenY + top;
-      for (const location of LOCATIONS) {
-        const segFrom = Math.max(from, location.fromX); const segTo = Math.min(to, location.toX);
-        if (segTo <= segFrom) continue;
-        gfx.fillStyle(location.ground, 1);
-        gfx.fillRect(segFrom - this.camX, y, segTo - segFrom, height - y);
-      }
-      gfx.fillStyle(zoneAt((from + to) / 2).stone, 1);
-      const startCol = Math.floor(from / 46);
-      for (let col = startCol; col * 46 < to; col += 1) {
-        for (let row = 0; row < 7; row += 1) {
-          const cx = col * 46 - this.camX + (row % 2) * 23;
-          const cy = y + 16 + row * 30;
-          if (cy > height - BOTTOM_GAP + 30) break;
-          gfx.fillEllipse(cx, cy, 42, 26);
-        }
-      }
+    // Cobblestone ground: one continuous surface following groundAt()
+    // (ramps included), coloured per location, cobbles on a world grid so
+    // the pattern never jumps or misaligns at a tier boundary.
+    for (const location of LOCATIONS) {
+      const segFrom = Math.max(location.fromX, this.camX - 60);
+      const segTo = Math.min(location.toX, this.camX + width + 60);
+      if (segTo <= segFrom) continue;
+      const points: Phaser.Math.Vector2[] = [];
+      for (let wx = segFrom; wx <= segTo; wx += 18) points.push(new Phaser.Math.Vector2(wx - this.camX, this.groundScreenY + groundAt(wx)));
+      points.push(new Phaser.Math.Vector2(segTo - this.camX, this.groundScreenY + groundAt(segTo)));
+      gfx.fillStyle(location.ground, 1);
+      gfx.fillPoints([...points, new Phaser.Math.Vector2(segTo - this.camX, height), new Phaser.Math.Vector2(segFrom - this.camX, height)], true);
       gfx.lineStyle(3, 0x3d3a33, 1);
-      gfx.lineBetween(x0, y, x1, y);
+      gfx.strokePoints(points, false);
+    }
+    const startCol = Math.floor((this.camX - 60) / 46);
+    for (let col = startCol; col * 46 < this.camX + width + 60; col += 1) {
+      const wx = col * 46;
+      gfx.fillStyle(zoneAt(wx).stone, 1);
+      for (let row = 0; row < 7; row += 1) {
+        const cx = wx - this.camX + (row % 2) * 23;
+        const cy = this.groundScreenY + groundAt(wx + (row % 2) * 23) + 16 + row * 30;
+        if (cy > height - BOTTOM_GAP + 30) break;
+        gfx.fillEllipse(cx, cy, 42, 26);
+      }
     }
     this.drawZoneProps(gfx, width);
     for (const house of this.houses) {
       house.node.setPosition(house.x - this.camX, this.groundScreenY + 2);
-      house.node.setVisible(house.x - this.camX > -320 && house.x - this.camX < width + 320);
+      house.node.setVisible(!bossSpan && house.x - this.camX > -320 && house.x - this.camX < width + 320);
     }
-    for (const npc of this.npcs) npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x));
-    for (const point of this.interacts) point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x));
+    for (const npc of this.npcs) { npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x)); npc.node.setVisible(!bossSpan && locationAt(npc.x).id === place.id && npc.x - this.camX > -90 && npc.x - this.camX < width + 90); }
+    this.refreshInteractVisibility();
+    for (const point of this.interacts) { point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x)); if (bossSpan && point.target !== 'pabaiga') point.node.setVisible(false); }
     for (const ore of this.ores) {
       const shakeLeft = ore.shakeUntil - this.time.now;
       const shakeX = shakeLeft > 0 ? Math.sin(this.time.now / 16) * 3 * (shakeLeft / 280) : 0;
       const ox = ore.x - this.camX + shakeX;
       const oy = this.groundScreenY + groundAt(ore.x) + 2;
-      ore.node.setPosition(ox, oy);
-      ore.crack.setPosition(ox, oy);
+      ore.node.setPosition(ox, oy).setVisible(!bossSpan);
+      ore.crack.setPosition(ox, oy).setVisible(!bossSpan);
     }
     for (const enemy of this.enemies) {
+      if (enemy.behaviour !== 'boss') enemy.x = clampMobOutOfBossLocations(enemy.x, enemy.homeX);
       const hover = enemy.alive && HOVERING_KINDS.has(enemy.kind) ? HOVER_OFFSET + Math.sin(this.time.now / 240 + enemy.homeX) * 5 : 0;
-      enemy.node.setPosition(enemy.x - this.camX, this.groundScreenY + groundAt(enemy.x) + hover);
+      // Bosses/mini-bosses are never drawn standing in the open world and
+      // there is no gate sprite: a boss appears only inside its own arena,
+      // after the intro/loading. Inside an arena, only that boss shows —
+      // ordinary world mobs are not part of the separate boss location.
+      const dyingBoss = !enemy.alive && enemy.behaviour === 'boss'
+        && this.bossArena?.kind === enemy.kind && this.time.now - enemy.deathAt < 950;
+      const screenX = enemy.x - this.camX;
+      // Only on-screen enemies in this sub-location draw at all — far
+      // enemies' name labels must not stack clamped at the screen edge.
+      enemy.node.setVisible(enemyNodeVisible({
+          aliveOrDying: enemy.alive || dyingBoss, heroX: this.heroX,
+          enemyX: enemy.x, enemyHomeX: enemy.homeX, camX: this.camX,
+          viewportWidth: width, enemyHalfWidth: Math.min(48, enemy.height * 0.35),
+        })
+        && bossVisibleInWorld(enemy.kind, BOSS_KINDS, this.bossArena?.kind)
+        && (!bossSpan || enemy.kind === bossSpan.kind)
+        && (enemy.behaviour === 'boss' || !bossLocationAtX(enemy.x)));
+      enemy.node.setPosition(screenX, this.groundScreenY + groundAt(enemy.x) + hover);
+      if (enemy.label) {
+        // Only the active boss label is clamped on-screen; ordinary labels
+        // stay centred on their (on-screen) enemy, never stacked at an edge.
+        if (enemy.behaviour === 'boss' && this.bossArena?.kind === enemy.kind) {
+          const half = Math.min(90, enemy.label.width / 2 + 4);
+          enemy.label.setX(Phaser.Math.Clamp(0, half - screenX, width - half - screenX));
+        } else enemy.label.setX(0);
+      }
       if (enemy.alive) {
         const barW = enemy.behaviour === 'boss' ? Math.round(enemy.height * 0.9) : 48;
         enemy.hpBar.clear();
@@ -2831,45 +3362,36 @@ export class StepAScene extends Phaser.Scene {
         enemy.hpBar.fillRect(-barW / 2 + 1, -enemy.height - 9, (barW - 2) * Phaser.Math.Clamp(enemy.hp / enemy.maxHp, 0, 1), 4);
       }
     }
-    const tNow = this.time.now;
     for (const entry of this.tabletNodes) {
       const x = entry.location.tabletX;
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
-      entry.node.setVisible(Math.abs(x - this.heroX) < width);
-      entry.glow.clear();
-      const pulse = 0.45 + 0.3 * Math.sin(tNow / 280 + x);
-      entry.glow.fillStyle(0x8fd8ff, pulse);
-      for (let i = 0; i < 4; i += 1) {
-        const gy = -70 + ((tNow / 14 + i * 19 + x) % 62);
-        entry.glow.fillRect(-8 + (i % 2) * 11, gy, 4, 4);
-      }
+      entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width);
     }
     for (const entry of this.campfireNodes) {
       const x = entry.location.campfireX ?? entry.location.spawnX;
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
-      entry.node.setVisible(Math.abs(x - this.heroX) < width);
-      entry.flame.clear();
-      const flick = Math.sin(tNow / 90 + x) * 2;
-      entry.flame.fillStyle(0xe86a2a, 0.95);
-      entry.flame.fillTriangle(-9, -6, 9, -6, flick, -30 - Math.abs(flick) * 2);
-      entry.flame.fillStyle(0xf2bf4c, 0.95);
-      entry.flame.fillTriangle(-5, -6, 5, -6, flick * 0.6, -21);
-      entry.flame.fillStyle(0xfff3cf, 0.95);
-      entry.flame.fillTriangle(-2, -6, 3, -6, 0, -13);
+      entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width);
     }
     for (const entry of this.secretNodes) {
       const x = entry.location.secretX;
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
-      entry.node.setVisible(Math.abs(x - this.heroX) < width && !this.visitedSecrets.includes(entry.location.id));
+      entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width && !this.visitedSecrets.includes(entry.location.id));
     }
-    for (const entry of this.gateNodes) {
-      const x = entry.gate.gateX;
-      const status = bossGateStatus(entry.gate, this.progress());
-      entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
-      entry.node.setVisible(Math.abs(x - this.heroX) < width);
-      entry.node.setAlpha(status.unlocked ? 0.35 : 1);
-      entry.label.setText(status.unlocked ? entry.gate.name : `${entry.gate.name} · užrakinta`);
-      entry.label.setColor(status.unlocked ? '#9be89b' : '#F2BF4C');
+    for (const grave of this.graveNodes) {
+      grave.node.setPosition(grave.x - this.camX, this.groundScreenY + groundAt(grave.x));
+      const gate = BOSS_LOCATIONS.find((entry) => entry.kind === grave.kind);
+      const boss = this.enemies.find((enemy) => enemy.kind === grave.kind);
+      // Only the grave/bones remain in a killed boss's location, and only
+      // for a hero inside it — after the death animation has played.
+      grave.node.setVisible(gate !== undefined && boss !== undefined
+        && bossGraveVisible({ bossAlive: boss.alive, heroX: this.heroX, gate,
+          mainGone: mainBossGone(grave.kind, this.defeatedBosses) })
+        && this.time.now - boss.deathAt >= 900
+        && Math.abs(grave.x - this.heroX) < width);
+    }
+    for (const prop of this.propNodes) {
+      prop.node.setPosition(prop.x - this.camX, this.groundScreenY + groundAt(prop.x));
+      prop.node.setVisible(!bossSpan && Math.abs(prop.x - this.heroX) < width);
     }
     this.hero.setPosition(this.heroX - this.camX, this.groundScreenY + this.heroY);
     const casting = isCastTexture(this.heroSprite.texture.key);
@@ -2878,7 +3400,7 @@ export class StepAScene extends Phaser.Scene {
     this.hero.setVisible(this.time.now >= this.vanishUntil);
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
-    const dark = !!(orunash && orunash.alive && orunash.phase2 && Math.abs(this.heroX - orunash.x) < 560);
+    const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
     if (this.darkRect) this.darkRect.setAlpha(dark ? 0.86 : 0);
     if (this.eyesGfx) {
       this.eyesGfx.clear();
@@ -2916,9 +3438,7 @@ export class StepAScene extends Phaser.Scene {
     let move = 0;
     const wantLeft = this.held.has('left') || this.keys.has('left');
     const wantRight = this.held.has('right') || this.keys.has('right');
-    if (wantLeft && wantRight) move = this.lastMoveDir || 1;
-    else if (wantLeft) move = -1;
-    else if (wantRight) move = 1;
+    move = resolveMove(wantLeft, wantRight, this.lastMoveDir);
     if (this.transitioning || this.animMachine.state === 'death') move = 0;
     if (move === 0 && this.auto) {
       if (this.pendingClaims.length && time > this.autoClaimAt) {
@@ -2932,7 +3452,7 @@ export class StepAScene extends Phaser.Scene {
       const quest = QUESTS[this.questStage];
       let questX: number | null = null;
       if (quest?.event === 'talk') questX = this.npcs.find((npc) => npc.name === quest.target)?.x ?? null;
-      else if (quest?.event === 'interact') {
+      else if (quest?.event === 'interact' || (quest?.event === 'collect' && quest.target === 'sakai')) {
         questX = this.interacts.filter((point) => !point.done && point.target === quest.target)
           .sort((a, b) => Math.abs(a.x - this.heroX) - Math.abs(b.x - this.heroX))[0]?.x ?? null;
       }
@@ -2952,7 +3472,16 @@ export class StepAScene extends Phaser.Scene {
       } else if (enemy) {
         const dist = enemy.x - this.heroX;
         const stopAt = this.heroKind === 'assassin' ? 62 : this.heroKind === 'mage' ? 150 : 240;
-        if (Math.abs(dist) > stopAt) move = Math.sign(dist);
+        // Quest foe in the next sub-location / off-screen: Auto only walks
+        // toward it (crossing the edge enters that location) — it never
+        // stops and shoots before the enemy is visible in this location.
+        if (enemy.behaviour === 'boss' && time < this.hazard.until && Math.abs(this.heroX - this.hazard.x) < 82) {
+          const arena = bossLocationAtX(this.heroX);
+          const away = this.heroX === this.hazard.x ? -Math.sign(dist) : Math.sign(this.heroX - this.hazard.x);
+          const wall = arena ? (away > 0 ? arena.arenaToX - this.hazard.x : this.hazard.x - arena.arenaFromX) < 110 : false;
+          move = wall ? -away : away;
+        } else if (enemy.behaviour === 'boss' && enemy.bossMode === 'tele' && Math.abs(dist) < enemy.attackRange + 60) move = -Math.sign(dist);
+        else if (!this.isFoe(enemy) || Math.abs(dist) > stopAt) move = Math.sign(dist);
         else {
           const marks = this.marksOf(enemy);
           const ready = [0, 1, 2].map((i) => time >= (this.skillAt[i] ?? 0));
@@ -2967,19 +3496,50 @@ export class StepAScene extends Phaser.Scene {
       }
     }
     if (time < this.mineUntil || time < this.skillCastUntil) move = 0;
+    if (!this.bossArena && !this.transitioning && time >= this.skillCastUntil && this.animMachine.state !== 'death') {
+      const gate = bossLocationAtX(this.heroX);
+      const boss = gate ? this.enemies.find((enemy) => enemy.kind === gate.kind) : undefined;
+      if (gate && boss?.alive) {
+        const side = this.heroX - gate.arenaFromX <= gate.arenaToX - this.heroX ? 1 : -1;
+        if (bossLocationStatus(gate, this.progress()).unlocked) this.enterBossArena(gate, side);
+        else {
+          this.heroX = side > 0 ? gate.arenaFromX - 6 : gate.arenaToX + 6;
+          this.heroY = groundAt(this.heroX);
+        }
+      }
+    }
     if (move !== 0) {
       this.facing = move;
       let nextX = Phaser.Math.Clamp(this.heroX + move * 215 * (time < this.heroSlowUntil ? 0.45 : 1) * (1 + this.effects().moveSpeedPct + gearTotals(this.gear).moveSpeedPct) * dt, 50, WORLD_W - 50);
       const progress = this.progress();
-      for (const gate of BOSS_GATES) {
-        const status = bossGateStatus(gate, progress);
-        if (!status.unlocked && this.heroX < gate.gateX && nextX >= gate.gateX) {
-          nextX = gate.gateX - 4;
-          if (this.time.now >= this.gateToastAt) {
-            this.gateToastAt = this.time.now + 3000;
-            this.toast(lockedGateMessage(status));
+      for (const gate of BOSS_LOCATIONS) {
+        const status = bossLocationStatus(gate, progress);
+        // No gate sprite and nothing to open: the boss location edge is an
+        // invisible trigger. A still-locked boss cannot be entered early —
+        // walking into the edge just says what is missing.
+        if (!status.unlocked && !this.bossArena
+          && ((this.heroX < bossTriggerX(gate) && nextX >= bossTriggerX(gate))
+            || (this.heroX > gate.arenaToX && nextX <= gate.arenaToX))) {
+          nextX = this.heroX < bossTriggerX(gate) ? bossTriggerX(gate) - 4 : gate.arenaToX + 4;
+          if (this.time.now >= this.bossToastAt) {
+            this.bossToastAt = this.time.now + 3000;
+            this.toast(lockedBossMessage(status));
           }
         }
+        // Separate arena: walking into a live boss's location loads its
+        // intro animation and arena.
+        const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
+        const side = arenaCrossingSide(gate, this.heroX, nextX,
+          status.unlocked, boss?.alive ?? false, this.bossArena !== null);
+        if (side !== null) {
+          nextX = this.heroX;
+          this.enterBossArena(gate, side);
+          break;
+        }
+      }
+      if (this.bossArena) {
+        const gate = BOSS_LOCATIONS.find((entry) => entry.kind === this.bossArena?.kind);
+        if (gate) nextX = clampArenaHeroX(gate, nextX);
       }
       const place = locationAt(this.heroX);
       if (move > 0 && nextX >= place.toX - EDGE_MARGIN) { nextX = place.toX - EDGE_MARGIN; this.crossEdge(place, 1); }
@@ -3016,9 +3576,24 @@ export class StepAScene extends Phaser.Scene {
     // returns to run/idle when the timed state expires — never stuck.
     // Enemies: placed, aggro close, leash home, respawn
     for (const enemy of this.enemies) {
+      if (this.isFoe(enemy) && recordSeen(this.codex, enemy.kind)) this.save();
       if (!enemy.alive) {
-        if (respawnReady(time, enemy.respawnAt, this.heroX, enemy.homeX)) {
+        // Bosses return after the hero leaves their sub-location, or
+        // after 120 s away from the arena — never while nearby, so a
+        // defeated boss is fightable again on re-entering its area.
+        const gate = enemy.behaviour === 'boss'
+          ? BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind) : undefined;
+        const back = mainBossGone(enemy.kind, this.defeatedBosses) ? false : gate
+          ? bossRespawnReady({
+            now: time, respawnAt: enemy.respawnAt, heroX: this.heroX, homeX: enemy.homeX,
+            arenaFromX: gate.arenaFromX, arenaToX: gate.arenaToX,
+            heroLocationId: locationAt(this.heroX).id,
+            bossLocationId: locationAt(enemy.homeX).id,
+          })
+          : respawnReady(time, enemy.respawnAt, this.heroX, enemy.homeX);
+        if (back) {
           enemy.alive = true; enemy.hp = enemy.maxHp; enemy.x = enemy.homeX; enemy.fuseAt = 0;
+          enemy.attackAt = 0; enemy.lanternAt = 0; enemy.strikeAt = 0;
           this.clearMarks(enemy);
           enemy.bossMode = 'idle'; enemy.phase2 = false; enemy.chopHit = 0;
           enemy.sprite.clearTint();
@@ -3058,7 +3633,7 @@ export class StepAScene extends Phaser.Scene {
         if (time >= enemy.fuseAt) this.explodeOruilk(enemy);
       } else if (enemy.kind === 'veigra' && Math.abs(dist) < 300 && this.facing === Math.sign(dist)) {
         if (enemy.sprite.anims.currentAnim?.key !== 'veigra-idle') enemy.sprite.play('veigra-idle', true);
-      } else if (Math.abs(dist) < aggroRange && Math.abs(this.heroY - groundAt(enemy.x)) < 90) {
+      } else if (this.isFoe(enemy) && Math.abs(dist) < aggroRange && Math.abs(this.heroY - groundAt(enemy.x)) < 90) {
         if (enemy.kind === 'umketh' && Math.abs(dist) > 70) this.heroX += Math.sign(enemy.x - this.heroX) * 42 * dt;
         if (enemy.kind === 'umilk' && Math.abs(dist) < 80) this.heroSlowUntil = time + 700;
         enemy.sprite.setFlipX(dist < 0);
@@ -3107,7 +3682,9 @@ export class StepAScene extends Phaser.Scene {
     }
     for (const ore of this.ores) {
       if (ore.hp <= 0 && time >= ore.respawnAt) {
-        ore.hp = ore.maxHp; ore.node.setScale(1.5).setVisible(true);
+        ore.hp = ore.maxHp;
+        const size = oreDisplaySize(ore.hp, ore.maxHp, ore.node.width, ore.node.height);
+        ore.node.setDisplaySize(size.width, size.height).setVisible(true);
         ore.crack.clear(); ore.crack.setVisible(true);
       }
     }
@@ -3121,7 +3698,7 @@ export class StepAScene extends Phaser.Scene {
     for (const enemy of this.enemies) {
       if (enemy.marks > 0 && time >= enemy.markUntil) this.clearMarks(enemy);
     }
-    const anyFullMarks = this.enemies.some((e) => e.alive && this.marksOf(e) >= MARK_MAX);
+    const anyFullMarks = this.enemies.some((e) => this.isFoe(e) && this.marksOf(e) >= MARK_MAX);
     this.skillBtns.forEach((button, index) => {
       button.classList.toggle('mark-ready', index === 2 && anyFullMarks
         && skillUnlocked(this.heroKind, 2, this.state.level) && time >= (this.skillAt[2] ?? 0));

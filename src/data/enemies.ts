@@ -28,7 +28,7 @@ export const ENEMIES: Record<EnemyKind, {
   orunash: { name: 'Orunash', hpMult: 8, damageMult: 1.6, speed: 62, height: 140, attackRange: 96, attackCooldownMs: 1600, drop: 'kibirkštis', gold: 150, behaviour: 'boss', fixedLevel: 5, xp: 200 },
   // UMDUL (levels 5-10). Heights: small 20-30, medium 40-55, large 70-80,
   // mini-boss 85, boss 130-145. Gold is the level-1 base; mobStats scales it.
-  dulilk: { name: 'Dulilk', hpMult: 1.4, damageMult: 0.9, speed: 42, height: 44, attackRange: 52, attackCooldownMs: 1500, drop: 'kiautas', gold: 11, behaviour: 'melee' },
+  dulilk: { name: 'Dulilk', hpMult: 2, damageMult: 0.9, speed: 42, height: 44, attackRange: 52, attackCooldownMs: 1500, drop: 'kiautas', gold: 11, behaviour: 'melee' },
   shozi: { name: 'Shozi', hpMult: 0.6, damageMult: 1, speed: 118, height: 26, attackRange: 44, attackCooldownMs: 1000, drop: 'sparnas', gold: 8, behaviour: 'melee' },
   dulzi: { name: 'Dulzi', hpMult: 1, damageMult: 1.3, speed: 104, height: 30, attackRange: 46, attackCooldownMs: 1100, drop: 'dyglys', gold: 9, behaviour: 'melee' },
   umzi: { name: 'Umzi', hpMult: 0.7, damageMult: 1.2, speed: 110, height: 24, attackRange: 44, attackCooldownMs: 950, drop: 'dantis', gold: 8, behaviour: 'melee' },
@@ -193,3 +193,7 @@ export function kethumSplit(maxHp: number): SplitChild[] {
 export function pineconeHits(heroX: number, targetX: number): boolean {
   return Math.abs(heroX - targetX) <= 36;
 }
+
+// Dulilk is a normal killable enemy: full damage from every side, just more
+// HP (hpMult 2). No front invulnerability/reduction — he turns too fast.
+export const dulilkDamage = (amount: number, _heroX: number, _enemyX: number, _facing: number): number => amount;

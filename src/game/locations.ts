@@ -4,8 +4,9 @@
 // shows its banner and palette. Stone tablets are landmarks and the death
 // respawn point for their location; fast travel (Žemėlapis) is optional and
 // only to unlocked locations. The only campfire is in starting Orutar.
-// Boss arenas sit behind special gates with quest/level/mini-boss requirements;
-// already-defeated bosses stay repeatable.
+// Boss locations have NO gates: an invisible trigger at the location edge
+// loads that boss's separate arena/intro. Main bosses stay dead (grave
+// only); mini-bosses return later for repeat/global quests.
 
 export type ZoneKey = 'orutar' | 'shoketh' | 'umdul' | 'nashum' | 'veinash';
 
@@ -66,8 +67,8 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiredStage: 5, requiredLevel: 2, requirementText: 'atlik užduotį „Tuščios lovos“ ir eik ieškoti medkirčių žibintų',
     enemies: ['Oruilk', 'Kethzi', 'Kethum', 'Shoilk', 'Kethilk', 'Kethgra'],
     tint: 0x7a4a52, ground: 0x14131e, stone: 0x201e2c, hazeAlpha: 0.85 }),
-  loc({ id: 'shoketh-3', zone: 'shoketh', zoneName: 'Shoketh', name: 'Elnių kaukolių laukymė', subtitle: 'Kethtar ir Orunash arena',
-    fromX: 3433, toX: 4600, spawnX: 3500, campfireX: null, tabletX: 4530,
+  loc({ id: 'shoketh-3', zone: 'shoketh', zoneName: 'Shoketh', name: 'Elnių kaukolių laukymė', subtitle: 'Kethtar ir Orunash lokacijos',
+    fromX: 3433, toX: 4600, spawnX: 3500, campfireX: null, tabletX: 3700,
     secretX: 3780, secretName: 'Kaukolių ratas', secretLine: 'Elnių kaukolės visos žiūri į laukymės vidurį.',
     requiredStage: 6, requiredLevel: 3, requirementText: 'atlik užduotį „Dingę medkirčiai“',
     enemies: ['Kethzi', 'Oruilk', 'Kethum', 'Kethtar', 'Orunash'],
@@ -85,8 +86,8 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiredStage: 10, requiredLevel: 5, requirementText: 'nugalėk Orunash ir parnešk kibirkštį',
     enemies: ['Orudul', 'Dulilk', 'Dultar', 'Shozi', 'Dulzi', 'Umzi'],
     tint: 0x8fb8e0, ground: 0x0b1420, stone: 0x1a2838, hazeAlpha: 0.1 }),
-  loc({ id: 'umdul-3', zone: 'umdul', zoneName: 'Umdul', name: 'Nuskendusių vartų slėnis', subtitle: 'Dulzigra ir Gradul arena',
-    fromX: 7000, toX: 8200, spawnX: 7080, campfireX: null, tabletX: 8130,
+  loc({ id: 'umdul-3', zone: 'umdul', zoneName: 'Umdul', name: 'Nuskendusių vartų slėnis', subtitle: 'Dulzigra ir Gradul lokacijos',
+    fromX: 7000, toX: 8200, spawnX: 7080, campfireX: null, tabletX: 7330,
     secretX: 7350, secretName: 'Vartų varpas', secretLine: 'Varpas po vandeniu tyli jau metus.',
     requiredStage: 10, requiredLevel: 5, requirementText: 'nugalėk Orunash ir parnešk kibirkštį',
     enemies: ['Dultar', 'Umzi', 'Dulzigra', 'Gradul'],
@@ -104,8 +105,8 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiredStage: 17, requiredLevel: 10, requirementText: 'nugalėk Gradul ir išklausyk Taroth tiesą',
     enemies: ['Umtar', 'Nashoru', 'Umilk', 'Nashzi', 'Nashilk', 'Umketh'],
     tint: 0x74a06e, ground: 0x0e1a12, stone: 0x1a281e, hazeAlpha: 0.4 }),
-  loc({ id: 'nashum-3', zone: 'nashum', zoneName: 'Nashum', name: 'Juodojo vandens šventykla', subtitle: 'Umgra ir Nashvei arena',
-    fromX: 10867, toX: 11800, spawnX: 10940, campfireX: null, tabletX: 11730,
+  loc({ id: 'nashum-3', zone: 'nashum', zoneName: 'Nashum', name: 'Juodojo vandens šventykla', subtitle: 'Umgra ir Nashvei lokacijos',
+    fromX: 10867, toX: 11800, spawnX: 10940, campfireX: null, tabletX: 10960,
     secretX: 11020, secretName: 'Juodasis veidrodis', secretLine: 'Vandenyje matai save — be veido.',
     requiredStage: 17, requiredLevel: 10, requirementText: 'nugalėk Gradul ir išklausyk Taroth tiesą',
     enemies: ['Umtar', 'Nashoru', 'Umgra', 'Nashvei'],
@@ -123,16 +124,20 @@ export const LOCATIONS: readonly LocationDef[] = [
     requiredStage: 24, requiredLevel: 15, requirementText: 'nugalėk Nashvei ir pereik Veinash vartus',
     enemies: ['Tarnash', 'Veizi', 'Shotar', 'Nashgra', 'Shonash', 'Veigra'],
     tint: 0xa67c7c, ground: 0x180e12, stone: 0x281c22, hazeAlpha: 0.22 }),
-  loc({ id: 'veinash-3', zone: 'veinash', zoneName: 'Veinash', name: 'Lempos šešėlių rūmai', subtitle: 'Oruzi ir Shovei arena',
-    fromX: 14267, toX: 15400, spawnX: 14340, campfireX: null, tabletX: 15340,
-    secretX: 14420, secretName: 'Šešėlių salė', secretLine: 'Salėje stovi tavo šešėlis. Jis laukia.',
+  loc({ id: 'veinash-3', zone: 'veinash', zoneName: 'Veinash', name: 'Lempos šešėlių rūmai', subtitle: 'Oruzi ir Shovei lokacijos',
+    fromX: 14267, toX: 15400, spawnX: 14340, campfireX: null, tabletX: 14355,
+    secretX: 14380, secretName: 'Šešėlių salė', secretLine: 'Salėje stovi tavo šešėlis. Jis laukia.',
     requiredStage: 24, requiredLevel: 15, requirementText: 'nugalėk Nashvei ir pereik Veinash vartus',
     enemies: ['Shonash', 'Veigra', 'Oruzi', 'Shovei'],
     tint: 0x9c6e6e, ground: 0x160c10, stone: 0x24181e, hazeAlpha: 0.25 }),
 ];
 
-export const locationAt = (x: number): LocationDef =>
-  LOCATIONS.find((entry) => x >= entry.fromX && x < entry.toX) ?? LOCATIONS[LOCATIONS.length - 1] as LocationDef;
+export const locationAt = (x: number): LocationDef => {
+  // Negative/NaN x must not fall through to the last location (death respawn
+  // would teleport the hero to the Veinash tablet).
+  if (!Number.isFinite(x) || x < (LOCATIONS[0]?.fromX ?? 0)) return LOCATIONS[0] as LocationDef;
+  return LOCATIONS.find((entry) => x >= entry.fromX && x < entry.toX) ?? LOCATIONS[LOCATIONS.length - 1] as LocationDef;
+};
 
 export const locationById = (id: string): LocationDef | undefined =>
   LOCATIONS.find((entry) => entry.id === id);
@@ -143,10 +148,11 @@ export const hasCampfire = (location: LocationDef): boolean =>
   location.id === STARTING_LOCATION_ID && location.campfireX !== null;
 export const campfireLocations = (): LocationDef[] => LOCATIONS.filter(hasCampfire);
 
-/** Death respawn: the travel tablet / map marker of the location where the
- *  hero died — never a campfire checkpoint in another location. */
+/** Death respawn: START of the sub-location where the hero died. The tablet
+ *  sits at the location END, beyond the bosses — respawning there skipped
+ *  bosses (Marius: dying in 3rd location woke beyond all bosses). */
 export const deathRespawnLocation = (heroX: number): LocationDef => locationAt(heroX);
-export const deathRespawnX = (heroX: number): number => deathRespawnLocation(heroX).tabletX;
+export const deathRespawnX = (heroX: number): number => deathRespawnLocation(heroX).spawnX;
 
 export interface LocationStatus {
   location: LocationDef;
@@ -171,64 +177,64 @@ export const canTravelTo = (id: string, progress: ProgressState): boolean => {
   return location !== undefined && locationStatus(location, progress).unlocked;
 };
 
-// --- Boss arena gates -------------------------------------------------------
+// --- Boss locations (no gates, invisible edge trigger) ----------------------
 
-export interface BossGateDef {
+export interface BossLocationDef {
   kind: string;
   name: string;
   mini: boolean;
-  /** Gate stands here; the arena (and boss home) is to the right of it. */
-  gateX: number;
+  /** Invisible trigger / left edge of the separate boss location. */
   arenaFromX: number;
   arenaToX: number;
   requiredStage: number;
   requiredLevel: number;
-  /** Mini-boss that must be defeated first (boss gates only). */
+  /** Mini-boss that must be defeated first (main bosses only). */
   requiresDefeated: string | null;
   requirementText: string;
   unlocksText: string;
 }
 
-export const BOSS_GATES: readonly BossGateDef[] = [
-  { kind: 'kethtar', name: 'Kethtar', mini: true, gateX: 3820, arenaFromX: 3820, arenaToX: 4160,
+export const BOSS_LOCATIONS: readonly BossLocationDef[] = [
+  { kind: 'kethtar', name: 'Kethtar', mini: true, arenaFromX: 3820, arenaToX: 4160,
     requiredStage: 8, requiredLevel: 3, requiresDefeated: null,
-    requirementText: 'atlik užduotis „Ragai tarp šakų“ ir „Gyvi sakai“', unlocksText: 'Orunash arena' },
-  { kind: 'orunash', name: 'Orunash', mini: false, gateX: 4200, arenaFromX: 4200, arenaToX: 4600,
+    requirementText: 'atlik užduotis „Ragai tarp šakų“ ir „Gyvi sakai“', unlocksText: 'Orunash lokacija' },
+  { kind: 'orunash', name: 'Orunash', mini: false, arenaFromX: 4200, arenaToX: 4600,
     requiredStage: 9, requiredLevel: 4, requiresDefeated: 'kethtar',
     requirementText: 'nugalėk Kethtar ir atlik užduotį „Ragai tarp šakų“', unlocksText: 'Umdul' },
-  { kind: 'dulzigra', name: 'Dulzigra', mini: true, gateX: 7450, arenaFromX: 7450, arenaToX: 7820,
+  { kind: 'dulzigra', name: 'Dulzigra', mini: true, arenaFromX: 7450, arenaToX: 7820,
     requiredStage: 13, requiredLevel: 7, requiresDefeated: null,
-    requirementText: 'atlik užduotis „Akmens kasėjai“ ir „Balsai šachtoje“', unlocksText: 'Gradul arena' },
-  { kind: 'gradul', name: 'Gradul', mini: false, gateX: 7840, arenaFromX: 7840, arenaToX: 8200,
+    requirementText: 'atlik užduotis „Akmens kasėjai“ ir „Balsai šachtoje“', unlocksText: 'Gradul lokacija' },
+  { kind: 'gradul', name: 'Gradul', mini: false, arenaFromX: 7840, arenaToX: 8200,
     requiredStage: 15, requiredLevel: 9, requiresDefeated: 'dulzigra',
     requirementText: 'nugalėk Dulzigra ir atidaryk sklendes („Skęstanti šachta“)', unlocksText: 'Nashum' },
-  { kind: 'umgra', name: 'Umgra', mini: true, gateX: 11080, arenaFromX: 11080, arenaToX: 11420,
+  { kind: 'umgra', name: 'Umgra', mini: true, arenaFromX: 11080, arenaToX: 11420,
     requiredStage: 21, requiredLevel: 12, requiresDefeated: null,
-    requirementText: 'atlik užduotis „Skenduolių giesmė“ ir „Varpas be garso“', unlocksText: 'Nashvei arena' },
-  { kind: 'nashvei', name: 'Nashvei', mini: false, gateX: 11440, arenaFromX: 11440, arenaToX: 11800,
+    requirementText: 'atlik užduotis „Skenduolių giesmė“ ir „Varpas be garso“', unlocksText: 'Nashvei lokacija' },
+  { kind: 'nashvei', name: 'Nashvei', mini: false, arenaFromX: 11440, arenaToX: 11800,
     requiredStage: 23, requiredLevel: 14, requiresDefeated: 'umgra',
     requirementText: 'nugalėk Umgra ir išsklaidyk Nashoru („Netikros šviesos“)', unlocksText: 'Veinash' },
-  { kind: 'oruzi', name: 'Oruzi', mini: true, gateX: 14480, arenaFromX: 14480, arenaToX: 14860,
+  { kind: 'oruzi', name: 'Oruzi', mini: true, arenaFromX: 14480, arenaToX: 14860,
     requiredStage: 29, requiredLevel: 17, requiresDefeated: null,
-    requirementText: 'uždek 5 fakelus („Šviesos rijikas“)', unlocksText: 'Shovei arena' },
-  { kind: 'shovei', name: 'Shovei', mini: false, gateX: 14880, arenaFromX: 14880, arenaToX: 15400,
+    requirementText: 'uždek 5 fakelus („Šviesos rijikas“)', unlocksText: 'Shovei lokacija' },
+  { kind: 'shovei', name: 'Shovei', mini: false, arenaFromX: 14880, arenaToX: 15400,
     requiredStage: 31, requiredLevel: 19, requiresDefeated: 'oruzi',
     requirementText: 'nugalėk Oruzi ir surink sargų ženklus („Lempos kambarys“)', unlocksText: 'pabaiga' },
 ];
 
-export const bossGateFor = (kind: string): BossGateDef | undefined =>
-  BOSS_GATES.find((gate) => gate.kind === kind);
+export const bossLocationFor = (kind: string): BossLocationDef | undefined =>
+  BOSS_LOCATIONS.find((gate) => gate.kind === kind);
 
-export interface BossGateStatus {
-  gate: BossGateDef;
+export interface BossLocationStatus {
+  gate: BossLocationDef;
   unlocked: boolean;
   defeated: boolean;
   missing: readonly string[];
 }
 
-export const bossGateStatus = (gate: BossGateDef, progress: ProgressState): BossGateStatus => {
+export const bossLocationStatus = (gate: BossLocationDef, progress: ProgressState): BossLocationStatus => {
   const defeated = progress.defeatedBosses.includes(gate.kind);
-  // Already-defeated bosses can always be fought again.
+  // A defeated mini-boss can be fought again after it returns; a defeated
+  // main boss never returns, so its location stays walkable (grave only).
   if (defeated) return { gate, unlocked: true, defeated, missing: [] };
   const missing: string[] = [];
   if (progress.questStage < gate.requiredStage) missing.push(gate.requirementText);
@@ -238,7 +244,7 @@ export const bossGateStatus = (gate: BossGateDef, progress: ProgressState): Boss
   return { gate, unlocked: missing.length === 0, defeated, missing };
 };
 
-export const lockedGateMessage = (status: BossGateStatus): string =>
+export const lockedBossMessage = (status: BossLocationStatus): string =>
   `Dar neįvykdyta: ${status.missing.join('; ')}.`;
 
 /**
@@ -246,16 +252,25 @@ export const lockedGateMessage = (status: BossGateStatus): string =>
  * saves (before the defeated-bosses list existed) keep their arenas open.
  */
 export const inferredDefeatedBosses = (questStage: number): string[] =>
-  BOSS_GATES.filter((gate) => questStage > gate.requiredStage).map((gate) => gate.kind);
+  BOSS_LOCATIONS.filter((gate) => questStage > gate.requiredStage).map((gate) => gate.kind);
 
 export const parseDefeatedBosses = (raw: string | null, questStage: number): string[] => {
-  const known = new Set(BOSS_GATES.map((gate) => gate.kind));
   let stored: string[] = [];
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    if (Array.isArray(parsed)) stored = parsed.filter((v): v is string => typeof v === 'string' && known.has(v));
+    // Unknown kinds are preserved so a newer save round-trips through this
+    // build instead of losing defeated bosses on re-save.
+    if (Array.isArray(parsed)) stored = parsed.filter((v): v is string => typeof v === 'string' && v.length > 0);
   } catch { stored = []; }
-  return [...new Set([...stored, ...inferredDefeatedBosses(questStage)])];
+  return [...new Set([...stored, ...inferredDefeatedBosses(questStage)])].slice(0, 100);
+};
+
+/** Keep a boss inside its own location. A home-centred radius let Kethtar /
+ *  Orunash chase into the neighbouring boss location/zone,
+ *  where the home-location check froze them. */
+export const clampBossArenaX = (gate: BossLocationDef, x: number): number => {
+  if (!Number.isFinite(x)) return (gate.arenaFromX + gate.arenaToX) / 2;
+  return Math.min(gate.arenaToX - 24, Math.max(gate.arenaFromX + 24, x));
 };
 
 export interface WalkStatus { open: boolean; reason: string }
@@ -263,7 +278,7 @@ export interface WalkStatus { open: boolean; reason: string }
 export const walkStatus = (location: LocationDef, progress: ProgressState): WalkStatus => {
   const previous = LOCATIONS[LOCATIONS.indexOf(location) - 1];
   if (!previous || previous.zone === 'orutar' || previous.zone === location.zone) return { open: true, reason: '' };
-  const boss = BOSS_GATES.find((gate) => !gate.mini && gate.arenaToX === previous.toX);
+  const boss = BOSS_LOCATIONS.find((gate) => !gate.mini && gate.arenaToX === previous.toX);
   if (!boss || progress.defeatedBosses.includes(boss.kind)) return { open: true, reason: '' };
   return { open: false, reason: `nugalėk ${boss.name}` };
 };
@@ -282,7 +297,9 @@ export const parseReachedLocations = (raw: string | null): string[] => {
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return [...new Set(parsed.filter((id): id is string => typeof id === 'string' && locationById(id) !== undefined))];
+    // Unknown ids preserved for newer-save round-trips; travelStatuses
+    // simply never matches them against a known location.
+    return [...new Set(parsed.filter((id): id is string => typeof id === 'string' && id.length > 0))].slice(0, 100);
   } catch { return []; }
 };
 
@@ -292,4 +309,5 @@ export const ENEMY_RESPAWN_MS = 105_000; // 1 min 45 s
 export const BOSS_RESPAWN_MS = 120_000;
 /** Respawn only when the timer is done AND the hero is far from home. */
 export const respawnReady = (now: number, respawnAt: number, heroX: number, homeX: number): boolean =>
-  now >= respawnAt && Math.abs(heroX - homeX) > 520;
+  Number.isFinite(now) && Number.isFinite(respawnAt) && Number.isFinite(heroX) && Number.isFinite(homeX)
+  && now >= respawnAt && Math.abs(heroX - homeX) > 520;

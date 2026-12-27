@@ -94,7 +94,7 @@ describe('quests 1-8 full Shoketh playthrough', () => {
     expect(v2.progress).toBe(4);
   });
 });
-import { ENEMIES, MOB_PLACEMENTS, kethilkAction, kethumSplit, mobLevelAt, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../src/data/enemies';
+import { ENEMIES, MOB_PLACEMENTS, kethilkAction, kethumSplit, mobLevelAt, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../src/data/enemies';
 describe('mobs: all six Shoketh kinds mixed, zone levels, Marius stats', () => {
   it('mixed placements of 3 kinds, Shoilk at gates, levels 1-5 by x', () => {
     expect(MOB_PLACEMENTS.length).toBeGreaterThanOrEqual(16);
@@ -149,5 +149,13 @@ describe('mobs: all six Shoketh kinds mixed, zone levels, Marius stats', () => {
     expect(xpForKill(5, 5)).toBe(26);
     expect(xpForKill(1, 4)).toBe(10);
     expect(xpForKill(1, 5)).toBe(2);
+  });
+});
+
+describe('dulilk shell', () => {
+  it('full damage from every side, just more HP', () => {
+    expect(dulilkDamage(40, 110, 100, 1)).toBe(40);
+    expect(dulilkDamage(40, 90, 100, -1)).toBe(40);
+    expect(ENEMIES.dulilk.hpMult).toBe(2);
   });
 });

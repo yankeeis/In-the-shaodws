@@ -27,7 +27,7 @@ export const FLOW_ENEMIES: readonly EnemyDef[] = [
   b('kethtar', 'Kethtar', 'shoketh', 'mini-boss', 4, 'trys kirčiai kirviu, po jų 2 s pavargęs'),
   b('orunash', 'Orunash', 'shoketh', 'boss', 5, 'elnias su žibintais: įsibėgėja, mėto žibintus, nuo 50% užgesina ekraną'),
   // UMDUL 5-10
-  n('dulilk', 'Dulilk', 'umdul', 1.4, 0.9, 'krabas, iš priekio nepažeidžiamas', 'kiautas'),
+  n('dulilk', 'Dulilk', 'umdul', 2, 0.9, 'krabas, daugiau gyvybių', 'kiautas'),
   n('shozi', 'Shozi', 'umdul', 0.6, 1, 'šikšnosparnis, neria iš viršaus', 'sparnas'),
   n('dulzi', 'Dulzi', 'umdul', 1, 1.3, 'ežys, rieda, reikia peršokti', 'dyglys'),
   n('umzi', 'Umzi', 'umdul', 0.7, 1.2, 'žuvis, iššoka iš vandens', 'dantis'),

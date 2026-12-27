@@ -17,7 +17,7 @@ export const DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Nugalėk tris iš jų, kad žmonės vėl galėtų ramiai praeiti pro vartus. Kai jie šoka, pašok ir smok atgal.',
   ],
   Ziveth: [
-    'Sveikas atvykęs į mano krautuvėlę. Turiu eliksyrų, duonos ir virvių — visko, ko gali prireikti kelyje.',
+    'Sveikas atvykęs į mano krautuvėlę. Gyvybės eliksyras — 30 aukso, penki — 135. Kelyje jie gydo pusę gyvybių.',
     'Auksą priimu iš visų, net ir iš tų, kurie nebeturi vardo. Tik į skolą neduodu: šešėliai skolų negrąžina.',
   ],
   Ilme: [
@@ -58,6 +58,17 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '8:Orume': ['Kethtar saugojo mišką nuo mūsų. Teisingai darė. Bet dabar jis stovi tavo kelyje į laukymę.'],
   '9:Ilme': ['Orunash raguose kabo užgesę žibintai. Nugalėk jį ir parnešk kibirkštį Lempai.'],
   '10:Ilme': ['Lempa kvėpuoja. Tavo balsas man pažįstamas. Miestas po truputį atgyja.'],
+  // Stage 16 = quest 15 'Taroth tiesa' (talk). Without this entry the scene
+  // fell back to Taroth's first-meeting intro dialogue.
+  '16:Taroth': [
+    'Grįžai. Gradul nutilo, o Lempa vėl rusena — miestas tai jaučia.',
+    'Aš tave pažinojau. Vardo neprisimena niekas, bet tavo žingsnius prie vartų prisimenu.',
+    'Dabar kelias į Nashum. Tiltus per pelkę nugriovėm patys, nes iš ten kažkas ėjo. Pataisyk tris — ir eik atsargiai.',
+  ],
   '0:Dulkan': ['Pirma pasikalbėk su Taroth prie vartų.'],
   '1:Dulkan': ['Pirma eik pas senolę Orume.'],
 };
+
+/** Quest-specific lines for the current stage, else the NPC's generic lines. */
+export const dialogueLinesFor = (stage: number, name: string): readonly string[] =>
+  QUEST_DIALOGUES[`${stage}:${name}`] ?? DIALOGUES[name] ?? [];

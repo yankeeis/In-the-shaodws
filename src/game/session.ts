@@ -69,7 +69,7 @@ export const saveSession = (now: number = Date.now()): void => {
 };
 
 export const replacePlayer = (player: PlayerState, now: number = Date.now()): Session => {
-  const offline = computeOffline(player, player.lastSeenAt, Date.now());
+  const offline = computeOffline(player, player.lastSeenAt, now);
   if (!offline || offline.status !== 'ready') player.lastSeenAt = now;
   if (session) {
     session.player = player;

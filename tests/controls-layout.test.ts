@@ -28,6 +28,17 @@ describe('phone controls layout', () => {
     expect(css).toContain('.sa-tabs button { height: 48px;');
   });
 
+  it('every tab row ends 90px above the bottom, controls above tabs', () => {
+    // Start-menu bottom bar (was ~9px from the bottom in the probe) and the
+    // legacy village/zone tab row use the same 90px reserve as step-a tabs.
+    expect(css).toContain('padding: env(safe-area-inset-top) 10px 90px;');
+    expect(css).toContain('.bottom-tabs { position: absolute; left: 50%; bottom: 90px;');
+    expect(css).toContain('.village-controls { bottom: 148px; }');
+    expect(css).toContain('.hud-left-controls, .hud-right-controls { bottom: 148px; }');
+    expect(css).not.toContain('bottom: calc(10px + env(safe-area-inset-bottom))');
+    expect(css).not.toContain('calc(8px + env(safe-area-inset-bottom))');
+  });
+
   it('elixir is a small square on the left, not a big circle covering the hero', () => {
     expect(css).toContain('.sa-elixir { position: absolute; left: 10px; bottom: 246px; width: 44px; height: 44px; padding: 0; border-radius: 0 !important;');
     const skillsLeft = 390 - 10 - (3 * 54 + 2 * 8);

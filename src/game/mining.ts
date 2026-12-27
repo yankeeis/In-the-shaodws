@@ -1,17 +1,34 @@
 export type ContextKind = 'talk' | 'mine' | 'attack';
 
-// Mining wins over attacking unless an enemy is right on top of the hero,
-// so archer/mage never shoot while the pickaxe context is active.
+// An enemy the hero can actually hit always wins over ore: standing next to
+// a crystal must never turn attacks into mining while a foe is in range.
 export const resolveContextAction = (
   nearNpc: boolean,
   nearOre: boolean,
   nearestEnemyDistance: number | null,
+  attackRange = 80,
 ): ContextKind => {
-  if (nearestEnemyDistance !== null && nearestEnemyDistance < 80) return 'attack';
+  if (nearestEnemyDistance !== null && nearestEnemyDistance <= attackRange) return 'attack';
   if (nearNpc) return 'talk';
-  if (nearOre && (nearestEnemyDistance === null || nearestEnemyDistance >= 80)) return 'mine';
+  if (nearOre) return 'mine';
   return 'attack';
 };
+
+/** Saved ore count: same key/format as before, just never negative/fractional. */
+export const parseOreCount = (raw: string | null): number => {
+  const value = Number(raw ?? 0);
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+};
+
+/**
+ * The pickaxe lands ~264 ms after the press. It only counts if the hero is
+ * still alive, not travelling, and still next to that ore (a pull/death/
+ * travel in between must not mine remotely). 90 px allows the small drift
+ * of the swing itself; mining starts within 62 px.
+ */
+export const mineImpactAllowed = (
+  oreHp: number, heroX: number, oreX: number, heroDown: boolean,
+): boolean => !heroDown && oreHp > 0 && Math.abs(oreX - heroX) <= 90;
 
 // 0 = intact, 1 = first cracks, 2 = badly cracked (one hit left).
 export const crackStage = (hp: number, maxHp: number): 0 | 1 | 2 => {

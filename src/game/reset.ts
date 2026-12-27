@@ -29,6 +29,28 @@ export const clearGameSave = (storage: KeyValueStorage): string[] => {
   return removed;
 };
 
+export interface WritableStorage {
+  setItem(key: string, value: string): void;
+}
+
+/** Write save entries one by one: a quota/private-mode failure on one key
+ *  must neither crash the game nor skip the remaining keys. Returns the
+ *  keys that failed (empty when everything was written). */
+export const writeSaveEntries = (
+  storage: WritableStorage,
+  entries: readonly (readonly [string, string])[],
+): string[] => {
+  const failed: string[] = [];
+  for (const [key, value] of entries) {
+    try {
+      storage.setItem(key, value);
+    } catch {
+      failed.push(key);
+    }
+  }
+  return failed;
+};
+
 export const resetGameSave = (): void => {
   clearGameSave(window.localStorage);
   updateSettings({ seenIntro: false });

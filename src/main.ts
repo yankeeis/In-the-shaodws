@@ -38,6 +38,7 @@ const start = (): void => {
     parent: app,
     backgroundColor: '#1e1c2c',
     pixelArt: true,
+    ...(import.meta.env['VITE_EMBED'] ? { loader: { imageLoadType: 'HTMLImageElement' } } : {}),
     scale: {
       mode: Phaser.Scale.RESIZE,
       width: window.innerWidth,
@@ -61,7 +62,7 @@ if (document.fonts) {
 
 // PWA: offline shell + runtime asset cache. Production only, so the dev
 // server is never served stale files. Requires HTTPS or localhost.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && !import.meta.env['VITE_EMBED'] && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     void navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`)

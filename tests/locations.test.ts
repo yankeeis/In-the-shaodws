@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOSS_GATES, LOCATIONS, STARTING_LOCATION_ID, allLocationStatuses, bossGateFor,
-  bossGateStatus, campfireLocations, canTravelTo, deathRespawnLocation,
+  BOSS_LOCATIONS, LOCATIONS, STARTING_LOCATION_ID, allLocationStatuses, bossLocationFor,
+  bossLocationStatus, campfireLocations, canTravelTo, clampBossArenaX, deathRespawnLocation,
   deathRespawnX, hasCampfire, inferredDefeatedBosses, locationAt,
-  locationStatus, lockedGateMessage, parseDefeatedBosses, parseReachedLocations, travelStatuses, walkStatus,
+  locationStatus, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, travelStatuses, walkStatus,
 } from '../src/game/locations';
 import { ALL_MOB_PLACEMENTS, MOB_PLACEMENTS, mobStats } from '../src/data/enemies';
 import type { ProgressState } from '../src/game/locations';
@@ -52,12 +52,12 @@ describe('locations', () => {
     for (const location of LOCATIONS) {
       const deathX = location.fromX + 10;
       expect(deathRespawnLocation(deathX).id).toBe(location.id);
-      expect(deathRespawnX(deathX)).toBe(location.tabletX);
+      expect(deathRespawnX(deathX)).toBe(location.spawnX); expect(deathRespawnX(deathX)).toBeLessThan(location.tabletX);
     }
     // Even in Orutar, death respawn uses its tablet; the campfire only heals.
-    expect(deathRespawnX(300)).toBe(1040);
-    expect(deathRespawnX(1500)).toBe(2200);
-    expect(deathRespawnX(15100)).toBe(15340);
+    expect(deathRespawnX(300)).toBe(300);
+    expect(deathRespawnX(1500)).toBe(1180);
+    expect(deathRespawnX(15100)).toBe(14340);
   });
 
   it('locationAt maps x to the right sub-location', () => {
@@ -97,23 +97,23 @@ describe('locations', () => {
 
 describe('boss gates', () => {
   it('Orunash arena needs Kethtar, the quest and level — with a concrete message', () => {
-    const gate = bossGateFor('orunash');
+    const gate = bossLocationFor('orunash');
     if (!gate) throw new Error('orunash gate');
-    const early = bossGateStatus(gate, progress(6, 3));
+    const early = bossLocationStatus(gate, progress(6, 3));
     expect(early.unlocked).toBe(false);
-    expect(lockedGateMessage(early)).toContain('Dar neįvykdyta: nugalėk Kethtar');
-    expect(lockedGateMessage(early)).toContain('Ragai tarp šakų');
-    expect(bossGateStatus(gate, progress(9, 5, ['kethtar'])).unlocked).toBe(true);
+    expect(lockedBossMessage(early)).toContain('Dar neįvykdyta: nugalėk Kethtar');
+    expect(lockedBossMessage(early)).toContain('Ragai tarp šakų');
+    expect(bossLocationStatus(gate, progress(9, 5, ['kethtar'])).unlocked).toBe(true);
     // Stage alone is not enough without the mini-boss kill on a fresh list.
-    expect(bossGateStatus(gate, progress(9, 5)).unlocked).toBe(false);
+    expect(bossLocationStatus(gate, progress(9, 5)).unlocked).toBe(false);
   });
 
   it('every boss gate sits before its arena and defeated bosses stay repeatable', () => {
-    expect(BOSS_GATES).toHaveLength(8);
-    for (const gate of BOSS_GATES) {
-      expect(gate.gateX).toBe(gate.arenaFromX);
+    expect(BOSS_LOCATIONS).toHaveLength(8);
+    for (const gate of BOSS_LOCATIONS) {
+      expect(gate.arenaFromX).toBeLessThan(gate.arenaToX);
       expect(gate.arenaToX).toBeGreaterThan(gate.arenaFromX);
-      const done = bossGateStatus(gate, progress(0, 1, [gate.kind]));
+      const done = bossLocationStatus(gate, progress(0, 1, [gate.kind]));
       expect(done.unlocked).toBe(true);
       expect(done.defeated).toBe(true);
     }
@@ -122,7 +122,7 @@ describe('boss gates', () => {
   it('old saves infer defeated bosses from quest stage; stored list merges safely', () => {
     expect(inferredDefeatedBosses(10)).toEqual(['kethtar', 'orunash']);
     expect(parseDefeatedBosses(null, 16)).toContain('gradul');
-    expect(parseDefeatedBosses('["kethtar","bogus"]', 0)).toEqual(['kethtar']);
+    expect(parseDefeatedBosses('["kethtar","bogus"]', 0)).toEqual(['kethtar', 'bogus']); // unknown ids preserved for newer saves
     expect(parseDefeatedBosses('not json', 0)).toEqual([]);
   });
 });
@@ -196,7 +196,7 @@ describe('running to the end opens the next location', () => {
     expect(open(0, 1, [])).toEqual(['orutar']);
     expect(open(0, 1, ['shoketh-1'])).toEqual(['orutar', 'shoketh-1']);
     expect(open(10, 5, [])).toContain('umdul-3');
-    expect(parseReachedLocations('["shoketh-1","nera",4,"shoketh-1"]')).toEqual(['shoketh-1']);
+    expect(parseReachedLocations('["shoketh-1","nera",4,"shoketh-1"]')).toEqual(['shoketh-1', 'nera']); // unknown ids preserved
     expect(parseReachedLocations('broken')).toEqual([]);
   });
 
@@ -215,5 +215,29 @@ describe('running to the end opens the next location', () => {
     for (const [, x] of ALL_MOB_PLACEMENTS) {
       expect(x - locationAt(x).fromX).toBeGreaterThanOrEqual(120);
     }
+  });
+});
+
+describe('respawn and arena bounds', () => {
+  it('negative or NaN x respawns in Orutar, never the final zone', () => {
+    expect(locationAt(-100).id).toBe('orutar');
+    expect(locationAt(Number.NaN).id).toBe('orutar');
+    expect(deathRespawnX(-100)).toBe(300);
+    expect(deathRespawnX(Number.NaN)).toBe(300);
+    expect(locationAt(99999).id).toBe('veinash-3');
+  });
+
+  it('bosses are clamped inside their gated arena', () => {
+    for (const gate of BOSS_LOCATIONS) {
+      expect(clampBossArenaX(gate, gate.arenaFromX - 500)).toBe(gate.arenaFromX + 24);
+      expect(clampBossArenaX(gate, gate.arenaToX + 500)).toBe(gate.arenaToX - 24);
+      const inside = (gate.arenaFromX + gate.arenaToX) / 2;
+      expect(clampBossArenaX(gate, inside)).toBe(inside);
+    }
+  });
+
+  it('unknown defeated/reached ids from a newer save are preserved', () => {
+    expect(parseDefeatedBosses('["kethtar","future-boss"]', 0)).toEqual(['kethtar', 'future-boss']);
+    expect(parseReachedLocations('["shoketh-1","future-place"]')).toEqual(['shoketh-1', 'future-place']);
   });
 });

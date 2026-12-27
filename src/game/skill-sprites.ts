@@ -93,6 +93,10 @@ export const EFFECT_FRAME_H = 96;
  * All three classes use generated icons (Archer/Mage cropped from their
  * generated effect sheets, gold frame from CSS).
  */
+/** Generated talent icon per class+talent id (own distinct set per class). */
+export const talentIconFile = (heroClass: SkillClass, talentId: string): string =>
+  `assets/skills/talent-${heroClass}-${talentId}.png`;
+
 export const CLASS_SKILL_ICON_FILES: Record<SkillClass, readonly (string | null)[]> = {
   assassin: ASSASSIN_ICON_FILES,
   archer: ARCHER_ICON_FILES,
