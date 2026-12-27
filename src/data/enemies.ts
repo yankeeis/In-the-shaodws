@@ -58,7 +58,7 @@ export const ENEMIES: Record<EnemyKind, {
   umrenzi: { name: 'Umrenzi', hpMult: 0.8, damageMult: 1.1, speed: 106, height: 26, attackRange: 50, attackCooldownMs: 1300, drop: 'žuvies dantis', gold: 11, behaviour: 'melee' },
   renilk: { name: 'Renilk', hpMult: 0.6, damageMult: 0.6, speed: 44, height: 44, attackRange: 50, attackCooldownMs: 1500, drop: 'kriauklės šukė', gold: 11, behaviour: 'melee' },
   saltar: { name: 'Saltar', hpMult: 1.5, damageMult: 1.2, speed: 56, height: 50, attackRange: 56, attackCooldownMs: 1400, drop: 'inkaro grandis', gold: 16, behaviour: 'melee' },
-  tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.5, speed: 52, height: 112, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
+  tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.5, speed: 52, height: 95, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
 };
 export interface MobStats {
   kind: EnemyKind; name: string; level: number; maxHp: number; damage: number;

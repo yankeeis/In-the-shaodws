@@ -16,18 +16,9 @@ def gradient(im, stops, keep=0.0):
 FISH = [(0, (16, 20, 18)), (.35, (112, 88, 58)), (.7, (214, 190, 138)), (1, (255, 246, 214))]
 SHELL = [(0, (28, 16, 24)), (.3, (150, 78, 84)), (.6, (232, 166, 146)), (1, (255, 240, 220))]
 SALT = [(0, (12, 18, 24)), (.3, (58, 84, 92)), (.6, (142, 170, 164)), (1, (236, 246, 232))]
-DROWN = [(0, (8, 14, 20)), (.3, (34, 70, 78)), (.6, (104, 148, 138)), (1, (232, 242, 214))]
 for row in ('idle', 'run', 'attack'):
     for src, dst, stops, keep in (('umzi', 'umrenzi', FISH, .1), ('dulilk', 'renilk', SHELL, .05), ('umilk', 'saltar', SALT, .15)):
         gradient(Image.open(f'{A}zones/{src}_{row}.png'), stops, keep).save(f'{A}zones/{dst}_{row}.png')
-    sheet = gradient(Image.open(f'{A}zones/umtar_{row}.png'), DROWN, .3)
-    out = Image.new('RGBA', (192 * 6, 160))
-    for i in range(6):
-        frame = sheet.crop((i * 112, 0, (i + 1) * 112, 96)).resize((224, 192), 0)
-        cell = Image.new('RGBA', (192, 160))
-        cell.alpha_composite(frame.crop((16, 30, 208, 190)))
-        out.paste(cell, (i * 192, 0))
-    out.save(f'{A}zones/tarren_{row}.png')
 
 BACK = [(0, (24, 44, 48)), (.45, (92, 128, 122)), (.75, (176, 200, 176)), (1, (232, 236, 204))]
 MID = [(0, (20, 38, 42)), (.4, (62, 94, 94)), (1, (150, 172, 150))]

@@ -1257,7 +1257,7 @@ export class StepAScene extends Phaser.Scene {
         if (!live()) return;
         sfx('bossHit');
         this.cameras.main.shake(120, 0.004);
-        for (const side of [1, -1] as const) this.waves.push({ x: enemy.x + side * 30, dir: side, until: this.time.now + 1300, damage: enemy.damage, hit: false });
+        for (const side of [1, -1] as const) this.waves.push({ x: enemy.x + side * 44, dir: side, until: this.time.now + 1300, damage: enemy.damage, hit: false });
       };
       blow();
       if (enemy.phase2) this.time.delayedCall(620, blow);
@@ -1268,7 +1268,7 @@ export class StepAScene extends Phaser.Scene {
       enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? tint : 0xffffff);
       if (elapsed < (enemy.phase2 ? 2500 : 1600)) return;
       enter('winded');
-      this.floating(enemy.x, groundAt(enemy.x) - 128, 'Uždusęs!', '#cfe3a8');
+      this.floating(enemy.x, groundAt(enemy.x) - 124, 'Uždusęs!', '#cfe3a8');
       return;
     }
     if (enemy.bossMode === 'planks') {
@@ -1284,12 +1284,13 @@ export class StepAScene extends Phaser.Scene {
       const step = enemy.chopHit % 3;
       enemy.chopHit += 1;
       this.bossWindupPose(enemy, dir);
-      this.bossPlay(enemy, 'tarren-idle');
-      if (step === 0) { enter('signal'); this.floating(enemy.x, groundAt(enemy.x) - 128, 'Signalas – pašok!', '#F2BF4C'); return; }
+      if (step === 2) this.bossPlay(enemy, 'tarren-idle');
+      else { enemy.sprite.anims.stop(); enemy.sprite.setTexture('tarren-attack', 1); }
+      if (step === 0) { enter('signal'); this.floating(enemy.x, groundAt(enemy.x) - 124, 'Signalas – pašok!', '#F2BF4C'); return; }
       if (step === 1) {
         enter('echo');
         const recent = this.lastSkill.index >= 0 && time - this.lastSkill.at < 12000 ? SKILLS[this.heroKind][this.lastSkill.index]?.name : undefined;
-        this.floating(enemy.x, groundAt(enemy.x) - 128, `Aidas: ${recent ?? 'tavo smūgis'}`, '#cfe3ff');
+        this.floating(enemy.x, groundAt(enemy.x) - 124, `Aidas: ${recent ?? 'tavo smūgis'}`, '#cfe3ff');
         this.tarrenEcho(enemy, live);
         if (enemy.phase2) this.time.delayedCall(950, () => { if (live()) this.tarrenEcho(enemy, live); });
         return;
@@ -1324,7 +1325,7 @@ export class StepAScene extends Phaser.Scene {
     if (!gate) return;
     const count = 5;
     const width = (gate.arenaToX - gate.arenaFromX) / count;
-    this.floating(enemy.x, groundAt(enemy.x) - 128, 'Denis kyla!', '#F2BF4C');
+    this.floating(enemy.x, groundAt(enemy.x) - 124, 'Denis kyla!', '#F2BF4C');
     for (let i = 0; i < count; i += 1) {
       const x = gate.arenaFromX + width * (i + 0.5);
       this.time.delayedCall(i * 170, () => { if (live()) this.fx.groundMark(x, groundAt(x), width / 2, 0xd8a860, 800); });
