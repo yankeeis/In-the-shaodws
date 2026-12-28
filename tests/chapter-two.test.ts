@@ -36,7 +36,8 @@ describe('chapter two', () => {
   });
   it('people stand inside their town and quest givers are there on time', () => {
     const veikai = LOCATIONS.find((entry) => entry.id === 'veikai')!;
-    for (const npc of NPCS) expect(npc.x < 1100 || (npc.x > veikai.fromX && npc.x < veikai.toX), npc.name).toBe(true);
+    const shore = locationById('renum-1')!;
+    for (const npc of NPCS) expect(npc.name === 'Veitar' ? npc.x > shore.fromX && npc.x < shore.toX : npc.x < 1100 || (npc.x > veikai.fromX && npc.x < veikai.toX), npc.name).toBe(true);
     QUESTS.forEach((quest, stage) => {
       if (quest.event !== 'talk' || !quest.target) return;
       expect(NPCS.some((npc) => npc.name === quest.target && npcPresent(npc, stage)), quest.id).toBe(true);

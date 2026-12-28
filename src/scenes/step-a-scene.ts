@@ -53,6 +53,9 @@ import { GATE_CALM_MS, gateEdgeX, gateInReach, gateSide, spotBeforeGate, BOSS_IN
 import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { namedGreeting } from '../data/chapter-one';
+import { POWERS, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
+import type { LetterState, PowerId } from '../game/name-letters';
+import { renderVeitar } from '../ui/veitar-panel';
 import { showBossLoading } from '../ui/boss-loading';
 import type { BossLoadingOptions } from '../ui/boss-loading';
 import type { BossArenaState } from '../game/boss-arena';
@@ -94,6 +97,7 @@ const MOB_STRIKE_MS = 300;
 const PROVOKED_MS = 9000;
 const PROVOKED_PACE = 1.6;
 const MOB_SPACING = 34;
+const RENUM_SAFE_X = 16900;
 const RENUM_SPACING = 58;
 const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
@@ -316,6 +320,8 @@ export class StepAScene extends Phaser.Scene {
   private zoneId = '';
   private swallowedUntil = 0;
   private heroName = '';
+  private letters: LetterState = emptyLetters();
+  private veitarOutline: RareOutline | null = null;
   private shadows: ShadowState = { owned: [], equipped: null };
   private shadowDrop: { readonly def: ShadowDef; readonly x: number } | null = null;
   private shadowAt = 0;
@@ -408,6 +414,8 @@ export class StepAScene extends Phaser.Scene {
     this.codex = inferCodex(parseCodex(window.localStorage.getItem(`${SAVE_KEY}-codex`)), this.questStage, this.questProgress, this.defeatedBosses);
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
+    this.letters = parseLetters(window.localStorage.getItem(`${SAVE_KEY}-letters`));
+    this.veitarOutline = null;
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
     this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
     this.lostGold = parseLostGold(window.localStorage.getItem(`${SAVE_KEY}-lost`)); this.ownShadow = null;
@@ -734,7 +742,9 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private restAtCampfire(campfire: LocationDef): void {
-    this.hp = this.heroMaxHp();
+    const cost = letterCost(this.heroName, this.letters);
+    if (cost.nameless) { this.toast('Laužas tavęs nebepažįsta'); return; }
+    this.hp = cost.halfCampfire ? Math.max(this.hp, Math.round(this.heroMaxHp() / 2)) : this.heroMaxHp();
     for (const enemy of [...this.enemies]) {
       if (enemy.behaviour === 'boss' || enemy === this.ownShadow?.enemy) continue;
       if (enemy.splitChild) {
@@ -748,7 +758,7 @@ export class StepAScene extends Phaser.Scene {
       } else enemy.respawnAt = 0;
     }
     this.fx.gather(this.heroX, groundAt(this.heroX) - 20, [0xf2bf4c, 0xff8a4a], 420);
-    this.showRewardBanner('Laužas', [campfire.name, 'Gyvybės atstatytos', 'Mobai atgijo']);
+    this.showRewardBanner('Laužas', [campfire.name, cost.halfCampfire ? 'Atstatyta tik pusė gyvybių' : 'Gyvybės atstatytos', 'Mobai atgijo']);
     sfx('levelup');
     this.save(); this.refreshUi();
   }
@@ -1018,6 +1028,11 @@ export class StepAScene extends Phaser.Scene {
       .setOrigin(0.5, 1).setStroke('#17100c', 4);
     const node = this.add.container(0, 0).setDepth(8);
     node.add([shadow, sprite, label, bang]);
+    if (name === 'Veitar') {
+      sprite.setTint(0x0b0512).setTintMode(Phaser.TintModes.FILL);
+      label.setColor('#d9b8ff');
+      this.veitarOutline = new RareOutline(this, node, sprite);
+    }
     this.tweens.add({ targets: bang, y: -98, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.npcs.push({ x, name, fromStage: def.fromStage, untilStage: def.untilStage, line, node, bang });
   }
@@ -1112,7 +1127,8 @@ export class StepAScene extends Phaser.Scene {
       const lost = goldLeftBehind(this.state.gold);
       const forgotten = this.lostGold?.gold ?? 0;
       this.state.gold -= lost;
-      this.lostGold = lost > 0 || !this.shadowHeard ? { x: lostGoldPlace(this.bossArena ? spotBeforeGate(this.bossArena.returnX, this.bossArena.returnFacing) : this.heroX, respawnX), gold: lost } : null;
+      const nameless = letterCost(this.heroName, this.letters).nameless;
+      this.lostGold = !nameless && (lost > 0 || !this.shadowHeard) ? { x: lostGoldPlace(this.bossArena ? spotBeforeGate(this.bossArena.returnX, this.bossArena.returnFacing) : this.heroX, respawnX), gold: lost } : null;
       this.dodgeUntil = 0;
       for (const enemy of this.enemies) enemy.provokedUntil = 0;
       this.auto = false; this.autoHeld = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
@@ -1124,7 +1140,8 @@ export class StepAScene extends Phaser.Scene {
         this.locationId = '';
         this.spawnOwnShadow();
         const gone = forgotten > 0 ? ` Ankstesni ${forgotten} aukso dingo.` : '';
-        if (!this.shadowHeard) this.toast(lost > 0 ? `Ten, kur kritai, kažkas liko stovėti. Jis turi ${lost} tavo aukso.` : 'Ten, kur kritai, kažkas liko stovėti.');
+        if (nameless) this.toast(lost > 0 ? `Be vardo aukso niekas nesaugo. Dingo ${lost}.` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).`);
+        else if (!this.shadowHeard) this.toast(lost > 0 ? `Ten, kur kritai, kažkas liko stovėti. Jis turi ${lost} tavo aukso.` : 'Ten, kur kritai, kažkas liko stovėti.');
         else this.toast(lost > 0 ? `Tavo šešėlis saugo ${lost} aukso. Nugalėk jį ir atsiimk.${gone}` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).${gone}`);
         this.save();
         this.refreshUi();
@@ -1971,14 +1988,24 @@ export class StepAScene extends Phaser.Scene {
       .forEach((button) => button.classList.remove('pressed'));
   }
 
-  private effects(): TalentEffects { return talentEffects(this.heroKind, this.talentRanks); }
+  private effects(): TalentEffects {
+    const talents = talentEffects(this.heroKind, this.talentRanks);
+    const powers = powerEffects(this.letters);
+    return {
+      ...talents,
+      damagePct: talents.damagePct + powers.damagePct,
+      moveSpeedPct: talents.moveSpeedPct + powers.moveSpeedPct,
+      skillCooldownPct: talents.skillCooldownPct + powers.skillCooldownPct,
+    };
+  }
   private heroDamage(): number {
     const fx = this.effects();
     return Math.round((heroStats(this.state.level, this.heroKind).damage + gearTotals(this.gear).damage
       + fx.damageFlat) * (1 + fx.damagePct));
   }
   private heroMaxHp(): number {
-    return heroStats(this.state.level, this.heroKind).maxHp + gearTotals(this.gear).maxHp + this.effects().maxHp;
+    const base = heroStats(this.state.level, this.heroKind).maxHp + gearTotals(this.gear).maxHp + this.effects().maxHp;
+    return Math.round(base * (1 + powerEffects(this.letters).maxHpPct));
   }
   private heroArmor(): number {
     return gearTotals(this.gear).armor + this.effects().armor;
@@ -2075,6 +2102,7 @@ export class StepAScene extends Phaser.Scene {
     // no matter which code path asks for it.
     const npc = this.npcNamed(name);
     if (!npc || !canTalkToNpc(npc, this.heroX)) return;
+    if (name === 'Veitar') { this.talkToVeitar(); return; }
     const mainQuest = QUESTS[this.questStage];
     const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
       || mainQuest?.giver === name || mainQuest?.target === name;
@@ -2088,7 +2116,11 @@ export class StepAScene extends Phaser.Scene {
     if (!mainRelevant && npcSide?.status === 'claimable') {
       const q = npcSide.q;
       lines = [`„${q.title}“ įvykdyta. Štai atlygis: ${q.gold} aukso, ${q.xp} patirties${q.elixirs ? `, ${q.elixirs} eliksyrai` : ''}.`];
-      sideAction = () => { if (claimSide(this.codex, q.id)) this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title); };
+      sideAction = () => {
+        if (!claimSide(this.codex, q.id)) return;
+        this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title);
+        this.hearName(q.giver);
+      };
     } else if (!mainRelevant && npcSide?.status === 'available') {
       const q = npcSide.q;
       const targetName = q.target === 'ore' ? 'rūdos' : ENEMIES[q.target].name;
@@ -2100,7 +2132,8 @@ export class StepAScene extends Phaser.Scene {
     } else if (name === 'Taroth' && this.awaitingName()) {
       lines = dialogueLinesFor(NAME_STAGE, name);
     } else if (!mainRelevant && this.codex.talked.includes(name)) {
-      const greeting = this.heroName && Math.random() < 0.6 ? namedGreeting(name, this.heroName) : null;
+      const greets = this.heroName && !letterCost(this.heroName, this.letters).halfCampfire && Math.random() < 0.6;
+      const greeting = greets ? namedGreeting(name, this.shownName()) : null;
       lines = [greeting ?? randomNpcLine(name)];
     } else {
       lines = dialogueLinesFor(this.questStage, name);
@@ -2112,6 +2145,40 @@ export class StepAScene extends Phaser.Scene {
       onDone?.();
     };
     this.playLines(lines, name);
+  }
+
+  private shownName(): string {
+    return maskName(this.heroName, this.letters);
+  }
+
+  private talkToVeitar(): void {
+    const trades = this.heroName !== '' && this.questStage > NAME_STAGE;
+    this.dialogueDone = trades ? () => { this.renderVeitarPanel(); this.showPanel('veitar'); } : null;
+    this.playLines(trades ? ['{VARDAS}... Geras vardas. Aš perku.'] : ['Tu dar neturi ko parduoti.'], 'Veitar');
+  }
+
+  private renderVeitarPanel(): void {
+    if (!this.sheetBody) return;
+    renderVeitar(this.sheetBody, { name: this.heroName, state: this.letters, onSell: (power) => this.sellToVeitar(power) });
+  }
+
+  private sellToVeitar(power: PowerId): void {
+    const next = sellPower(this.heroName, this.letters, power);
+    if (!next) return;
+    const beforeMax = this.heroMaxHp();
+    this.letters = next;
+    this.hp = Math.min(this.heroMaxHp(), this.hp + Math.max(0, this.heroMaxHp() - beforeMax));
+    sfx('levelup');
+    this.toast(`Pardavei. Dabar tu ${this.shownName()}`);
+    this.save(); this.renderVeitarPanel(); this.refreshUi();
+  }
+
+  private hearName(speaker: string): void {
+    const next = restoreLetters(this.heroName, this.letters, speaker);
+    if (!next) return;
+    this.letters = next;
+    this.save();
+    this.time.delayedCall(3400, () => this.showRewardBanner(speaker, [`„${this.shownName()}.“`, 'Raidės grįžo']));
   }
 
   private playLines(lines: readonly string[], name: string): void {
@@ -2127,7 +2194,7 @@ export class StepAScene extends Phaser.Scene {
     };
     const render = (): void => {
       if (!this.sheetBody) return;
-      const line = dialogueLine(lines[index] ?? '', name, this.heroName);
+      const line = dialogueLine(lines[index] ?? '', name, this.shownName());
       const last = index >= lines.length - 1;
       const keyHint = usesKeyboard() ? '<kbd>Tarpas</kbd>' : '';
       this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${last ? 'Baigti' : 'Toliau'} <i>${last ? '✓' : '▶'}</i>${keyHint}</button></div>`;
@@ -2213,7 +2280,7 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-side-claim]').forEach((button) =>
       button.addEventListener('click', () => {
         const q = claimSide(this.codex, button.dataset['sideClaim'] ?? '');
-        if (q) { this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title); this.renderQuestsPanel(); }
+        if (q) { this.grantCodexReward(q.gold, q.xp, q.elixirs, q.title); this.hearName(q.giver); this.renderQuestsPanel(); }
       }));
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-global-claim]').forEach((button) =>
       button.addEventListener('click', () => {
@@ -2324,6 +2391,7 @@ export class StepAScene extends Phaser.Scene {
     if (!this.sheetBody) return;
     const offers = shopOffers(this.gear, this.state.level);
     const shopRows = offers.map((offer) => {
+      const price = markedPrice(offer.price, this.heroName, this.letters);
       const rarity = gearRarity(offer.tier);
       const stats = gearStatsText(gearPieceStats({ id: 'offer', slot: offer.slot, tier: offer.tier, upgrade: 0 }));
       const next = offer.nextTier && offer.nextUnlockLevel
@@ -2332,7 +2400,7 @@ export class StepAScene extends Phaser.Scene {
         ? `<button type="button" class="pn-btn" disabled>${ICONS.lock} ${offer.unlockLevel} lygis</button>`
         : offer.owned
           ? '<button type="button" class="pn-btn" disabled>Turi</button>'
-          : `<button type="button" class="pn-btn" data-buy="${offer.slot}" ${this.state.gold < offer.price ? 'disabled' : ''}>${ICONS.coin} ${offer.price}</button>`;
+          : `<button type="button" class="pn-btn" data-buy="${offer.slot}" ${this.state.gold < price ? 'disabled' : ''}>${ICONS.coin} ${price}</button>`;
       return `<div class="pn-selected pn-shop-row">
         <span class="pn-sel-icon ${rarity}">${this.slotIcon(offer.slot, offer.tier)}</span>
         <span class="pn-sel-text"><b class="${rarity}-text">${gearName(offer.slot, offer.tier, this.heroKind)}</b>
@@ -2344,11 +2412,12 @@ export class StepAScene extends Phaser.Scene {
       .filter((piece) => piece !== null)
       .map((piece) => {
         const cost = upgradeCost(piece);
+        const gold = cost ? markedPrice(cost.gold, this.heroName, this.letters) : 0;
         const now = gearStatsText(gearPieceStats(piece));
         const after = cost ? gearStatsText(gearPieceStats({ ...piece, upgrade: piece.upgrade + 1 })) : '';
         const action = !cost
           ? '<button type="button" class="pn-btn" disabled>MAX +10</button>'
-          : `<button type="button" class="pn-btn" data-upgrade="${piece.id}" ${this.state.gold < cost.gold || this.oreCount < cost.ore ? 'disabled' : ''}>+${piece.upgrade + 1} · ${cost.gold} aukso · ${cost.ore} rūdos</button>`;
+          : `<button type="button" class="pn-btn" data-upgrade="${piece.id}" ${this.state.gold < gold || this.oreCount < cost.ore ? 'disabled' : ''}>+${piece.upgrade + 1} · ${gold} aukso · ${cost.ore} rūdos</button>`;
         return `<div class="pn-selected pn-shop-row">
           <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot, piece.tier, Boolean(piece.name))}</span>
           <span class="pn-sel-text"><b>${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}</b>
@@ -2366,13 +2435,15 @@ export class StepAScene extends Phaser.Scene {
         const slot = button.dataset['buy'] as GearSlotId;
         const offer = shopOffers(this.gear, this.state.level).find((entry) => entry.slot === slot);
         if (!offer) return;
+        const price = markedPrice(offer.price, this.heroName, this.letters);
+        if (this.state.gold < price) { this.toast('Neužtenka aukso'); return; }
         const beforePower = this.heroPower();
         const result = buyGear(this.gear, slot, offer.tier, this.state.level, this.state.gold);
         if (!result.ok) {
           this.toast(result.reason === 'gold' ? 'Neužtenka aukso' : result.reason === 'owned' ? 'Jau turi' : `Reikia ${offer.unlockLevel} lygio`);
           return;
         }
-        this.state.gold -= offer.price;
+        this.state.gold -= price;
         // Equip straight away when the slot is empty or weaker, so the
         // purchase is felt at once; the old piece stays in the bag.
         const current = equippedPiece(this.gear, slot);
@@ -2388,13 +2459,15 @@ export class StepAScene extends Phaser.Scene {
       button.addEventListener('click', () => {
         const piece = pieceById(this.gear, button.dataset['upgrade'] ?? '');
         if (!piece) return;
+        const quote = upgradeCost(piece);
+        if (quote && this.state.gold < markedPrice(quote.gold, this.heroName, this.letters)) { this.toast('Neužtenka aukso'); return; }
         const beforePower = this.heroPower();
         const result = upgradeGear(this.gear, piece.id, this.state.gold, this.oreCount);
         if (!result.ok) {
           this.toast(result.reason === 'ore' ? 'Neužtenka rūdos — kask Shoketh' : result.reason === 'gold' ? 'Neužtenka aukso' : 'Jau +10');
           return;
         }
-        this.state.gold -= result.cost.gold;
+        this.state.gold -= markedPrice(result.cost.gold, this.heroName, this.letters);
         this.oreCount -= result.cost.ore;
         sfx('levelup');
         this.toast(`${gearPieceName(piece, this.heroKind)} +${piece.upgrade} · Kovos galia ${beforePower} → ${this.heroPower()}`);
@@ -2411,12 +2484,14 @@ export class StepAScene extends Phaser.Scene {
         <small>${label}<br>Turi: ${this.elixirCount} / ${ELIXIR_MAX} · gydo 50% gyvybių</small></span>
         <button type="button" class="pn-btn" data-elixir="${count}" data-price="${price}" ${this.state.gold < price || this.elixirCount + count > ELIXIR_MAX ? 'disabled' : ''}>${ICONS.coin} ${price}</button>
       </div>`;
+    const single = markedPrice(ELIXIR_PRICE, this.heroName, this.letters);
+    const bundle = markedPrice(ELIXIR_BUNDLE.price, this.heroName, this.letters);
     this.sheetBody.innerHTML = `
       <div class="pn-title-row"><h2>${ICONS.heart} ${this.keeper.elixirs} krautuvėlė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold}</span></div>
       <p class="pn-shop-note">Gyvybės eliksyrai kelyje pravers. Naudok raudoną mygtuką kairėje arba Q.</p>
-      ${row(1, ELIXIR_PRICE, 'Vienas eliksyras')}
-      ${row(ELIXIR_BUNDLE.count, ELIXIR_BUNDLE.price, 'Penki pigiau — sutaupai 15 aukso')}`;
+      ${row(1, single, 'Vienas eliksyras')}
+      ${row(ELIXIR_BUNDLE.count, bundle, `Penki pigiau — sutaupai ${single * ELIXIR_BUNDLE.count - bundle} aukso`)}`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-elixir]').forEach((button) =>
       button.addEventListener('click', () => {
         const count = Number(button.dataset['elixir'] ?? 0);
@@ -2461,11 +2536,12 @@ export class StepAScene extends Phaser.Scene {
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
            <small>${this.selectedSlot === 'weapon' && !this.hasWeapon ? 'Užduotis: Pirmas plienas — eik pas Dulkan' : 'Nusipirk pas Dulkan kalvėje'}</small></span>`;
     this.sheetBody.innerHTML = `${tabs}
-      <div class="pn-hero-head"><span class="pn-hero-name">${this.heroName || 'Bevardis'}</span>
+      <div class="pn-hero-head"><span class="pn-hero-name">${this.shownName() || 'Bevardis'}</span>
         <span class="pn-hero-class">${this.className()}</span>
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
         <span class="pn-xpbar"><span style="width:${xpPct}%"></span></span></div>
       <div class="pn-power"><span>⚔ Kovos galia</span><b>${this.heroPower()}</b></div>
+      ${this.letters.sold.length > 0 ? `<p class="pn-shop-note">Veitar galios: ${POWERS.filter((power) => this.letters.sold.includes(power.id)).map((power) => power.effect).join(' · ')}</p>` : ''}
       <div class="pn-hero-grid">
         <div class="pn-col">${slot('hood')}${slot('armor')}${slot('boots')}</div>
         <div class="pn-hero-stage"><div class="pn-hero-sprite hero-sprite-${this.heroKind}"></div></div>
@@ -2703,6 +2779,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
       [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
       [`${SAVE_KEY}-hero-name`, this.heroName],
+      [`${SAVE_KEY}-letters`, JSON.stringify(this.letters)],
       [`${SAVE_KEY}-shadows`, JSON.stringify(this.shadows)],
       [`${SAVE_KEY}-lost`, JSON.stringify(this.lostGold)],
       [`${SAVE_KEY}-shadow-heard`, this.shadowHeard ? '1' : '0'],
@@ -4491,6 +4568,7 @@ export class StepAScene extends Phaser.Scene {
     this.trailDodge(time);
     if (this.shadowDrop && locationAt(this.shadowDrop.x).id !== locationAt(this.heroX).id) this.clearShadowDrop();
     const guarded = time < this.shadowGuardUntil && this.animMachine.state !== 'death';
+    this.veitarOutline?.sync(time);
     this.guardOutline.setVisible(guarded);
     if (guarded) this.guardOutline.sync(time);
     const def = shadowById(this.shadows.equipped);
@@ -4795,7 +4873,7 @@ export class StepAScene extends Phaser.Scene {
           enemy.x += (gap === 0 ? (enemy.homeX >= other.homeX ? 1 : -1) : Math.sign(gap)) * 34 * dt;
         }
       }
-      enemy.x = Phaser.Math.Clamp(enemy.x, place.fromX + 24, place.toX - 24);
+      enemy.x = Phaser.Math.Clamp(enemy.x, enemy.homeX > 16700 ? Math.max(RENUM_SAFE_X, place.fromX + 24) : place.fromX + 24, place.toX - 24);
     }
     this.updateWaves(time, dt);
     for (const ore of this.ores) {
