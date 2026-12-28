@@ -1,0 +1,12 @@
+import {launch,boot} from './lib.mjs';const b=await launch();const ok=(l,v)=>console.log(v?'OK  ':'FAIL',l);
+const base={'-has-weapon':'1','-dodge-tip':'1','-hold-tip':'1','-shadow-heard':'1','-veitar-seen':'1','-shadows':'{"owned":[],"equipped":null}'};
+const p=await boot(b,5191,{cls:'assassin',level:10,stage:16,store:{...base,'-bosses':'["kethtar","orunash","dulzigra","gradul"]'}});const ev=(f,a)=>p.evaluate(f,a);
+ok('senam zaidimui trofejai uz iveiktus',await ev(()=>S.trophies[4]===3&&S.trophies[5]===4));
+await ev(()=>{S.closePanel();S.state.gold=5000;S.keeper.smith='Dulkan';S.openForgeTier();S.renderSmithPanel();S.showPanel('smith')});await p.waitForTimeout(400);await p.screenshot({path:'f0.png'});
+const pw=await ev(()=>S.heroPower());await p.locator('[data-forge=armor]').click();ok('nukalta, uzdeta, stipresnis',await ev(w=>S.trophies[5]===3&&S.gear.equipped.armor==='armor-t5'&&S.heroPower()>w,pw));
+ok('uz auksa ne daugiau reto',await ev(()=>!document.querySelector('[data-buy]')||[...document.querySelectorAll('.pn-shop-row')].slice(6,12).every(r=>!/Epikas|Legend/.test(r.textContent))));await p.locator('.pn-shop-head').nth(1).scrollIntoViewIfNeeded();await p.screenshot({path:'f1.png'});
+await ev(()=>{S.state.level=22;S.keeper.smith='Duloru';S.renderSmithPanel()});ok('Duloru parduoda legendinius',await ev(()=>/Lempos/.test(document.querySelector('[data-buy=boots]').closest('.pn-shop-row').textContent)));
+ok('issaugota',await ev(()=>JSON.parse(localStorage['in-the-shadows-step-a-v1-trophies'])[5]===3));console.log(p.errs);
+for(const [kind,lv,stage,bosses] of [['kethtar',5,8,[]],['orunash',9,9,['kethtar']]]){const q=await boot(b,5191,{cls:'archer',level:lv,stage,virtual:true,store:{...base,'-bosses':JSON.stringify(bosses),'-boss-rewards':JSON.stringify(bosses)}});
+console.log(kind,await q.evaluate(async kind=>{window.__game.scene.render=()=>{};for(const s of ['weapon','armor','boots','hood']){S.gear.owned.push({id:'b-'+s,slot:s,tier:3,upgrade:4});S.gear.equipped[s]='b-'+s}S.hp=S.heroMaxHp();S.elixirCount=9;const t0=S.trophies[4];const n=S.gateNodes.find(n=>n.gate.kind===kind);S.heroX=n.gate.arenaFromX-60;S.positionWorld();S.auto=true;let i=0;while(!S.bossArena&&i++<600)__step(5);const inside=!!S.bossArena,auto=S.auto;const B=S.enemies.find(e=>e.kind===kind);for(i=0;i<5000&&B.alive&&S.hp>0;i++){__step(3);if(!S.auto&&S.hp>0)break}return JSON.stringify({iejo:inside,auto,laimejo:!B.alive,trofejai:S.trophies[4]-t0})},kind),q.errs);await q.close()}
+await b.close();

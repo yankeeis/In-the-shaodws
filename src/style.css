@@ -839,3 +839,7 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .sa-action .item-icon { width: 72px !important; height: 72px !important; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 5px rgba(242,191,76,.55)); pointer-events: none; }
 .sa-action img:not(.item-icon) { width: 60px !important; height: 60px !important; pointer-events: none; }
 .sa-action .item-icon { object-fit: contain; }
+.pn-forge-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
+.pn-forge-tab { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; }
+.pn-forge-tab .item-icon { width: 34px; height: 34px; }
+.pn-forge-tab.active { border-color: #F2BF4C; background: #4a3413; }

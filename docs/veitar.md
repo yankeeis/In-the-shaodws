@@ -84,7 +84,7 @@ Pavyzdys: Orunash (`updateOrunash` ir `src/game/bosses.ts`). Seka aiški, kiekvi
 
 Mirdamas: „Aš tik rinkau. Pirko kita.“
 
-Auto išjungti kaip pas Orunash. Naują bosą registruok visur, kur registruotas `tarren` (`grep -rn "tarren" src`). Prie boso turi stovėti vartai: jie atsiranda patys iš `BOSS_LOCATIONS`.
+Auto kol kas leidžiamas su visais bosais; užbaigus žaidimą bosus įrašyti į `MANUAL_BOSSES` (`src/game/trophies.ts`). Naują bosą registruok visur, kur registruotas `tarren` (`grep -rn "tarren" src`). Prie boso turi stovėti vartai: jie atsiranda patys iš `BOSS_LOCATIONS`.
 
 Sunkumas: `tools/play/human-bot.mjs` rodo, kiek kartų iš 5 laimi klystantis žaidėjas. Tikslas numatytam lygiui yra 2–4 iš 5. Stovintis žaidėjas turi pralaimėti.
 

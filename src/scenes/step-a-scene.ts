@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
+import { MANUAL_BOSSES, SMITH_MAX_TIER, TROPHY_ICONS, TROPHY_NAMES, TROPHY_TIERS, addTrophies, emptyTrophies, forgeGear, forgePrice, parseTrophies, trophyDrop, trophyLabel } from '../game/trophies';
+import type { TrophyTier, Trophies } from '../game/trophies';
 import type { ChargeSource } from '../game/controls';
 import { usesKeyboard } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
-import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearStatDiffs, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
+import { GEAR_SLOTS, GEAR_SLOT_UNLOCK, ownsTier, GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearStatDiffs, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
 import type { GearPiece, GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
@@ -359,6 +361,8 @@ export class StepAScene extends Phaser.Scene {
   private bossLine!: Phaser.GameObjects.Text;
   private readonly orunashSeen: Record<OrunashMove, number> = { charge: 0, wave: 0, gore: 0 };
   private autoHeld = false;
+  private trophies: Trophies = emptyTrophies();
+  private forgeTier: TrophyTier = 4;
   private lastSkill = { index: -1, at: -100000 };
   private chapterGfx!: Phaser.GameObjects.Graphics;
   private keeper = { smith: 'Dulkan', elixirs: 'Ziveth' };
@@ -429,6 +433,7 @@ export class StepAScene extends Phaser.Scene {
     this.hp = this.heroMaxHp();
     this.heroX = 180; this.heroY = 0; const savedQuest = migrateQuestSave(Number(window.localStorage.getItem(`${SAVE_KEY}-quest`) ?? 0) || 0, Number(window.localStorage.getItem(`${SAVE_KEY}-qkills`) ?? 0) || 0, window.localStorage.getItem(`${SAVE_KEY}-qclaimed`), window.localStorage.getItem(`${SAVE_KEY}-qpending`), Number(window.localStorage.getItem(`${SAVE_KEY}-qv`) ?? 1) || 1, window.localStorage.getItem(`${SAVE_KEY}-qprogress`)); this.questStage = savedQuest.stage; this.questProgress = savedQuest.progress; this.questKills = savedQuest.progress; this.claimedQuests = savedQuest.claimed; this.pendingClaims = savedQuest.pending; this.hasWeapon = window.localStorage.getItem(`${SAVE_KEY}-has-weapon`) === '1' || this.questStage > 2; const items = parseQuestItems(window.localStorage.getItem(`${SAVE_KEY}-qitems`)); this.elixirCount = items.elixirCount; this.sapCount = items.sapCount; this.waitingItems = items.waitingItems; this.inspectedHouses = items.inspectedHouses; this.foundLanterns = items.foundLanterns; this.doneInteracts = [...items.doneInteracts]; this.questItems = items.questItems; for (const x of this.inspectedHouses) if (!this.doneInteracts.includes(`namas:${x}`)) this.doneInteracts.push(`namas:${x}`); for (const x of this.foundLanterns) if (!this.doneInteracts.includes(`žibintas:${x}`)) this.doneInteracts.push(`žibintas:${x}`); const reconciled = reconcileQuestInteractProgress({ stage: this.questStage, kills: this.questProgress, progress: this.questProgress, claimed: this.claimedQuests, pending: this.pendingClaims }, this.doneInteracts); this.questStage = reconciled.stage; this.questProgress = reconciled.progress; this.questKills = reconciled.progress; this.claimedQuests = reconciled.claimed; this.pendingClaims = reconciled.pending; this.vy = 0; this.auto = loadSession(240).player.autoMode === true;
     this.defeatedBosses = parseDefeatedBosses(window.localStorage.getItem(`${SAVE_KEY}-bosses`), this.questStage);
+    this.trophies = parseTrophies(window.localStorage.getItem(`${SAVE_KEY}-trophies`), this.defeatedBosses);
     this.claimedBossRewards = parseClaimedBossRewards(window.localStorage.getItem(`${SAVE_KEY}-boss-rewards`));
     this.codex = inferCodex(parseCodex(window.localStorage.getItem(`${SAVE_KEY}-codex`)), this.questStage, this.questProgress, this.defeatedBosses);
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
@@ -990,7 +995,7 @@ export class StepAScene extends Phaser.Scene {
     boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
     boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
     boss.sprite.anims.resume();
-    if (gate.kind === 'orunash' || gate.kind === 'veitar') { this.autoHeld = this.auto; this.auto = false; }
+    if (MANUAL_BOSSES.has(gate.kind)) { this.autoHeld = this.auto; this.auto = false; }
     this.veitarReturned = 0;
     boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 500;
     boss.lanternAt = boss.attackAt;
@@ -2034,8 +2039,7 @@ export class StepAScene extends Phaser.Scene {
     });
     this.autoBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      if (this.bossArena?.kind === 'orunash') { this.toast('Su Orunash teks kautis pačiam'); return; }
-      if (this.bossArena?.kind === 'veitar') { this.toast('Su Veitar teks kautis pačiam'); return; }
+      if (this.bossArena && MANUAL_BOSSES.has(this.bossArena.kind)) { this.toast('Su šiuo bosu teks kautis pačiam'); return; }
       this.auto = !this.auto;
       const player = loadSession(240).player;
       player.autoMode = this.auto;
@@ -2645,7 +2649,7 @@ export class StepAScene extends Phaser.Scene {
       : item === 'elixir2' ? '2 eliksyrai' : item === 'hood' ? 'Gobtuvas'
       : item === 'key' ? 'Laukymės raktas' : item === 'rare' ? 'Retas daiktas'
       : item === 'armor' ? 'Šarvas' : item === 'boots' ? 'Batai' : item === 'ring' ? 'Žiedas'
-      : item === 'amulet' ? 'Amuletas' : item === 'epic' ? 'Epikas daiktas' : item === 'legendary' ? 'Legendinis daiktas' : '';
+      : item === 'amulet' ? 'Amuletas' : item === 'epic' ? 'Retas ginklas' : item === 'legendary' ? 'Epinis ginklas' : '';
   }
   private grantItem(item: string): void {
     if (item === 'weapon') {
@@ -2729,9 +2733,70 @@ export class StepAScene extends Phaser.Scene {
     return `<span class="pn-compare">${current ? 'Palyginus su uždėtu' : 'Vieta tuščia'}: ${diffs.join(' · ') || 'tas pats'}</span>`;
   }
   /** Dulkan's smithy: level-gated shop + upgrades to +10 (gold + ore). */
+  private smithMaxTier(): number {
+    return SMITH_MAX_TIER[this.keeper.smith] ?? 4;
+  }
+
+  private forgeHtml(): string {
+    const tabs = TROPHY_TIERS.map((tier) => `<button type="button" class="pn-btn pn-forge-tab${this.forgeTier === tier ? ' active' : ''}" data-forge-tier="${tier}" aria-label="${TROPHY_NAMES[tier]}: ${this.trophies[tier]}">${itemIconHtml(`${TROPHY_ICONS[tier]}.png`)}<b>${this.trophies[tier]}</b></button>`).join('');
+    const tier = this.forgeTier;
+    const rows = GEAR_SLOTS.map((slot) => {
+      const piece: GearPiece = { id: 'forge', slot, tier, upgrade: 0 };
+      const price = markedPrice(forgePrice(slot, tier), this.heroName, this.letters);
+      const owned = ownsTier(this.gear, slot, tier);
+      const unlock = GEAR_SLOT_UNLOCK[slot];
+      const action = owned ? '<button type="button" class="pn-btn" disabled>Turi</button>'
+        : this.state.level < unlock ? `<button type="button" class="pn-btn" disabled>${ICONS.lock} ${unlock} lygis</button>`
+          : `<button type="button" class="pn-btn" data-forge="${slot}" ${this.trophies[tier] < 1 || this.state.gold < price ? 'disabled' : ''}>Kalti · ${price}</button>`;
+      return `<div class="pn-selected pn-shop-row">
+        <span class="pn-sel-icon ${gearRarity(tier)}">${this.slotIcon(slot, tier)}</span>
+        <span class="pn-sel-text"><b class="${gearRarity(tier)}-text">${gearName(slot, tier, this.heroKind)}</b>
+        <small>${RARITY_NAMES[gearRarity(tier)]} · 1 trofėjus<br>${gearStatsText(gearPieceStats(piece))}${owned ? '' : this.compareHtml(piece)}</small></span>${action}</div>`;
+    }).join('');
+    return `<h2 class="pn-shop-head">Iš bosų trofėjų</h2>
+      <div class="pn-forge-tabs">${tabs}</div>
+      <p class="pn-shop-note">${TROPHY_NAMES[tier]}: turi ${this.trophies[tier]}. Vienas trofėjus – vienas daiktas, pasirink kokį.</p>
+      ${this.trophies[tier] > 0 ? rows : ''}`;
+  }
+
+  private openForgeTier(): void {
+    this.forgeTier = [...TROPHY_TIERS].reverse().find((tier) => this.trophies[tier] > 0) ?? this.forgeTier;
+  }
+
+  private bindForge(): void {
+    this.sheetBody?.querySelectorAll<HTMLButtonElement>('[data-forge-tier]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const tier = TROPHY_TIERS.find((entry) => String(entry) === button.dataset['forgeTier']);
+        if (!tier) return;
+        this.forgeTier = tier;
+        this.renderSmithPanel();
+      }));
+    this.sheetBody?.querySelectorAll<HTMLButtonElement>('[data-forge]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const slot = GEAR_SLOTS.find((entry) => entry === button.dataset['forge']);
+        if (!slot) return;
+        const tier = this.forgeTier;
+        const price = markedPrice(forgePrice(slot, tier), this.heroName, this.letters);
+        const beforePower = this.heroPower();
+        const result = forgeGear(this.gear, this.trophies, slot, tier, this.state.level, this.state.gold, price);
+        if (!result.ok) { this.toast(result.reason === 'gold' ? 'Neužtenka aukso' : 'Reikia boso trofėjaus'); return; }
+        this.state.gold -= price;
+        this.trophies = result.trophies;
+        const current = equippedPiece(this.gear, slot);
+        if (!current || current.tier < tier) {
+          equipGear(this.gear, result.piece.id);
+          this.hp = Math.min(this.heroMaxHp(), this.hp + gearPieceStats(result.piece).maxHp);
+        }
+        sfx('levelup');
+        this.toast(`Nukalta: ${gearName(slot, tier, this.heroKind)} · Kovos galia ${beforePower} → ${this.heroPower()}`);
+        this.save(); this.renderSmithPanel(); this.refreshUi();
+      }));
+  }
+
   private renderSmithPanel(): void {
     if (!this.sheetBody) return;
-    const offers = shopOffers(this.gear, this.state.level);
+    const maxTier = this.smithMaxTier();
+    const offers = shopOffers(this.gear, this.state.level, maxTier);
     const shopRows = offers.map((offer) => {
       const price = markedPrice(offer.price, this.heroName, this.letters);
       const rarity = gearRarity(offer.tier);
@@ -2770,14 +2835,17 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody.innerHTML = `
       <div class="pn-title-row"><h2>${ICONS.pickaxe} ${this.keeper.smith} kalvė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold} · ${ICONS.crystal} ${this.oreCount}</span></div>
-      <p class="pn-shop-note">Nauji daiktai atsiranda keliant lygį. Nupirktas daiktas keliauja į Krepšį — užsidėk jį ten arba Herojaus lange.</p>
+      ${this.forgeHtml()}
+      <h2 class="pn-shop-head">Už auksą</h2>
+      <p class="pn-shop-note">Nauji daiktai atsiranda keliant lygį.${maxTier < 5 ? ' Epinių už auksą nėra – juos kala tik iš bosų trofėjų.' : ''}</p>
       ${shopRows}
       <h2 class="pn-shop-head">Tobulinimas iki +${GEAR_MAX_UPGRADE}</h2>
       ${upgradeRows || '<p>Užsidėk daiktą, tada galėsi jį tobulinti.</p>'}`;
+    this.bindForge();
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((button) =>
       button.addEventListener('click', () => {
         const slot = button.dataset['buy'] as GearSlotId;
-        const offer = shopOffers(this.gear, this.state.level).find((entry) => entry.slot === slot);
+        const offer = shopOffers(this.gear, this.state.level, this.smithMaxTier()).find((entry) => entry.slot === slot);
         if (!offer) return;
         const price = markedPrice(offer.price, this.heroName, this.letters);
         if (this.state.gold < price) { this.toast('Neužtenka aukso'); return; }
@@ -3120,6 +3188,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts })],
       [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
       [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
+      [`${SAVE_KEY}-trophies`, JSON.stringify(this.trophies)],
       [`${SAVE_KEY}-boss-rewards`, JSON.stringify(this.claimedBossRewards)],
       [`${SAVE_KEY}-reached`, JSON.stringify(this.reachedLocations)],
       [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
@@ -3603,7 +3672,7 @@ export class StepAScene extends Phaser.Scene {
           this.toast(`Gavai ginklą: ${this.weaponName()}`);
         }
         this.applyQuestEvent('talk', npc.name);
-        if (npc.name === 'Dulkan' || npc.name === 'Duloru') { this.keeper.smith = npc.name; this.renderSmithPanel(); this.showPanel('smith'); }
+        if (npc.name === 'Dulkan' || npc.name === 'Duloru') { this.keeper.smith = npc.name; this.openForgeTier(); this.renderSmithPanel(); this.showPanel('smith'); }
         if (npc.name === 'Ziveth' || npc.name === 'Umilka') { this.keeper.elixirs = npc.name; this.renderZivethPanel(); this.showPanel('ziveth'); }
         if (npc.name === 'Neira' && this.hp < this.heroMaxHp()) {
           this.hp = this.heroMaxHp();
@@ -4352,11 +4421,14 @@ export class StepAScene extends Phaser.Scene {
       const reward = grantBossReward(this.gear, this.claimedBossRewards, enemy.kind,
         this.heroKind, this.bagItems().length >= BAG_CAPACITY);
       this.oreCount += reward.ore;
+      const trophy = trophyDrop(enemy.kind);
+      this.trophies = addTrophies(this.trophies, enemy.kind);
       const gateDef = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
       if (reward.type === 'unique') {
         dropLabel = reward.name;
         this.showRewardBanner('Boso ginklas!', [reward.name,
-          `${gearStatsText(gearPieceStats(reward.piece))} · krepšyje, tobulinamas pas Dulkan`]);
+          `${gearStatsText(gearPieceStats(reward.piece))} · krepšyje, tobulinamas pas Dulkan`,
+          ...(trophy ? [`${trophyLabel(trophy)} – nukaldink daiktą pas kalvį`] : [])]);
         this.toast(gateDef && firstDefeat
           ? `${enemy.name} nugalėtas! Atsiveria: ${gateDef.unlocksText}`
           : `${enemy.name} nugalėtas! Ginklas: ${reward.name}`);
@@ -4365,7 +4437,7 @@ export class StepAScene extends Phaser.Scene {
         this.toast(isMainBoss(enemy.kind) ? `${enemy.name} nugalėtas! Krepšys pilnas — ginklą paimsi nuo jo kapo` : `${enemy.name} nugalėtas! Krepšys pilnas — atlaisvink vietą ir kovok vėl dėl ginklo`);
       } else {
         dropLabel = `${reward.ore} rūda`;
-        this.toast(`${enemy.name} nugalėtas dar kartą! +${reward.ore} rūda`);
+        this.toast(`${enemy.name} nugalėtas dar kartą! +${reward.ore} rūda${trophy ? ` · ${trophyLabel(trophy)}` : ''}`);
       }
       sfx('levelup');
       this.save();
@@ -5099,7 +5171,7 @@ export class StepAScene extends Phaser.Scene {
             : this.heroKind === 'archer' ? archerAutoSkill(marks, ready, unlocked)
             : mageAutoSkill(marks, ready, unlocked);
           if (pick >= 0 && Math.abs(dist) <= (SKILLS[this.heroKind][pick]?.range ?? 0)) this.useSkill(pick);
-          else if (time >= this.attackAt && this.contextKind() === 'attack') this.contextAction();
+          else if (time >= this.attackAt && this.contextKind() === 'attack' && !(enemy.kind === 'veitar' && enemy.bossMode === 'name')) this.contextAction();
         }
         if (Math.abs(dist) > stopAt && groundAt(this.heroX + move * 30) < this.heroY - 24 && this.grounded) this.jump();
       }

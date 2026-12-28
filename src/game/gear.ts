@@ -150,11 +150,11 @@ export interface ShopOffer {
   nextUnlockLevel: number | null;
 }
 /** One row per slot: best buyable tier, or the locked first tier. */
-export const shopOffers = (state: GearState, level: number): ShopOffer[] =>
+export const shopOffers = (state: GearState, level: number, maxTier: number = GEAR_MAX_TIER): ShopOffer[] =>
   GEAR_SLOTS.map((slot) => {
-    const best = bestTierForLevel(slot, level);
+    const best = Math.min(maxTier, bestTierForLevel(slot, level));
     const tier = Math.max(1, best);
-    const nextTier = tier < GEAR_MAX_TIER ? tier + 1 : null;
+    const nextTier = tier < maxTier ? tier + 1 : null;
     return {
       slot,
       tier,
