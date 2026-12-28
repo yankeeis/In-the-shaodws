@@ -53,6 +53,7 @@ export const fightLetters = (name: string, state: LetterState, returned: number)
 export const VEITAR_LINES = {
   start: '„Atėjai atsiimti to, ką pats pardavei?“',
   name: '„Vardas?“',
+  why: '„Tą naktį jis nepaklausė vardo. Dabar klausiu aš.“',
   low: '„Tavo galios dabar mano.“',
   end: '„Aš tik rinkau. Pirko kita.“',
 } as const;
@@ -69,6 +70,7 @@ export const TRUTH_LINES: readonly string[] = [
 export const SILENCE_LINES: readonly string[] = [
   'Nieko? Gerai. Tada stovėsiu toliau.',
   'Keista. Pirmą kartą per tiek metų man ramu.',
+  'O tavyje kažkas jo liko. Matau iš akių.',
 ];
 export const AFTER_LINES: Readonly<Record<'truth' | 'silent', readonly string[]>> = {
   truth: ['Vartų nebesaugau. Bet vardų dabar klausausi atidžiau.', '{VARDAS}. Matai, dar prisimenu.'],

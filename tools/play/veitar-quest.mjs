@@ -1,0 +1,18 @@
+import {launch,boot} from './lib.mjs';const b=await launch();const ok=(l,v)=>console.log(v?'OK  ':'FAIL',l);let i=0;
+const p=await boot(b,5191,{cls:'assassin',level:24,stage:35,store:{'-hero-name':'Marius','-has-weapon':'1','-dodge-tip':'1','-hold-tip':'1','-shadow-heard':'1'}});const ev=(f,a)=>p.evaluate(f,a);const shot=()=>p.screenshot({path:`q${i++}.png`});
+const talk=async()=>{const t=[];for(let k=0;k<20;k++){const l=await ev(()=>S.dialogueNext&&!S.sheet.classList.contains('hidden')?document.querySelector('.pn-dialogue h2')?.textContent+': '+document.querySelector('.pn-dialogue p')?.textContent:null);if(!l)break;t.push(l);if(k===3)await shot();await p.keyboard.press('Enter');await p.waitForTimeout(460)}return t};
+const twice=async q=>{const l=p.locator(q);await l.click();await l.click();await p.waitForTimeout(300)};
+await ev(()=>{S.closePanel();S.heroX=16745;S.positionWorld();S.sellToVeitar('blade');S.hearName('Orume')});await p.waitForTimeout(600);
+await ev(()=>{for(const k of ['blood','step','silence'])S.sellToVeitar(k)});ok('grazinta raide palieka varda',await ev(()=>S.shownName()!=='______'&&S.veitarStep==='none'));
+await ev(()=>S.talkToVeitar());await p.waitForTimeout(500);await talk();await shot();const g=await ev(()=>S.state.gold);await twice('[data-rest]');ok('likes vardas atiduotas, uzduotis prasidejo',await ev(g=>S.shownName()==='______'&&S.veitarStep==='gate'&&S.state.gold===g+1500,g));
+await ev(()=>{S.closePanel();S.heroX=1090;S.positionWorld()});await p.waitForTimeout(700);console.log((await talk()).join('\n'));ok('ileido',await ev(()=>S.veitarStep==='tablet'));
+await ev(()=>{S.heroX=S.npcNamed('Orume').x-20;S.positionWorld();S.showDialogue('Orume')});await p.waitForTimeout(500);console.log((await talk()).join('\n'));await p.waitForTimeout(500);console.log((await talk()).join('\n'));ok('seka',await ev(()=>S.veitarStep==='follow'));
+await ev(()=>{for(const e of S.enemies)if(e.behaviour!=='boss'){e.alive=false;e.respawnAt=1e12;e.node.setVisible(false)}S.heroX=1300;S.trail&&(S.trail.x=1480);S.positionWorld()});await p.waitForTimeout(1200);await shot();ok('uzrasas ???',await ev(()=>S.trail.label.text==='???'));
+await ev(()=>{S.heroX=1450});await p.waitForTimeout(1800);console.log((await talk()).join('\n'));ok('vartai',await ev(()=>S.veitarStep==='found'));
+await p.waitForTimeout(800);await ev(()=>{const n=S.gateNodes.find(n=>n.gate.kind==='veitar');S.enterBossArena(n.gate,1)});await p.waitForFunction(()=>S.bossArena&&!S.transitioning&&S.time.now>S.bossIntroUntil,null,{timeout:20000});
+await ev(()=>{window.M=S.heroMaxHp;S.heroMaxHp=()=>99999;S.hp=99999;window.B=S.enemies.find(e=>e.kind==='veitar')});await p.waitForFunction(()=>B.bossMode==='tired',null,{timeout:40000});await p.waitForTimeout(500);await shot();ok('kalba per nuovargi',await ev(()=>S.bossLine.text.includes('nepaklausė')));
+await ev(()=>{S.heroMaxHp=M;S.hp=500;B.bossMode='tired';S.damageEnemy(B,1e9)});await p.waitForTimeout(6000);ok('vardas grizo',await ev(()=>S.shownName()==='Marius'&&S.veitarStep==='beaten'&&S.letters.sold.length===0));
+const save=await ev(()=>({...localStorage}));
+await ev(()=>{S.closePanel();S.heroX=S.npcNamed('Taroth').x-20;S.positionWorld();S.showDialogue('Taroth')});await p.waitForTimeout(500);await talk();await shot();const hp=await ev(()=>S.heroMaxHp());await twice('[data-choice=silent]');console.log((await talk()).join('\n'));await p.waitForTimeout(500);await shot();await twice('[data-keep=blood]');ok('puse galios',await ev(h=>Math.abs(S.heroMaxHp()/h-1.1)<.01&&S.veitarStep==='silent',hp));
+await ev(()=>S.save());ok('issaugota',await ev(()=>JSON.parse(localStorage['in-the-shadows-step-a-v1-letters']).kept==='blood'));
+console.log(p.errs);await b.close();

@@ -54,7 +54,7 @@ import { GATE_CALM_MS, gateEdgeX, gateInReach, gateSide, spotBeforeGate, BOSS_IN
 import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { namedGreeting } from '../data/chapter-one';
-import { POWERS, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
+import { POWERS, REST_OF_NAME_GOLD, giveRest, keepPower, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
 import type { LetterState, PowerId } from '../game/name-letters';
 import { renderVeitar } from '../ui/veitar-panel';
 import {
@@ -1409,6 +1409,7 @@ export class StepAScene extends Phaser.Scene {
         enter('tired');
         this.veitarReturned += 1;
         this.toast(`Jis pavargo! Raidė grįžo: ${this.shownName()}`);
+        if (this.veitarReturned === 1) this.bossSay(VEITAR_LINES.why, 2400);
       }
     }
   }
@@ -2229,6 +2230,7 @@ export class StepAScene extends Phaser.Scene {
     if (!npc || !canTalkToNpc(npc, this.heroX)) return;
     if (name === 'Veitar') { this.talkToVeitar(); return; }
     if (name === 'Taroth' && this.veitarStep === 'beaten' && !this.awaitingName()) { this.askVeitarTruth(); return; }
+    if (name === 'Taroth' && this.veitarStep === 'silent' && this.letters.kept === null) { this.showKeptPower(); return; }
     if (name === 'Orume' && this.veitarStep === 'tablet') { this.readTablet(); return; }
     const mainQuest = QUESTS[this.questStage];
     const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
@@ -2292,7 +2294,7 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>Taroth</h2></div>
       <p class="pn-shop-note">Ką matei Pelenų take? Pasirinksi vieną kartą.</p>
       <div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>Pasakyti tiesą</b><small>Jis paliks vartus ir atiduos tau ietį</small></span><button type="button" class="pn-btn" data-choice="truth">Sakyti</button></div>
-      <div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>Nutylėti</b><small>Jis liks prie vartų. Ieties negausi</small></span><button type="button" class="pn-btn" data-choice="silent">Tylėti</button></div>`;
+      <div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>Nutylėti</b><small>Jis liks prie vartų, o pusė vienos Veitar galios liks tau visam laikui</small></span><button type="button" class="pn-btn" data-choice="silent">Tylėti</button></div>`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) =>
       button.addEventListener('click', () => {
         if (button.dataset['armed'] !== '1') {
@@ -2303,6 +2305,47 @@ export class StepAScene extends Phaser.Scene {
         this.chooseVeitarEnding(button.dataset['choice'] === 'truth' ? 'truth' : 'silent');
       }));
     this.showPanel('veitar');
+  }
+
+  private showKeptPower(): void {
+    if (!this.sheetBody) return;
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>Kas liko tavyje</h2></div>
+      <p class="pn-shop-note">Veitar nebėra, bet viena jo galia neišėjo. Pasirinksi vieną kartą.</p>
+      ${POWERS.map((power) => `<div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>${power.name}</b><small>${power.half}</small></span><button type="button" class="pn-btn" data-keep="${power.id}">Pasilikti</button></div>`).join('')}`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-keep]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const power = POWERS.find((entry) => entry.id === button.dataset['keep']);
+        if (!power || this.letters.kept !== null) return;
+        if (button.dataset['armed'] !== '1') {
+          button.dataset['armed'] = '1';
+          button.textContent = 'Tikrai?';
+          return;
+        }
+        this.letters = keepPower(this.letters, power.id);
+        this.closePanel();
+        this.showRewardBanner('Kas liko tavyje', [power.name, power.half]);
+        sfx('levelup');
+        this.save(); this.refreshUi();
+      }));
+    this.showPanel('veitar');
+  }
+
+  private giveRestOfName(): void {
+    const next = giveRest(this.heroName, this.letters);
+    if (!next) return;
+    this.letters = next;
+    this.state.gold += REST_OF_NAME_GOLD;
+    sfx('levelup');
+    this.toast('Vardo nebeliko');
+    this.beginVeitarQuest();
+    this.save(); this.renderVeitarPanel(); this.refreshUi();
+  }
+
+  private beginVeitarQuest(): void {
+    const step = startVeitarQuest(this.veitarStep, letterCost(this.heroName, this.letters).nameless);
+    if (step === this.veitarStep) return;
+    this.veitarStep = step;
+    this.showRewardBanner(VEITAR_QUEST_TITLE, [VEITAR_HINTS.gate]);
   }
 
   private chooseVeitarEnding(choice: 'truth' | 'silent'): void {
@@ -2316,6 +2359,7 @@ export class StepAScene extends Phaser.Scene {
       if (choice === 'truth') this.showRewardBanner('Taroto ietis', [veitarSpear(this.heroKind).name ?? '', 'Krepšyje. Užsidėk herojaus lange']);
       this.syncVeitar();
       this.save(); this.refreshUi(); this.positionWorld();
+      if (choice === 'silent') { this.dialogueDone = null; this.showKeptPower(); }
     };
     this.veitarStep = choice;
     this.save();
@@ -2344,7 +2388,7 @@ export class StepAScene extends Phaser.Scene {
 
   private renderVeitarPanel(): void {
     if (!this.sheetBody) return;
-    renderVeitar(this.sheetBody, { name: this.heroName, state: this.letters, onSell: (power) => this.sellToVeitar(power) });
+    renderVeitar(this.sheetBody, { name: this.heroName, state: this.letters, onSell: (power) => this.sellToVeitar(power), onGiveRest: () => this.giveRestOfName() });
   }
 
   private sellToVeitar(power: PowerId): void {
@@ -2355,11 +2399,7 @@ export class StepAScene extends Phaser.Scene {
     this.hp = Math.min(this.heroMaxHp(), this.hp + Math.max(0, this.heroMaxHp() - beforeMax));
     sfx('levelup');
     this.toast(`Pardavei. Dabar tu ${this.shownName()}`);
-    const step = startVeitarQuest(this.veitarStep, letterCost(this.heroName, this.letters).nameless);
-    if (step !== this.veitarStep) {
-      this.veitarStep = step;
-      this.showRewardBanner(VEITAR_QUEST_TITLE, [VEITAR_HINTS.gate]);
-    }
+    this.beginVeitarQuest();
     this.save(); this.renderVeitarPanel(); this.refreshUi();
   }
 
@@ -2368,7 +2408,8 @@ export class StepAScene extends Phaser.Scene {
     if (!next) return;
     this.letters = next;
     this.save();
-    this.time.delayedCall(3400, () => this.showRewardBanner(speaker, [`„${this.shownName()}.“`, 'Raidės grįžo']));
+    const heard = this.shownName();
+    this.time.delayedCall(3400, () => this.showRewardBanner(speaker, [`„${heard}.“`, 'Raidės grįžo']));
   }
 
   private setVeitarStep(step: VeitarStep): void {
@@ -2440,7 +2481,7 @@ export class StepAScene extends Phaser.Scene {
     const row = moving ? 'taroth-run' : 'taroth-idle';
     if (trail.sprite.anims.currentAnim?.key !== row) trail.sprite.play(row, true);
     trail.sprite.setFlipX(!moving && this.heroX < trail.x);
-    trail.label.setText('Taroth šešėlis');
+    trail.label.setText('???');
     trail.node.setPosition(trail.x - this.camX, this.groundScreenY + groundAt(trail.x));
     trail.node.setVisible(!this.bossArena);
     trail.outline.sync(time);
@@ -2839,6 +2880,7 @@ export class StepAScene extends Phaser.Scene {
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
         <span class="pn-xpbar"><span style="width:${xpPct}%"></span></span></div>
       <div class="pn-power"><span>⚔ Kovos galia</span><b>${this.heroPower()}</b></div>
+      ${this.letters.kept ? `<p class="pn-shop-note">Liko iš Veitar: ${POWERS.find((power) => power.id === this.letters.kept)?.half ?? ''}</p>` : ''}
       ${this.letters.sold.length > 0 ? `<p class="pn-shop-note">Veitar galios: ${POWERS.filter((power) => this.letters.sold.includes(power.id)).map((power) => power.effect).join(' · ')}</p>` : ''}
       <div class="pn-hero-grid">
         <div class="pn-col">${slot('hood')}${slot('armor')}${slot('boots')}</div>

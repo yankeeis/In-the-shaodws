@@ -144,3 +144,9 @@ Naują paveikslėlį, kuris nėra aplankuose `heroes`, `skills`, `fx`, `zones`, 
 - Kethzi ir Kethgra smūgiai, nuo kurių būtina išsisukti
 - mažieji bosai (Kethtar, Dulzigra, Umgra) miršta per 4–9 s
 - 320 px pločio ekrane dešinieji mygtukai šiek tiek netelpa
+
+## Pakeista po pirmos peržiūros
+
+- Sekamas šešėlis vadinasi „???“, tik pasivijus paaiškėja, kad jo rankose Taroth ietis.
+- Nutylėjus lieka pusė vienos pasirinktos galios visam laikui (`kept`).
+- Jei raidę grąžino žmonės ir visos galios jau parduotos, likusį vardą galima atiduoti už auksą, kitaip užduotis neprasidėtų.

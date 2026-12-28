@@ -1,18 +1,19 @@
 export const POWER_IDS = ['blade', 'blood', 'step', 'silence'] as const;
 export type PowerId = (typeof POWER_IDS)[number];
 
-export interface PowerDef { readonly id: PowerId; readonly name: string; readonly effect: string }
+export interface PowerDef { readonly id: PowerId; readonly name: string; readonly effect: string; readonly half: string }
 export const POWERS: readonly PowerDef[] = [
-  { id: 'blade', name: 'Ašmenys', effect: '+15 % žalos' },
-  { id: 'blood', name: 'Kraujas', effect: '+20 % gyvybių' },
-  { id: 'step', name: 'Žingsnis', effect: '+10 % judėjimo greičio' },
-  { id: 'silence', name: 'Tyla', effect: '−15 % gebėjimų laukimo' },
+  { id: 'blade', name: 'Ašmenys', effect: '+15 % žalos', half: '+7,5 % žalos' },
+  { id: 'blood', name: 'Kraujas', effect: '+20 % gyvybių', half: '+10 % gyvybių' },
+  { id: 'step', name: 'Žingsnis', effect: '+10 % judėjimo greičio', half: '+5 % judėjimo greičio' },
+  { id: 'silence', name: 'Tyla', effect: '−15 % gebėjimų laukimo', half: '−7,5 % gebėjimų laukimo' },
 ];
 
 export interface LetterState {
   readonly sold: readonly PowerId[];
   readonly restored: readonly number[];
   readonly spoken: readonly string[];
+  readonly kept: PowerId | null;
 }
 
 export interface PowerEffects {
@@ -30,8 +31,9 @@ export interface LetterCost {
 
 const LETTER = /\p{L}\p{M}*/gu;
 const PRICE_MARKUP = 1.1;
+export const REST_OF_NAME_GOLD = 1500;
 
-export const emptyLetters = (): LetterState => ({ sold: [], restored: [], spoken: [] });
+export const emptyLetters = (): LetterState => ({ sold: [], restored: [], spoken: [], kept: null });
 
 const letterCount = (name: string): number => name.match(LETTER)?.length ?? 0;
 
@@ -78,6 +80,14 @@ export const canSell = (name: string, state: LetterState, power: PowerId): boole
 export const sellPower = (name: string, state: LetterState, power: PowerId): LetterState | null =>
   canSell(name, state, power) ? { ...state, sold: [...state.sold, power] } : null;
 
+export const canGiveRest = (name: string, state: LetterState): boolean =>
+  offerCount(name) > 0 && state.sold.length >= offerCount(name) && !letterCost(name, state).nameless;
+
+export const giveRest = (name: string, state: LetterState): LetterState | null =>
+  canGiveRest(name, state) ? { ...state, restored: [] } : null;
+
+export const keepPower = (state: LetterState, power: PowerId): LetterState => ({ ...state, kept: power });
+
 export const restoreLetters = (name: string, state: LetterState, speaker: string): LetterState | null => {
   if (state.spoken.includes(speaker)) return null;
   const part = missingParts(name, state).at(-1);
@@ -85,11 +95,14 @@ export const restoreLetters = (name: string, state: LetterState, speaker: string
   return { ...state, restored: [...state.restored, part], spoken: [...state.spoken, speaker] };
 };
 
+const powerShare = (state: LetterState, power: PowerId): number =>
+  state.sold.includes(power) ? 1 : state.kept === power ? 0.5 : 0;
+
 export const powerEffects = (state: LetterState): PowerEffects => ({
-  damagePct: state.sold.includes('blade') ? 0.15 : 0,
-  maxHpPct: state.sold.includes('blood') ? 0.2 : 0,
-  moveSpeedPct: state.sold.includes('step') ? 0.1 : 0,
-  skillCooldownPct: state.sold.includes('silence') ? 0.15 : 0,
+  damagePct: 0.15 * powerShare(state, 'blade'),
+  maxHpPct: 0.2 * powerShare(state, 'blood'),
+  moveSpeedPct: 0.1 * powerShare(state, 'step'),
+  skillCooldownPct: 0.15 * powerShare(state, 'silence'),
 });
 
 const isPowerId = (value: unknown): value is PowerId => (POWER_IDS as readonly unknown[]).includes(value);
@@ -106,6 +119,7 @@ export const parseLetters = (raw: string | null): LetterState => {
       sold: uniqueList(record['sold'], isPowerId),
       restored: uniqueList(record['restored'], (entry): entry is number => Number.isInteger(entry) && Number(entry) >= 0 && Number(entry) < POWER_IDS.length),
       spoken: uniqueList(record['spoken'], (entry): entry is string => typeof entry === 'string'),
+      kept: isPowerId(record['kept']) ? record['kept'] : null,
     };
   } catch {
     return emptyLetters();

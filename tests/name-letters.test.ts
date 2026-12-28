@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  POWER_IDS, emptyLetters, letterCost, markedPrice, maskName, offerCount, parseLetters, powerEffects, restoreLetters, sellPower,
+  canGiveRest, giveRest, keepPower,  POWER_IDS, emptyLetters, letterCost, markedPrice, maskName, offerCount, parseLetters, powerEffects, restoreLetters, sellPower,
 } from '../src/game/name-letters';
 import type { LetterState } from '../src/game/name-letters';
 
@@ -50,5 +50,22 @@ describe('name letters', () => {
     for (const raw of [null, '', '{', 'null', '5', '[]', '{"sold":"blade"}']) expect(parseLetters(raw)).toEqual(emptyLetters());
     const state = sellAll('Marius');
     expect(parseLetters(JSON.stringify(state))).toEqual(state);
+  });
+  it('a name restored by people can still be given away in full', () => {
+    let state = sellPower('Marius', emptyLetters(), 'blade') ?? emptyLetters();
+    state = restoreLetters('Marius', state, 'Orume') ?? state;
+    for (const power of ['blood', 'step', 'silence'] as const) state = sellPower('Marius', state, power) ?? state;
+    expect(letterCost('Marius', state).nameless).toBe(false);
+    expect(canGiveRest('Marius', state)).toBe(true);
+    const rest = giveRest('Marius', state) ?? state;
+    expect(letterCost('Marius', rest).nameless).toBe(true);
+    expect(restoreLetters('Marius', rest, 'Orume')).toBeNull();
+    expect(giveRest('Marius', emptyLetters())).toBeNull();
+  });
+  it('a kept power works at half strength and survives saving', () => {
+    const kept = keepPower(emptyLetters(), 'blood');
+    expect(powerEffects(kept)).toEqual({ damagePct: 0, maxHpPct: 0.1, moveSpeedPct: 0, skillCooldownPct: 0 });
+    expect(parseLetters(JSON.stringify(kept))).toEqual(kept);
+    expect(parseLetters('{"kept":"x"}')).toEqual(emptyLetters());
   });
 });

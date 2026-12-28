@@ -25,8 +25,9 @@ export const GATE_LINES: readonly string[] = [
   'Taroth|Stok. Kas nori įeiti į Orutar, pirmiausia pasako savo vardą.',
   'Taroth|Vardas? Ne? Tada eik.',
   'Ilme|Palauk, Taroth.',
-  'Ilme|Balsą pažįstu. Vardo... ne.',
-  'Ilme|Naktį prie vartų girdžiu du Taroth.',
+  'Taroth|Jis neturi vardo, Ilme.',
+  'Ilme|Žinau. Ir aš jo neprisimenu. Bet tai mano brolis.',
+  'Ilme|Naktimis prie vartų girdžiu žingsnius. Ne vieno žmogaus. Dviejų.',
   'Ilme|Užeik. Ir paklausk Orume, kas jos lentelėje.',
 ];
 
@@ -39,14 +40,14 @@ export const TABLET_LINES: readonly string[] = [
 
 export const NIGHT_LINES: readonly string[] = [
   'Naktis|Taroth miega stovėdamas, atsirėmęs į ietį.',
-  'Naktis|Jo šešėlis atsiskiria, apsidairo ir išeina pro vartus.',
+  'Naktis|Kažkas be veido praeina pro vartus. Rankoje lygiai tokia pat ietis.',
   'Tu|Reikia sekti.',
 ];
 
 export const FOUND_LINES: readonly string[] = [
   'Veitar|Atsekei.',
-  'Veitar|Jis nieko nežino. Miega.',
-  'Veitar|Tą naktį jis nepaklausė vardo. Dabar aš klausiu visų.',
+  'Tu|Tai Taroth ietis.',
+  'Veitar|Jo. Jis dabar miega ir nieko nežino.',
   'Veitar|Nori atgal? Ateik.',
 ];
 
