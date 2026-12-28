@@ -1,7 +1,7 @@
 // Shoketh mini-boss / boss encounters (Marius, 2026-12-27).
 // Kethtar (Lv 4): three axe chops, then tired 2 s.
-// Orunash (Lv 5): charges, throws lanterns; below 50% HP extinguishes
-// the screen (only eyes visible) and uses the phase-2 sheet.
+// Orunash (Lv 5): charge, fire wave, horn swing, then tired; below 50% HP
+// extinguishes the screen (only eyes visible) and uses the phase-2 sheet.
 // Boss HP multipliers were not in the new flow data; using the earlier
 // spec values: mini-boss/boss HP tuned against the stronger normal-enemy base of that level.
 export type BossKind = 'kethtar' | 'orunash';
@@ -22,7 +22,7 @@ export const BOSS_STATS: Record<BossKind, BossStats> = {
   },
   orunash: {
     kind: 'orunash', name: 'Orunash', level: 5,
-    maxHp: Math.round(baseHp(5) * 8), damage: Math.round(baseDamage(5) * 1.6),
+    maxHp: Math.round(baseHp(5) * 20), damage: Math.round(baseDamage(5) * 6),
     speed: 62, height: 140, xp: 200, gold: 150, drop: 'kibirkštis', homeX: 4380,
   },
 };
@@ -45,18 +45,36 @@ export function kethtarPhaseAt(elapsedMs: number): { phase: KethtarPhase; chop: 
 /** Damage multiplier the hero deals to Kethtar while he is tired. */
 export const KETHTAR_TIRED_DAMAGE_MULT = 1.5;
 
-// Orunash
-export const ORUNASH_CHARGE_TELEGRAPH_MS = 700;
-export const ORUNASH_CHARGE_MS = 620;
+export const ORUNASH_CHARGE_TELEGRAPH_MS = 800;
+export const ORUNASH_CHARGE_MS = 1100;
 export const ORUNASH_CHARGE_SPEED = 430;
-export const ORUNASH_LANTERN_COOLDOWN_MS = 3600;
+export const ORUNASH_WAVE_TELEGRAPH_MS = 760;
+export const ORUNASH_WAVE_SPEED = 240;
+export const ORUNASH_GORE_TELEGRAPH_MS = 720;
+export const ORUNASH_GORE_REACH = 150;
+export const ORUNASH_APPROACH_MS = 1700;
+export const ORUNASH_TIRED_MS = 2400;
+export const ORUNASH_TIRED_DAMAGE_MULT = 1.8;
+export const ORUNASH_GUARD_DAMAGE_MULT = 0.5;
+
+export type OrunashMove = 'charge' | 'wave' | 'gore';
+const PATTERN: Readonly<Record<1 | 2, readonly OrunashMove[]>> = {
+  1: ['charge', 'wave', 'gore'],
+  2: ['charge', 'charge', 'wave', 'wave', 'gore'],
+};
+export const orunashMove = (phase: 1 | 2, step: number): OrunashMove => PATTERN[phase][step % PATTERN[phase].length] ?? 'charge';
+export const orunashPace = (phase: 1 | 2): number => (phase === 2 ? 0.82 : 1);
+export const ORUNASH_HINTS: Readonly<Record<OrunashMove, string>> = { charge: 'Išsisuk!', wave: 'Pašok!', gore: 'Atsitrauk!' };
+export const ORUNASH_LINES = {
+  start: '„Grįžai. Tik be vardo.“',
+  dark: '„Kai paskutinį kartą degė šie žibintai, tu dar turėjai vardą.“',
+  low: '„Ne mane reikia žudyti. Paklausk savo šešėlio, kas jį nešioja.“',
+  end: '„Jis... vis dar juo atsiliepia.“',
+} as const;
+
 export function orunashPhase(hp: number, maxHp: number): 1 | 2 {
   return hp <= maxHp / 2 ? 2 : 1;
 }
-/** In phase 2 the lanterns are out: no throws, faster charges. */
 export function orunashChargeSpeed(phase: 1 | 2): number {
-  return phase === 2 ? ORUNASH_CHARGE_SPEED * 1.25 : ORUNASH_CHARGE_SPEED;
-}
-export function orunashThrowsLanterns(phase: 1 | 2): boolean {
-  return phase === 1;
+  return phase === 2 ? ORUNASH_CHARGE_SPEED * 1.2 : ORUNASH_CHARGE_SPEED;
 }

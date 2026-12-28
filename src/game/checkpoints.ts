@@ -14,6 +14,8 @@ export interface Checkpoint {
   readonly level: number;
   readonly gold: number;
   readonly spawn: string;
+  readonly spawnX?: number;
+  readonly elixirs?: number;
 }
 const at = (id: string, chapter: 1 | 2, name: string, quest: string, level: number, gold: number, spawn: string): Checkpoint =>
   ({ id, chapter, name, quest, level, gold, spawn });
@@ -25,6 +27,7 @@ export const CHAPTERS = [
 
 export const CHECKPOINTS: readonly Checkpoint[] = [
   at('start', 1, 'Nuo pradžios', 'bevardis-taroth', 1, 0, 'orutar'),
+  { ...at('orunash', 1, 'Prieš Orunash', 'pirma-kibirkstis', 5, 300, 'shoketh-3'), spawnX: 4180, elixirs: 3 },
   at('umdul', 1, 'Umdul kasykla', 'kuo-maitinasi-sviesa', 6, 600, 'umdul-1'),
   at('nashum', 1, 'Nashum pelkė', 'kelias-per-pelke', 11, 1500, 'nashum-1'),
   at('veinash', 1, 'Veinash miestas', 'keturi-prisiminimai', 16, 3000, 'veinash-1'),
@@ -57,12 +60,13 @@ export const checkpointEntries = (checkpoint: Checkpoint, heroName: string): rea
     [`${KEY}-qclaimed`, JSON.stringify(claimed)],
     [`${KEY}-qpending`, '[]'],
     [`${KEY}-has-weapon`, '1'],
-    [`${KEY}-qitems`, JSON.stringify({ elixir: 10 })],
+    [`${KEY}-qitems`, JSON.stringify({ elixir: checkpoint.elixirs ?? 10 })],
     [`${KEY}-gear`, JSON.stringify({ owned, equipped: Object.fromEntries(owned.map((piece) => [piece.slot, piece.id])) })],
     [`${KEY}-bosses`, JSON.stringify(bosses)],
     [`${KEY}-boss-rewards`, JSON.stringify(bosses)],
     [`${KEY}-reached`, JSON.stringify(LOCATIONS.filter((entry) => entry.requiredStage <= stage).map((entry) => entry.id))],
     [`${KEY}-spawn`, checkpoint.spawn],
+    ...(checkpoint.spawnX ? [[`${KEY}-spawn-x`, String(checkpoint.spawnX)] as const] : []),
     ...(needsName(checkpoint) ? [[`${KEY}-hero-name`, heroName] as const] : []),
   ];
 };

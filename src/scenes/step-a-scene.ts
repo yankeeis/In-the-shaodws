@@ -44,7 +44,8 @@ import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziv
 import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_TIER_REQUIREMENTS, parseTalentRanks, talentBranches, talentEffects } from '../game/talents';
 import type { TalentEffects } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
-import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_LANTERN_COOLDOWN_MS, kethtarPhaseAt, orunashChargeSpeed, orunashPhase, orunashThrowsLanterns } from '../game/bosses';
+import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
 import { MAIN_BOSS_KINDS, bossGraveFile, bossGraveKey, bossRespawnReady, grantBossReward, isEncounterBoss, isMainBoss, mainBossGone, parseClaimedBossRewards, repeatBossAmount } from '../game/boss-encounters';
 import type { MainBossKind } from '../game/boss-encounters';
@@ -78,7 +79,7 @@ const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
   kind === 'kethtar' ? [64 / 144, 104 / 112] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
-interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean }
+interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean }
 const BOSS_KINDS: ReadonlySet<string> = new Set(BOSS_LOCATIONS.map((gate) => gate.kind));
 const zoneAt = (x: number): { id: string; name: string; subtitle: string; tint: number; ground: number; stone: number; hazeAlpha: number; location: LocationDef } => {
   const location = locationAt(x);
@@ -325,6 +326,9 @@ export class StepAScene extends Phaser.Scene {
   private heroTab: 'gear' | 'shadows' = 'gear';
   private panelInCombat = false;
   private waves: SoundWave[] = [];
+  private bossLine!: Phaser.GameObjects.Text;
+  private readonly orunashSeen: Record<OrunashMove, number> = { charge: 0, wave: 0, gore: 0 };
+  private autoHeld = false;
   private lastSkill = { index: -1, at: -100000 };
   private chapterGfx!: Phaser.GameObjects.Graphics;
   private keeper = { smith: 'Dulkan', elixirs: 'Ziveth' };
@@ -403,7 +407,9 @@ export class StepAScene extends Phaser.Scene {
     this.shadowDrop = null; this.shadowAt = 0; this.shadowGuardUntil = 0; this.heroTab = 'gear';
     const spawn = locationById(window.localStorage.getItem(`${SAVE_KEY}-spawn`) ?? '');
     window.localStorage.removeItem(`${SAVE_KEY}-spawn`);
-    if (spawn && spawn.id !== 'orutar') { this.heroX = spawn.spawnX; this.heroY = groundAt(this.heroX); }
+    const spawnX = Number(window.localStorage.getItem(`${SAVE_KEY}-spawn-x`));
+    window.localStorage.removeItem(`${SAVE_KEY}-spawn-x`);
+    if (spawn && spawn.id !== 'orutar') { this.heroX = spawnX > 0 ? spawnX : spawn.spawnX; this.heroY = groundAt(this.heroX); }
     this.waves = []; this.lastSkill = { index: -1, at: -100000 };
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
     this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.dialogueNext = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
@@ -579,8 +585,15 @@ export class StepAScene extends Phaser.Scene {
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
-    this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
+    if (this.waitingForOrunash()) {
+      const kethtar = this.enemies.find((enemy) => enemy.kind === 'kethtar');
+      if (kethtar) { kethtar.alive = false; kethtar.node.setVisible(false); }
+    }
+    this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 1).setAlpha(0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
+    this.bossLine = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#F3E6C8', align: 'center' })
+      .setOrigin(0.5, 1).setStroke('#17100c', 5).setDepth(26).setVisible(false);
+    this.autoHeld = false;
     for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360, 17160, 17700, 18380, 18980]) {
       const node = this.add.image(0, 0, interactiveKey('ore-rock')).setOrigin(0.5, 1).setDepth(6);
       const size = oreDisplaySize(3, 3, node.width, node.height); node.setDisplaySize(size.width, size.height);
@@ -745,7 +758,9 @@ export class StepAScene extends Phaser.Scene {
     const boss = this.enemies.find((enemy) => enemy.kind === kind);
     if (!boss || !boss.alive || mainBossGone(kind, this.defeatedBosses)) return; // a killed boss stays dead (grave)
     boss.alive = true; boss.hp = boss.maxHp; boss.x = boss.homeX;
-    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0;
+    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
+    boss.sprite.anims.resume();
+    this.bossLine.setVisible(false);
     boss.phase2 = false; boss.strikeAt = 0; boss.fuseAt = 0;
     this.clearMarks(boss);
     boss.sprite.clearTint(); boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
@@ -890,7 +905,9 @@ export class StepAScene extends Phaser.Scene {
     this.clearMarks(boss);
     this.tweens.killTweensOf(boss.sprite);
     boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
-    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0;
+    boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
+    boss.sprite.anims.resume();
+    if (gate.kind === 'orunash') { this.autoHeld = this.auto; this.auto = false; }
     boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 500;
     boss.lanternAt = boss.attackAt;
     boss.sprite.clearTint();
@@ -923,8 +940,9 @@ export class StepAScene extends Phaser.Scene {
       sfx('door');
       const home = kind === 'shovei' ? LOCATIONS[0] : kind === 'tarren' ? locationById('veikai') : undefined;
       const place = home ?? locationAt(arena.returnX);
-      this.beginTransition(place.name, home ? (kind === 'tarren' ? 'Tarren nugalėtas · Bendravardis laukia miesto aikštėje' : 'Shovei nugalėtas · Taroth laukia prie vartų') : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
+      this.beginTransition(place.name, home ? (kind === 'tarren' ? 'Tarren nugalėtas · Bendravardis laukia miesto aikštėje' : 'Shovei nugalėtas · Taroth laukia prie vartų') : kind === 'orunash' ? ORUNASH_LINES.end : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
         this.bossArena = null;
+        if (this.autoHeld) { this.auto = true; this.autoHeld = false; }
         if (home) this.auto = false;
         this.heroX = home ? (kind === 'tarren' ? 15910 : 262) : arena.returnX;
         this.heroY = groundAt(this.heroX);
@@ -1051,7 +1069,7 @@ export class StepAScene extends Phaser.Scene {
       this.lostGold = lost > 0 || !this.shadowHeard ? { x: lostGoldPlace(this.bossArena?.returnX ?? this.heroX, respawnX), gold: lost } : null;
       this.dodgeUntil = 0;
       for (const enemy of this.enemies) enemy.provokedUntil = 0;
-      this.auto = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
+      this.auto = false; this.autoHeld = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
       this.time.delayedCall(900, () => {
         this.heroSprite.setAngle(0);
         requestAnim(this.animMachine, { state: 'idle' }, this.time.now);
@@ -1069,31 +1087,8 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
-  private throwLantern(enemy: Enemy): void {
-    const fromX = enemy.x + (enemy.sprite.flipX ? -46 : 46);
-    const fromY = groundAt(enemy.x) - 118;
-    const targetX = this.heroX;
-    const targetY = groundAt(targetX);
-    const node = this.add.image(fromX - this.camX, this.groundScreenY + fromY, interactiveKey('lantern-branch')).setDepth(12); node.setDisplaySize(30, 34);
-    const state = { t: 0 };
-    this.tweens.add({
-      targets: state, t: 1, duration: 780, ease: 'Linear',
-      onUpdate: () => {
-        const x = fromX + (targetX - fromX) * state.t;
-        const y = fromY + (targetY - fromY) * state.t - Math.sin(state.t * Math.PI) * 90;
-        node.setPosition(x - this.camX, this.groundScreenY + y);
-        node.setRotation(state.t * 7 * (targetX >= fromX ? 1 : -1));
-      },
-      onComplete: () => {
-        node.destroy();
-        sfx('fire');
-        if (Math.abs(this.heroX - targetX) <= 64 && Math.abs(this.heroY - targetY) < 70) this.hurtHero(enemy.damage);
-      },
-    });
-  }
-
   // Kethtar: chase, then 3 telegraphed axe chops, then tired 2 s.
-  // Orunash: chase, telegraphed charge, lantern throws; phase 2 dark.
+  // Orunash: charge, fire wave, horn swing, then tired; phase 2 dark.
   private updateBoss(enemy: Enemy, time: number, dt: number): void {
     const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
     if (gate && !bossLocationStatus(gate, this.progress()).unlocked) {
@@ -1159,7 +1154,7 @@ export class StepAScene extends Phaser.Scene {
     const dir = Math.sign(dist) || 1;
     const pace = freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true);
     if (enemy.kind === 'kethtar') this.updateKethtar(enemy, time, dt, dist, dir, pace, near, clampArena);
-    else this.updateOrunash(enemy, time, dt, dist, dir, pace, near, clampArena);
+    else this.updateOrunash(enemy, time, dt, dist, dir, pace, clampArena);
   }
 
   private bossPlay(enemy: Enemy, key: string): void {
@@ -1219,99 +1214,156 @@ export class StepAScene extends Phaser.Scene {
     } else this.bossPlay(enemy, 'kethtar-idle');
   }
 
-  private updateOrunash(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, near: boolean, clampArena: () => void): void {
+  private waitingForOrunash(): boolean {
+    return QUESTS[this.questStage]?.target === 'orunash' && this.defeatedBosses.includes('kethtar');
+  }
+
+  private bossSay(text: string, ms = 3600): void {
+    this.tweens.killTweensOf(this.bossLine);
+    this.bossLine.setText(text).setWordWrapWidth(Math.min(340, this.scale.width - 40))
+      .setPosition(this.scale.width / 2, this.groundScreenY + groundAt(this.heroX) - 176).setAlpha(0).setVisible(true);
+    this.tweens.add({
+      targets: this.bossLine, alpha: 1, duration: 260, hold: ms, yoyo: true,
+      onComplete: () => this.bossLine.setVisible(false),
+    });
+  }
+
+  private startOrunashMove(enemy: Enemy, move: OrunashMove, time: number, dir: number): void {
+    enemy.bossMode = move === 'gore' ? 'approach' : `${move}-tele`;
+    enemy.bossModeAt = time;
+    enemy.chargeDir = dir;
+    if (move !== 'gore') { this.bossWindupPose(enemy, dir); this.orunashHint(enemy, move); sfx('bossHit'); }
+  }
+
+  private orunashHint(enemy: Enemy, move: OrunashMove): void {
+    if (this.orunashSeen[move] >= 3) return;
+    this.orunashSeen[move] += 1;
+    this.floating(this.heroX, this.heroY - 96, ORUNASH_HINTS[move], '#F2BF4C', 14, 850);
+  }
+
+  private updateOrunash(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, clampArena: () => void): void {
+    if (this.bossArena?.kind !== 'orunash') { this.bossLeash(enemy, dt); return; }
+    const phase = enemy.phase2 ? 2 : 1;
+    const tempo = orunashPace(phase);
     const runKey = enemy.phase2 ? 'orunash2-run' : 'orunash-run';
     const restKey = enemy.phase2 ? 'orunash2-run' : 'orunash-idle';
     const elapsed = time - enemy.bossModeAt;
     const enter = (mode: string): void => { enemy.bossMode = mode; enemy.bossModeAt = time; };
+    const finish = (rest: number): void => { enter('idle'); enemy.chopReady += 1; enemy.attackAt = time + rest * tempo; };
+    const blink = (): void => { enemy.sprite.setTint(Math.floor(time / 80) % 2 === 0 ? 0xff9a7a : 0xffffff); };
+    if (enemy.chopHit === 0) {
+      enemy.chopHit = 1; enemy.chopReady = 0;
+      this.bossSay(ORUNASH_LINES.start, 2200);
+    }
+    if (enemy.chopHit === 2 && enemy.hp < enemy.maxHp * 0.22) {
+      enemy.chopHit = 3;
+      this.bossSay(ORUNASH_LINES.low);
+    }
     if (enemy.bossMode === 'hurt') {
-      if (elapsed > 900) { enter('idle'); this.bossRestPose(enemy); enemy.attackAt = time + 300; }
+      if (elapsed > 1500) { enter('idle'); this.bossRestPose(enemy); enemy.attackAt = time + 300; }
       return;
     }
     if (enemy.bossMode === 'charge-tele') {
       enemy.sprite.setFlipX(enemy.chargeDir < 0);
       this.bossPlay(enemy, runKey);
-      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xffb0a0 : 0xffffff);
-      if (elapsed >= ORUNASH_CHARGE_TELEGRAPH_MS) {
-        enter('charge'); enemy.chargeHit = false;
-        enemy.sprite.clearTint();
-        this.bossRestPose(enemy);
-        sfx('bossHit');
-      }
+      blink();
+      if (elapsed < ORUNASH_CHARGE_TELEGRAPH_MS * tempo) return;
+      enter('charge'); enemy.chargeHit = false;
+      enemy.sprite.clearTint();
+      this.bossRestPose(enemy);
+      sfx('bossHit');
       return;
     }
     if (enemy.bossMode === 'charge') {
-      const before = Math.floor(enemy.x / 46);
-      enemy.x += enemy.chargeDir * orunashChargeSpeed(enemy.phase2 ? 2 : 1) * dt;
+      const before = enemy.x;
+      enemy.x += enemy.chargeDir * orunashChargeSpeed(phase) * dt;
       clampArena();
-      if (Math.floor(enemy.x / 46) !== before) this.fx.play('smoke', enemy.x - enemy.chargeDir * 44, groundAt(enemy.x) + 4, { scale: 0.7, behind: true, tint: 0xd9a2b0 });
+      if (Math.floor(enemy.x / 46) !== Math.floor(before / 46)) this.fx.play('smoke', enemy.x - enemy.chargeDir * 44, groundAt(enemy.x) + 4, { scale: 0.7, behind: true, tint: 0xd9a2b0 });
       this.bossPlay(enemy, runKey);
-      if (!enemy.chargeHit && Math.abs(this.heroX - enemy.x) < 58 && Math.abs(this.heroY - groundAt(enemy.x)) < 80) {
+      if (!enemy.chargeHit && Math.abs(this.heroX - enemy.x) < 54 && this.heroY > groundAt(enemy.x) - 126) {
         enemy.chargeHit = true;
-        this.cameras.main.shake(150, 0.006);
+        if (time >= this.invulnUntil) this.cameras.main.shake(150, 0.006);
         this.hurtHero(enemy.damage);
       }
-      if (elapsed >= ORUNASH_CHARGE_MS) { enter('idle'); enemy.attackAt = time + 420; }
+      if (enemy.x === before || elapsed >= ORUNASH_CHARGE_MS) {
+        this.cameras.main.shake(110, 0.004);
+        finish(520);
+      }
+      return;
+    }
+    if (enemy.bossMode === 'wave-tele') {
+      this.bossPlay(enemy, restKey);
+      blink();
+      if (elapsed < ORUNASH_WAVE_TELEGRAPH_MS * tempo) return;
+      enemy.sprite.clearTint();
+      if (!enemy.phase2) enemy.sprite.play('orunash-attack', true);
+      this.bossStrikePose(enemy, dir);
+      const y = groundAt(enemy.x);
+      this.fx.play('firepop', enemy.x, y - 26, { scale: 1.2 });
+      this.fx.shards(enemy.x, y - 12, [0xffd06a, 0xff6a2a], 18, 70, 460);
+      this.cameras.main.shake(140, 0.005);
+      sfx('fire');
+      for (const side of [1, -1] as const) {
+        this.waves.push({ x: enemy.x + side * 30, dir: side, until: time + 1900, damage: Math.round(enemy.damage * 0.75), hit: false, fire: true });
+      }
+      finish(enemy.phase2 ? 380 : 1150);
+      return;
+    }
+    if (enemy.bossMode === 'approach') {
+      enemy.sprite.clearTint();
+      enemy.sprite.setFlipX(dist < 0);
+      if (Math.abs(dist) > 96 && elapsed < ORUNASH_APPROACH_MS) {
+        enemy.x += dir * enemy.speed * 2.7 * pace * dt; clampArena();
+        this.bossPlay(enemy, runKey);
+        return;
+      }
+      enter('gore');
+      enemy.chargeDir = dir;
+      this.bossWindupPose(enemy, dir);
+      this.orunashHint(enemy, 'gore');
+      const centre = enemy.x + dir * (ORUNASH_GORE_REACH / 2);
+      this.fx.groundMark(centre, groundAt(centre), ORUNASH_GORE_REACH / 2, 0xff5a3a, ORUNASH_GORE_TELEGRAPH_MS * tempo);
       return;
     }
     if (enemy.bossMode === 'gore') {
-      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xffb0a0 : 0xffffff);
-      if (elapsed < 440) return;
-      enter('recover');
+      const side = enemy.chargeDir;
+      enemy.sprite.setFlipX(side < 0);
+      this.bossPlay(enemy, restKey);
+      blink();
+      if (elapsed < ORUNASH_GORE_TELEGRAPH_MS * tempo) return;
+      enter('tired');
+      enemy.chopReady += 1;
       enemy.sprite.clearTint();
-      enemy.sprite.play(enemy.phase2 ? 'orunash2-run' : 'orunash-attack');
-      this.bossStrikePose(enemy, dir);
-      const hitX = enemy.x + dir * 70;
-      this.fx.play('slash', hitX, groundAt(hitX) - 46, { facing: dir, scale: 1.3 });
-      this.fx.shards(hitX, groundAt(hitX) - 34, [0xffb84d, 0xff5a3a], 14, 54, 380);
-      this.cameras.main.shake(130, 0.005);
+      if (!enemy.phase2) enemy.sprite.play('orunash-attack', true);
+      this.bossStrikePose(enemy, side);
+      const hitX = enemy.x + side * 74;
+      this.fx.play('slash', hitX, groundAt(hitX) - 46, { facing: side, scale: 1.7 });
+      this.fx.shards(hitX, groundAt(hitX) - 34, [0xffb84d, 0xff5a3a], 18, 66, 420);
+      this.cameras.main.shake(170, 0.007);
       sfx('hit');
-      if (Math.abs(dist) <= enemy.attackRange + 24 && Math.abs(this.heroY - groundAt(enemy.x)) < 70) this.hurtHero(enemy.damage);
+      const reach = (this.heroX - enemy.x) * side;
+      if (reach > -14 && reach < ORUNASH_GORE_REACH && this.heroY > groundAt(enemy.x) - 100) this.hurtHero(Math.round(enemy.damage * 1.3));
+      this.floating(Phaser.Math.Clamp(enemy.x, this.camX + 60, this.camX + this.scale.width - 60), groundAt(enemy.x) - 176, 'Pavargęs! Pulk!', '#cfe3a8', 20, 1300);
       return;
     }
-    if (enemy.bossMode === 'recover') {
-      if (elapsed < 480) return;
-      const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
-      const room = gate ? (dir > 0 ? enemy.x - gate.arenaFromX : gate.arenaToX - enemy.x) : 200;
-      enemy.chargeDir = room > 110 ? -dir : dir;
-      enter('retreat');
-      return;
-    }
-    if (enemy.bossMode === 'retreat') {
-      enemy.x += enemy.chargeDir * 300 * pace * dt;
-      clampArena();
-      enemy.sprite.setFlipX(enemy.chargeDir < 0);
-      this.bossPlay(enemy, runKey);
-      if (elapsed >= 640) { enter('idle'); enemy.attackAt = time + 180; }
-      return;
-    }
-    if (enemy.bossMode === 'throw') {
-      if (elapsed >= 620) { enter('idle'); enemy.attackAt = time + 350; }
-      return;
-    }
-    if (!near) { this.bossLeash(enemy, dt); return; }
-    enemy.sprite.setFlipX(dist < 0);
-    if (time >= enemy.attackAt) {
-      if (orunashThrowsLanterns(enemy.phase2 ? 2 : 1) && Math.abs(dist) > 130 && time >= enemy.lanternAt) {
-        enemy.lanternAt = time + ORUNASH_LANTERN_COOLDOWN_MS;
-        enter('throw');
-        enemy.sprite.play('orunash-attack');
-        this.throwLantern(enemy);
-      } else if (Math.abs(dist) > 110) {
-        enter('charge-tele');
-        enemy.chargeDir = dir;
-        this.bossWindupPose(enemy, dir);
-      } else {
-        enter('gore');
+    if (enemy.bossMode === 'tired') {
+      if (elapsed > 420) {
         this.bossPlay(enemy, restKey);
-        this.bossWindupPose(enemy, dir);
+        enemy.sprite.anims.pause();
+        enemy.sprite.setTint(0x8f9ab8);
+        enemy.sprite.setScale(enemy.scale, enemy.scale * (0.93 + Math.sin(time / 190) * 0.025));
       }
+      if (elapsed < ORUNASH_TIRED_MS) return;
+      enemy.sprite.anims.resume();
+      enemy.sprite.clearTint();
+      this.bossRestPose(enemy);
+      enter('idle'); enemy.attackAt = time + 260;
       return;
     }
-    if (Math.abs(dist) > enemy.attackRange) {
-      enemy.x += dir * enemy.speed * 1.3 * pace * dt; clampArena();
-      this.bossPlay(enemy, runKey);
-    } else this.bossPlay(enemy, restKey);
+    enemy.sprite.clearTint();
+    enemy.sprite.setFlipX(dist < 0);
+    this.bossPlay(enemy, restKey);
+    if (time >= enemy.attackAt) this.startOrunashMove(enemy, orunashMove(phase, enemy.chopReady), time, dir);
   }
 
   private updateTarren(enemy: Enemy, time: number, dt: number, dist: number, clampArena: () => void): void {
@@ -1427,7 +1479,7 @@ export class StepAScene extends Phaser.Scene {
   private updateWaves(time: number, dt: number): void {
     if (!this.bossArena || this.hp <= 0) this.waves = [];
     for (const wave of this.waves) {
-      wave.x += wave.dir * 330 * dt;
+      wave.x += wave.dir * (wave.fire ? ORUNASH_WAVE_SPEED : 330) * dt;
       if (!wave.hit && Math.abs(wave.x - this.heroX) < 20 && this.heroY > groundAt(this.heroX) - 26) {
         wave.hit = true;
         this.hurtHero(wave.damage);
@@ -1496,10 +1548,27 @@ export class StepAScene extends Phaser.Scene {
     else enemy.sprite.setCrop(0, 0, 112, 96 - 6 - depth).setY(6 + depth);
   }
 
+  private drawFireWaves(gfx: Phaser.GameObjects.Graphics): void {
+    const tick = Math.floor(this.time.now / 70);
+    for (const wave of this.waves) {
+      if (!wave.fire) continue;
+      const x = Math.round(wave.x - this.camX);
+      const y = this.groundScreenY + groundAt(wave.x) + 2;
+      for (let column = -3; column <= 3; column += 1) {
+        const height = 26 - Math.abs(column) * 6 + ((tick + column * 3) & 3) * 3;
+        const left = x + column * 5 - wave.dir * 4;
+        gfx.fillStyle(0xb8321a, 1); gfx.fillRect(left, y - height, 5, height);
+        gfx.fillStyle(0xff7a2a, 1); gfx.fillRect(left, y - Math.round(height * 0.72), 5, Math.round(height * 0.72));
+        gfx.fillStyle(0xffe08a, 1); gfx.fillRect(left, y - Math.round(height * 0.36), 5, Math.round(height * 0.36));
+      }
+    }
+  }
+
   private drawChapterEffects(): void {
     const gfx = this.chapterGfx;
     gfx.clear();
     for (const wave of this.waves) {
+      if (wave.fire) continue;
       const x = wave.x - this.camX;
       const y = this.groundScreenY + groundAt(wave.x);
       for (let ring = 0; ring < 3; ring += 1) {
@@ -1770,6 +1839,7 @@ export class StepAScene extends Phaser.Scene {
     });
     this.autoBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
+      if (this.bossArena?.kind === 'orunash') { this.toast('Su Orunash teks kautis pačiam'); return; }
       this.auto = !this.auto;
       const player = loadSession(240).player;
       player.autoMode = this.auto;
@@ -3631,6 +3701,7 @@ export class StepAScene extends Phaser.Scene {
     }
     this.lastCombatAt = this.time.now;
     if (enemy.kind === 'kethtar' && enemy.bossMode === 'tired') amount = Math.round(amount * KETHTAR_TIRED_DAMAGE_MULT);
+    if (enemy.kind === 'orunash') amount = Math.max(1, Math.round(amount * (enemy.bossMode === 'tired' ? ORUNASH_TIRED_DAMAGE_MULT : ORUNASH_GUARD_DAMAGE_MULT)));
     if (enemy.kind === 'tarren' && enemy.bossMode === 'winded') amount = Math.round(amount * 1.5);
     if (enemy.kind === 'dulilk') amount = dulilkDamage(amount, this.heroX, enemy.x, enemy.sprite.flipX ? -1 : 1);
     if (enemy.kind === 'oruzi' && this.questStage <= QUESTS.findIndex((quest) => quest.id === 'sviesos-rijikas-fakelai') && this.doneInteracts.filter((d) => d.startsWith('fakelas:')).length < 5) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 100, 'Uždek fakelus!', '#ffb03a'); }
@@ -3643,7 +3714,10 @@ export class StepAScene extends Phaser.Scene {
       enemy.bossMode = 'hurt'; enemy.bossModeAt = this.time.now;
       this.bossRestPose(enemy);
       enemy.sprite.play('orunash2-hurt', true);
-      this.toast('Orunash užgesina šviesą!');
+      enemy.chopReady = 0; enemy.chopHit = 2;
+      enemy.sprite.clearTint();
+      this.waves = [];
+      this.bossSay(ORUNASH_LINES.dark);
       sfx('bossHit');
     }
     const away = enemy.x >= this.heroX ? 1 : -1;
@@ -3666,7 +3740,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.sprite.setScale(enemy.scale);
     enemy.strikeAt = 0;
     this.updateIce(enemy, this.time.now);
-    if (enemy.kind === 'orunash') enemy.sprite.play('orunash2-death', true);
+    if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
     else {
       const at = this.bodyOf(enemy);
       enemy.sprite.anims.stop();
@@ -4023,15 +4097,25 @@ export class StepAScene extends Phaser.Scene {
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
-    if (this.darkRect) this.darkRect.setAlpha(dark ? 0.86 : 0);
+    if (this.darkRect) this.darkRect.setAlpha(Phaser.Math.Linear(this.darkRect.alpha, dark ? 0.7 : 0, 0.12));
     if (this.eyesGfx) {
       this.eyesGfx.clear();
+      this.drawFireWaves(this.eyesGfx);
       if (dark && orunash) {
-        const headX = orunash.x - this.camX + (orunash.sprite.flipX ? -62 : 62);
-        const headY = this.groundScreenY + groundAt(orunash.x) - 116;
-        this.eyesGfx.fillStyle(0xff2a1a, 1);
-        this.eyesGfx.fillCircle(headX - 5, headY, 3);
-        this.eyesGfx.fillCircle(headX + 5, headY, 3);
+        const headX = Math.round(orunash.x + orunash.sprite.x - this.camX + (orunash.sprite.flipX ? -54 : 54));
+        const headY = Math.round(this.groundScreenY + groundAt(orunash.x) - 71);
+        const charging = orunash.bossMode === 'charge-tele' || orunash.bossMode === 'charge';
+        if (orunash.bossMode !== 'hurt') {
+          this.eyesGfx.fillStyle(0xff2a1a, 0.28);
+          this.eyesGfx.fillCircle(headX, headY, charging ? 13 : 8);
+          this.eyesGfx.fillStyle(charging ? 0xffd0a0 : 0xff4a2a, 1);
+          this.eyesGfx.fillRect(headX - 3, headY - 3, 6, 6);
+        }
+        if (orunash.bossMode === 'gore') {
+          const from = orunash.x - this.camX + (orunash.chargeDir > 0 ? 0 : -ORUNASH_GORE_REACH);
+          this.eyesGfx.fillStyle(0xff5a3a, Math.floor(this.time.now / 90) % 2 === 0 ? 0.9 : 0.45);
+          this.eyesGfx.fillRect(from, this.groundScreenY + groundAt(orunash.x) - 2, ORUNASH_GORE_REACH, 3);
+        }
         // faint light pool around the hero so controls stay readable
         this.eyesGfx.fillStyle(0xf2bf4c, 0.10);
         this.eyesGfx.fillCircle(this.heroX - this.camX, this.groundScreenY + this.heroY - 30, 74);
@@ -4465,7 +4549,7 @@ export class StepAScene extends Phaser.Scene {
         // defeated boss is fightable again on re-entering its area.
         const gate = enemy.behaviour === 'boss'
           ? BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind) : undefined;
-        const back = mainBossGone(enemy.kind, this.defeatedBosses) ? false : gate
+        const back = mainBossGone(enemy.kind, this.defeatedBosses) || (enemy.kind === 'kethtar' && this.waitingForOrunash()) ? false : gate
           ? bossRespawnReady({
             now: time, respawnAt: enemy.respawnAt, heroX: this.heroX, homeX: enemy.homeX,
             arenaFromX: gate.arenaFromX, arenaToX: gate.arenaToX,

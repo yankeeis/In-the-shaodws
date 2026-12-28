@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_MS,
-  kethtarPhaseAt, orunashChargeSpeed, orunashPhase, orunashThrowsLanterns,
+  kethtarPhaseAt, orunashChargeSpeed, orunashMove, orunashPhase,
 } from '../src/game/bosses';
 
 describe('Shoketh bosses', () => {
@@ -13,7 +13,7 @@ describe('Shoketh bosses', () => {
     expect(BOSS_STATS.kethtar.homeX).toBeLessThan(BOSS_STATS.orunash.homeX);
     // Boss HP kept ~394 / ~1164 against the stronger 75 HP normal base
     expect(BOSS_STATS.kethtar.maxHp).toBe(Math.round(75 * 1.18 ** 3 * 3.2));
-    expect(BOSS_STATS.orunash.maxHp).toBe(Math.round(75 * 1.18 ** 4 * 8));
+    expect(BOSS_STATS.orunash.maxHp).toBe(Math.round(75 * 1.18 ** 4 * 20));
     expect(BOSS_STATS.orunash.maxHp).toBeGreaterThan(BOSS_STATS.kethtar.maxHp * 2);
   });
 
@@ -32,8 +32,8 @@ describe('Shoketh bosses', () => {
   it('Orunash phase 2 starts at 50% HP: lanterns out, faster charge', () => {
     expect(orunashPhase(501, 1000)).toBe(1);
     expect(orunashPhase(500, 1000)).toBe(2);
-    expect(orunashThrowsLanterns(1)).toBe(true);
-    expect(orunashThrowsLanterns(2)).toBe(false);
+    expect([0, 1, 2, 3].map((step) => orunashMove(1, step))).toEqual(['charge', 'wave', 'gore', 'charge']);
+    expect([0, 1, 2, 3, 4].map((step) => orunashMove(2, step))).toEqual(['charge', 'charge', 'wave', 'wave', 'gore']);
     expect(orunashChargeSpeed(2)).toBeGreaterThan(orunashChargeSpeed(1));
   });
 });
