@@ -32,7 +32,7 @@ import type { LostGold, TapState } from '../game/own-shadow';
 import { HeroDouble, RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
-import { ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
+import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
 import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
 import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
@@ -99,6 +99,11 @@ const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
 
 const BOW_DRAW_MS = 250;
+const HOLD_TIPS = {
+  archer: 'Palaikyk puolimo mygtuką – iššausi stiprią strėlę',
+  assassin: 'Palaikyk puolimo mygtuką – dingsi ir kirsi priešui iš už nugaros',
+  mage: 'Palaikyk puolimo mygtuką – paleisi sprogstantį kamuolį',
+} as const;
 
 const ICONS = {
   sword: '<svg viewBox="0 0 24 24"><path d="M21 3l-1 5L10 18l-4-4L16 4z" fill="currentColor"/><path d="M4 12l8 8M7 17l-4 4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -605,6 +610,12 @@ export class StepAScene extends Phaser.Scene {
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
     this.time.delayedCall(1500, () => this.grantUnreachableShadows());
     this.spawnOwnShadow();
+    if (window.localStorage.getItem(`${SAVE_KEY}-hold-tip`) === null) {
+      this.time.delayedCall(14000, () => {
+        this.toast(HOLD_TIPS[this.heroKind]);
+        writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-hold-tip`, '1']]);
+      });
+    }
     if (window.localStorage.getItem(`${SAVE_KEY}-dodge-tip`) === null) {
       this.time.delayedCall(6000, () => {
         this.toast('Du kartus greitai bakstelėk rodyklę – išsisuksi');
@@ -1050,6 +1061,10 @@ export class StepAScene extends Phaser.Scene {
     this.hp -= amount;
     this.floating(this.heroX, this.heroY - 84, `-${amount}`, '#ff8a7a');
     sfx('hurt');
+    if (this.charge.source !== null && performance.now() - this.charge.startedAt > HOLD_BREAK_MS) {
+      this.charge = idleCharge();
+      this.floating(this.heroX, this.heroY - 112, 'Nutraukta', '#c9b18a');
+    }
     if (this.hp > 0) {
       requestAnim(this.animMachine, { state: 'hurt', until: this.time.now + 260 }, this.time.now);
       this.heroSprite.setTint(0xff8a7a);
@@ -1817,7 +1832,7 @@ export class StepAScene extends Phaser.Scene {
     const releaseCharge = (event: PointerEvent): void => {
       const ended = endCharge(this.charge, event.pointerId, performance.now());
       this.charge = ended.state;
-      if (ended.heldMs !== null) this.contextAction(ended.heldMs);
+      if (ended.heldMs !== null) this.releaseAttack(ended.heldMs);
     };
     // A cancelled pointer (system gesture, capture loss) must not shoot.
     const cancelCharge = (event: PointerEvent): void => {
@@ -1894,7 +1909,7 @@ export class StepAScene extends Phaser.Scene {
       if (key === ' ' || key === 'j') {
         const ended = endCharge(this.charge, 'key', performance.now());
         this.charge = ended.state;
-        if (ended.heldMs !== null) this.contextAction(ended.heldMs);
+        if (ended.heldMs !== null) this.releaseAttack(ended.heldMs);
       }
       if (key === 'a' || key === 'arrowleft') this.keys.delete('left');
       if (key === 'd' || key === 'arrowright') this.keys.delete('right');
@@ -2844,28 +2859,118 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private get aiming(): boolean {
-    return this.heroKind === 'archer' && this.charge.source !== null
-      && this.time.now >= this.attackAt && this.animMachine.state !== 'death';
+    return this.charge.source !== null && this.time.now >= this.attackAt && this.animMachine.state !== 'death'
+      && (!this.sheet || this.sheet.classList.contains('hidden'));
+  }
+
+  private get holdRange(): number {
+    return this.heroKind === 'assassin' ? BACKSTAB_RANGE : this.attackRange();
   }
 
   private showAim(): void {
     const held = performance.now() - this.charge.startedAt;
-    const ready = held >= ARCHER_CHARGE_MS;
-    const key = ready ? 'archer-ready' : held >= BOW_DRAW_MS ? 'archer-hold' : 'archer-draw';
+    const ready = held >= HOLD_MS[this.heroKind];
+    const key = ready ? `${this.heroKind}-ready` : this.heroKind === 'archer' && held >= BOW_DRAW_MS ? 'archer-hold' : `${this.heroKind}-draw`;
     if (this.heroSprite.anims.currentAnim?.key !== key) {
       this.heroSprite.play(key, true);
+      const { x, y, colors } = this.heroKind === 'mage' ? { x: 40, y: 44, colors: [0x7fdcff, 0xeaf8ff] }
+        : this.heroKind === 'assassin' ? { x: 18, y: 26, colors: [SHADOW_VIOLET, 0xff5a7a] } : { x: 34, y: 33, colors: [0xf2bf4c, 0xfff3c8] };
       if (ready) {
-        this.fx.play('spark', this.heroX + 34 * this.facing, this.heroY - 33, { tint: 0xf2bf4c });
+        this.fx.play('spark', this.heroX + x * this.facing, this.heroY - y, { tint: colors[0] ?? 0xffffff });
         sfx('click');
-      }
+      } else if (this.heroKind !== 'archer') this.fx.gather(this.heroX + x * this.facing, this.heroY - y, colors, HOLD_MS[this.heroKind] - held);
     }
-    const enemy = this.nearestEnemy(this.attackRange());
+    const enemy = this.nearestEnemy(this.holdRange);
     if (enemy) this.facing = enemy.x >= this.heroX ? 1 : -1;
+  }
+
+  private get heroAlpha(): number {
+    if (this.time.now < this.dodgeUntil) return 0.55;
+    if (this.heroKind !== 'assassin' || !this.aiming || !this.grounded) return 1;
+    const held = performance.now() - this.charge.startedAt;
+    return held >= HOLD_MS.assassin ? 0.42 + Math.sin(this.time.now / 90) * 0.08 : 0.72;
+  }
+
+  private releaseAttack(heldMs: number): void {
+    if (this.heroKind === 'archer') { this.contextAction(heldMs); return; }
+    if (heldMs < HOLD_MS[this.heroKind] || this.time.now < this.attackAt || this.time.now < this.skillCastUntil) return;
+    if (this.transitioning || !this.grounded || this.animMachine.state === 'death' || (this.sheet && !this.sheet.classList.contains('hidden'))) return;
+    const enemy = this.nearestEnemy(this.holdRange);
+    if (!enemy) { this.contextAction(); return; }
+    this.attackAt = this.time.now + Math.round(620 * (1 - this.effects().attackSpeedPct));
+    this.facing = enemy.x >= this.heroX ? 1 : -1;
+    if (this.heroKind === 'mage') this.castOrb(enemy);
+    else this.backstab(enemy);
+  }
+
+  private castOrb(enemy: Enemy): void {
+    const now = this.time.now;
+    requestAnim(this.animMachine, { state: 'attack', until: now + 420 }, now);
+    this.heroSprite.play({ key: 'mage-attack', startFrame: 3 }, false);
+    this.heroLunge(-6, 90);
+    sfx('fire');
+    const crit = Math.random() < this.heroCritChance();
+    const amount = this.heroDamage() * (crit ? 1.7 + this.effects().critDamagePct : 1);
+    const from = { x: this.heroX + 40 * this.facing, y: this.heroY - 44 };
+    this.fx.fly('bolt', from, () => this.bodyOf(enemy), {
+      durationMs: Math.max(240, Math.abs(enemy.x - from.x) * 2.1), arc: 10, scale: 2.2, trail: [0x6fd8ff, 0xeaf8ff], trailEveryMs: 14,
+    }, (at) => {
+      this.fx.play('boltpop', at.x, at.y, { scale: 2.4 });
+      this.fx.shards(at.x, at.y, [0x7fdcff, 0x3a7ab8, 0xeaf8ff], 18, ORB_RADIUS * 0.8, 420);
+      this.cameras.main.shake(110, 0.004);
+      sfx('hit');
+      this.hitstop(true);
+      for (const { target } of explosionHits(at.x, ORB_RADIUS, enemy, this.foes(), 99)) this.damageEnemy(target, orbDamage(amount, target === enemy), crit);
+    });
+  }
+
+  private backstab(enemy: Enemy): void {
+    const now = this.time.now;
+    const startX = this.heroX;
+    const landing = backstabX(startX, enemy.x, enemy.behaviour === 'boss' ? 74 : 46, (x) => this.safeLandingX(startX, x));
+    this.vanishUntil = now + BACKSTAB_VANISH_MS;
+    this.invulnUntil = Math.max(this.invulnUntil, now + BACKSTAB_VANISH_MS + 90);
+    this.fx.play('smoke', startX, this.heroY + 4, { tint: SHADOW_VIOLET });
+    sfx('dodge');
+    requestAnim(this.animMachine, { state: 'attack', until: now + 480 }, now);
+    this.time.delayedCall(BACKSTAB_VANISH_MS, () => {
+      if (this.heroDown) return;
+      this.heroX = landing;
+      this.heroY = groundAt(landing); this.vy = 0; this.grounded = true;
+      this.facing = enemy.x >= landing ? 1 : -1;
+      this.fx.play('smoke', landing, this.heroY + 4, { tint: SHADOW_VIOLET, behind: true });
+      this.heroSprite.play({ key: 'assassin-attack', startFrame: 1 }, false);
+      this.heroSprite.setFlipX(this.facing < 0);
+      this.heroLunge(12, 90);
+      this.time.delayedCall(70, () => {
+        if (this.heroDown || !this.isFoe(enemy, BACKSTAB_RANGE)) return;
+        const at = this.bodyOf(enemy);
+        this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: 1.4 });
+        this.fx.shards(at.x, at.y, [0xff5a6a, 0x8a1f2b, SHADOW_VIOLET], 16, 52, 420);
+        sfx('hit');
+        this.hitstop(true);
+        this.damageEnemy(enemy, Math.round(this.heroDamage() * (BACKSTAB_MULTIPLIER + this.effects().critDamagePct)), true);
+      });
+    });
+  }
+
+  private safeLandingX(startX: number, wanted: number): number {
+    const { fromX, toX } = locationAt(startX);
+    let landing = Phaser.Math.Clamp(wanted, fromX + 40, toX - 40);
+    if (this.bossArena) {
+      const arena = BOSS_LOCATIONS.find((gate) => gate.kind === this.bossArena?.kind);
+      return arena ? clampArenaHeroX(arena, landing) : landing;
+    }
+    for (const gate of BOSS_LOCATIONS) {
+      if (startX < bossTriggerX(gate) && landing >= bossTriggerX(gate)) landing = bossTriggerX(gate) - 4;
+      if (startX > gate.arenaToX && landing <= gate.arenaToX) landing = gate.arenaToX + 4;
+    }
+    return landing;
   }
 
   private swing(drawnMs = 0): void {
     requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
-    if (drawnMs >= BOW_DRAW_MS) this.releaseBow();
+    if (this.heroKind === 'archer' && drawnMs >= BOW_DRAW_MS) this.releaseBow();
     else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
     if (this.heroKind === 'assassin') this.heroLunge(6);
@@ -2948,9 +3053,14 @@ export class StepAScene extends Phaser.Scene {
 
   private pressAttack(source: ChargeSource): boolean {
     if (this.charge.source !== null) return false;
-    if (this.heroKind !== 'archer' || this.contextKind() !== 'attack' || (this.sheet && !this.sheet.classList.contains('hidden'))) {
+    if (this.contextKind() !== 'attack' || (this.sheet && !this.sheet.classList.contains('hidden'))) {
       this.contextAction();
       return false;
+    }
+    if (this.heroKind !== 'archer') {
+      this.contextAction();
+      this.charge = beginCharge(this.charge, source, performance.now());
+      return true;
     }
     this.charge = beginCharge(this.charge, source, performance.now());
     this.fx.gather(this.heroX + 28 * this.facing, this.heroY - 32, [0xf2bf4c, 0xfff3c8], 600);
@@ -3256,20 +3366,7 @@ export class StepAScene extends Phaser.Scene {
     this.time.delayedCall(windupMs, () => {
       if (this.heroDown || !this.isFoe(enemy, def.range)) return;
       const startX = this.heroX;
-      const { fromX, toX } = locationAt(startX);
-      let landingX = Phaser.Math.Clamp(enemy.x + facing * 64, fromX + 40, toX - 40);
-      const arenaGate = this.bossArena ? BOSS_LOCATIONS.find((g) => g.kind === this.bossArena?.kind) : undefined;
-      if (arenaGate) landingX = clampArenaHeroX(arenaGate, landingX);
-      for (const gate of BOSS_LOCATIONS) {
-        // Dash never crosses the invisible boss trigger: entering a boss
-        // location is walking in, which plays the intro/loading.
-        if (!this.bossArena && facing > 0 && startX < bossTriggerX(gate) && landingX >= bossTriggerX(gate)) {
-          landingX = bossTriggerX(gate) - 4;
-        }
-        if (!this.bossArena && facing < 0 && startX > gate.arenaToX && landingX <= gate.arenaToX) {
-          landingX = gate.arenaToX + 4;
-        }
-      }
+      const landingX = this.safeLandingX(startX, enemy.x + facing * 64);
       const targets = dashPathTargets(startX, landingX, this.foes(140));
       const hitDone = new Set<Enemy>();
       const state = { t: 0 };
@@ -4146,7 +4243,7 @@ export class StepAScene extends Phaser.Scene {
 
   private trailDodge(time: number): void {
     const active = time < this.dodgeUntil;
-    this.heroSprite.setAlpha(active ? 0.55 : 1);
+    this.heroSprite.setAlpha(this.heroAlpha);
     if (!active || time < this.dodgeTrailAt) return;
     this.dodgeTrailAt = time + 45;
     const ghost = this.add.image(this.heroSprite.x, this.heroSprite.y, this.heroSprite.texture.key, this.heroSprite.frame.name)

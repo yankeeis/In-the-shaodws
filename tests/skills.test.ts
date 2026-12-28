@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_SKILLS, explosionHits, pierceHits, shadowLanding } from '../src/game/skills';
+import { backstabX, orbDamage, FIRST_SKILLS, explosionHits, pierceHits, shadowLanding } from '../src/game/skills';
 
 describe('first skills', () => {
   it('each class has a distinct first skill', () => {
@@ -227,5 +227,18 @@ describe('arrow rain zones and stolen cooldown', () => {
     expect(cooldownTotalAfterSteal(1, 5000)).toBe(5000); // never cast before
     expect(cooldownTotalAfterSteal(14000, 5000)).toBe(14000);
     expect(cooldownTotalAfterSteal(4000, 6500.2)).toBe(6501);
+  });
+});
+
+describe('held attacks', () => {
+  const open = (x: number): number => x;
+  it('lands behind the enemy, or in front when a wall leaves no room', () => {
+    expect(backstabX(100, 200, 46, open)).toBe(246);
+    expect(backstabX(300, 200, 46, open)).toBe(154);
+    expect(backstabX(100, 200, 46, (x) => Math.min(x, 210))).toBe(154);
+  });
+  it('orb hurts neighbours for half', () => {
+    expect(orbDamage(100, true)).toBe(180);
+    expect(orbDamage(100, false)).toBe(90);
   });
 });

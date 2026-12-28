@@ -64,15 +64,19 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
       });
     }
   }
-  const bow: readonly { key: string; frames: number[]; frameRate: number; repeat: number }[] = [
-    { key: 'archer-draw', frames: [0, 1, 2], frameRate: 12, repeat: 0 },
-    { key: 'archer-hold', frames: [2, 3], frameRate: 9, repeat: -1 },
-    { key: 'archer-ready', frames: [4, 5], frameRate: 9, repeat: -1 },
+  const held: readonly { key: string; sheet: string; frames: number[]; frameRate: number; repeat: number }[] = [
+    { key: 'archer-draw', sheet: 'archer-draw', frames: [0, 1, 2], frameRate: 12, repeat: 0 },
+    { key: 'archer-hold', sheet: 'archer-draw', frames: [2, 3], frameRate: 9, repeat: -1 },
+    { key: 'archer-ready', sheet: 'archer-draw', frames: [4, 5], frameRate: 9, repeat: -1 },
+    { key: 'mage-draw', sheet: 'mage-attack', frames: [0, 1, 2], frameRate: 10, repeat: 0 },
+    { key: 'mage-ready', sheet: 'mage-attack', frames: [3, 4, 5], frameRate: 10, repeat: -1 },
+    { key: 'assassin-draw', sheet: 'assassin-attack', frames: [0], frameRate: 8, repeat: 0 },
+    { key: 'assassin-ready', sheet: 'assassin-attack', frames: [5, 0], frameRate: 6, repeat: 0 },
   ];
-  for (const def of bow) {
+  for (const def of held) {
     if (!scene.anims.exists(def.key)) {
       scene.anims.create({
-        key: def.key, frames: scene.anims.generateFrameNumbers('archer-draw', { frames: def.frames }),
+        key: def.key, frames: scene.anims.generateFrameNumbers(def.sheet, { frames: def.frames }),
         frameRate: def.frameRate, repeat: def.repeat,
       });
     }

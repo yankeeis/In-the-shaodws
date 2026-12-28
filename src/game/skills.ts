@@ -221,6 +221,19 @@ export const addMark = addBloodMark;
 export const marksAt = bloodMarksAt;
 
 export const ARCHER_CHARGE_MS = 600;
+export const HOLD_MS: Readonly<Record<SkillClass, number>> = { archer: ARCHER_CHARGE_MS, assassin: 600, mage: 800 };
+export const HOLD_BREAK_MS = 250;
+export const BACKSTAB_RANGE = 210;
+export const BACKSTAB_MULTIPLIER = 2;
+export const BACKSTAB_VANISH_MS = 130;
+export const ORB_MULTIPLIER = 1.8;
+export const ORB_RADIUS = 85;
+export const orbDamage = (amount: number, primary: boolean): number => Math.round(amount * ORB_MULTIPLIER * (primary ? 1 : 0.5));
+export const backstabX = (heroX: number, enemyX: number, gap: number, clamp: (x: number) => number): number => {
+  const side = enemyX >= heroX ? 1 : -1;
+  const behind = clamp(enemyX + side * gap);
+  return (behind - enemyX) * side >= gap * 0.5 ? behind : clamp(enemyX - side * gap);
+};
 export const ARCHER_RAIN_ARROWS = 12;
 export const ARCHER_RAIN_MS = 2000;
 export const ARCHER_RAIN_SLOW_MS = 2000;

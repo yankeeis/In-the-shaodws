@@ -7,7 +7,7 @@ export const KEYBOARD_CONTROLS: readonly ControlRow[] = [
   { keys: ['Tarpas', 'Pelė', 'J'], action: 'Pulti, kalbėti, kasti, paimti' },
   { keys: ['Tarpas', 'Enter'], action: 'Pokalbis: toliau' },
   { keys: ['Esc'], action: 'Uždaryti langą' },
-  { keys: ['Laikyti tarpą'], action: 'Lankininko stiprus šūvis: palaikyk 0,6 s ir paleisk, žala dviguba' },
+  { keys: ['Laikyti tarpą'], action: 'Stiprus smūgis: palaikyk, kol sužimba, ir paleisk. Kiekviena klasė turi savo' },
   { keys: ['1', '2', '3'], action: 'Skilai' },
   { keys: ['E'], action: 'Šešėlio skilas' },
   { keys: ['Q'], action: 'Eliksyras' },
@@ -19,7 +19,7 @@ export const TOUCH_CONTROLS: readonly ControlRow[] = [
   { keys: ['▲'], action: 'Šokti' },
   { keys: ['Didysis mygtukas'], action: 'Pulti, kalbėti, kasti, paimti' },
   { keys: ['Pokalbis'], action: 'Bakstelėk bet kur ant jo – eis toliau' },
-  { keys: ['Laikyti didįjį'], action: 'Lankininko stiprus šūvis: palaikyk 0,6 s ir paleisk, žala dviguba' },
+  { keys: ['Laikyti didįjį'], action: 'Stiprus smūgis: palaikyk, kol sužimba, ir paleisk. Kiekviena klasė turi savo' },
   { keys: ['Violetinis'], action: 'Šešėlio skilas' },
   { keys: ['Buteliukas'], action: 'Eliksyras' },
 ];
