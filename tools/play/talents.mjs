@@ -9,7 +9,7 @@ for(const cls of ['assassin','archer','mage']){
   await p.locator('[data-talent="1"]').click();await p.locator('[data-act=plus]').click();
   ok(cls+' nemokamas rangas',await p.evaluate(()=>S.talents.ranks[1]===1&&S.state.gold===100));
   await p.evaluate(()=>{S.talents.bonus=-39;S.renderTalentsPanel()});await p.locator('[data-act=plus]').click();
-  ok(cls+' pirktas uz auksa',await p.evaluate(()=>S.talents.ranks[1]===2&&S.state.gold===82),await p.evaluate(()=>S.state.gold));
+  ok(cls+' pirktas uz auksa',await p.evaluate(()=>S.talents.ranks[1]===2&&S.state.gold===46),await p.evaluate(()=>S.state.gold));
   ok(cls+' issaugota',await p.evaluate(c=>JSON.parse(localStorage['in-the-shadows-step-a-v1-talents2-'+c]).ranks[1]===2,cls));
   const r=await p.evaluate(()=>{S.talents={ranks:Array(9).fill(25),paid:Array(9).fill(0),bonus:999,spent:0};S.closePanel();
     const mob=S.enemies.find(e=>e.behaviour!=='boss'&&e.x>1500);const others=S.enemies.filter(e=>e!==mob&&e.behaviour!=='boss').slice(0,3);

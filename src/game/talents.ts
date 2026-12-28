@@ -155,7 +155,7 @@ export const freeTalentPoints = (state: TalentState, level: number): number =>
 
 export const talentRankCap = (level: number): number => Math.min(TALENT_MAX_RANK, level + TALENT_LEVEL_HEADROOM);
 
-export const talentRankPrice = (rank: number): number => Math.round(15 * 1.2 ** rank);
+export const talentRankPrice = (rank: number): number => Math.round(45 * 1.2 ** rank);
 
 /** Buys one rank, using a free point first. Returns the gold paid, or null when not possible. */
 export const buyTalentRank = (state: TalentState, index: number, level: number, gold: number): number | null => {
