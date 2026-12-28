@@ -55,10 +55,10 @@ export const ENEMIES: Record<EnemyKind, {
   nashgra: { name: 'Nashgra', hpMult: 3, damageMult: 1.6, speed: 44, height: 78, attackRange: 66, attackCooldownMs: 1600, drop: 'siūlas', gold: 18, behaviour: 'split' },
   oruzi: { name: 'Oruzi', hpMult: 3.2, damageMult: 1.9, speed: 58, height: 85, attackRange: 84, attackCooldownMs: 1350, drop: 'legendinis daiktas', gold: 900, behaviour: 'boss', fixedLevel: 18, xp: 1700 },
   shovei: { name: 'Shovei', hpMult: 6, damageMult: 1.9, speed: 78, height: 145, attackRange: 96, attackCooldownMs: 1300, drop: 'vardas', gold: 1500, behaviour: 'boss', fixedLevel: 20, xp: 1500 },
-  umrenzi: { name: 'Umrenzi', hpMult: 0.8, damageMult: 1.1, speed: 106, height: 52, attackRange: 58, attackCooldownMs: 1300, drop: 'žuvies dantis', gold: 11, behaviour: 'melee' },
-  renilk: { name: 'Renilk', hpMult: 0.6, damageMult: 0.6, speed: 44, height: 44, attackRange: 50, attackCooldownMs: 1500, drop: 'kriauklės šukė', gold: 11, behaviour: 'melee' },
-  saltar: { name: 'Saltar', hpMult: 1.5, damageMult: 1.2, speed: 56, height: 50, attackRange: 56, attackCooldownMs: 1400, drop: 'inkaro grandis', gold: 16, behaviour: 'melee' },
-  tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.5, speed: 52, height: 95, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
+  umrenzi: { name: 'Umrenzi', hpMult: 0.8, damageMult: 1.4, speed: 106, height: 52, attackRange: 58, attackCooldownMs: 1300, drop: 'žuvies dantis', gold: 11, behaviour: 'melee' },
+  renilk: { name: 'Renilk', hpMult: 0.6, damageMult: 0.75, speed: 44, height: 44, attackRange: 50, attackCooldownMs: 1500, drop: 'kriauklės šukė', gold: 11, behaviour: 'melee' },
+  saltar: { name: 'Saltar', hpMult: 1.5, damageMult: 1.5, speed: 56, height: 50, attackRange: 56, attackCooldownMs: 1400, drop: 'inkaro grandis', gold: 16, behaviour: 'melee' },
+  tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.9, speed: 52, height: 95, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
 };
 export interface MobStats {
   kind: EnemyKind; name: string; level: number; maxHp: number; damage: number;

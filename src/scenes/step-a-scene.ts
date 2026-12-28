@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { imageByKey, sheetByKey } from '../assets/manifest';
-import { enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
+import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
 import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
 import type { GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
@@ -998,7 +998,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.hp <= 0 || this.transitioning || this.time.now < this.invulnUntil) return; // dead heroes take no further hits: one death, one gold loss, one respawn
     this.lastCombatAt = this.time.now;
     if (this.time.now < this.shadowGuardUntil) { this.absorbHit(); return; }
-    const amount = Math.max(1, Math.round(rawAmount - this.heroArmor()));
+    const amount = damageAfterArmor(rawAmount, this.heroArmor());
     this.hp -= amount;
     this.floating(this.heroX, this.heroY - 84, `-${amount}`, '#ff8a7a');
     sfx('hurt');
@@ -3992,7 +3992,7 @@ export class StepAScene extends Phaser.Scene {
     const enemy = this.makeEnemy('shoilk', lostGold.x, { hp: this.heroDamage() * 6, level: this.state.level });
     enemy.name = 'Tavo šešėlis';
     enemy.height = 60;
-    enemy.damage = Math.round(this.heroMaxHp() * 0.12 + this.heroArmor());
+    enemy.damage = rawDamageFor(this.heroMaxHp() * 0.12, this.heroArmor());
     enemy.gold = lostGold.gold;
     enemy.label?.setText(`Tavo šešėlis · ${lostGold.gold} aukso`).setColor('#d9b8ff').setY(-74);
     this.ownShadow = { enemy, double: new HeroDouble(this, enemy.node, enemy.sprite, this.heroKind, [HERO_ORIGIN_X, HERO_ORIGIN_Y]) };

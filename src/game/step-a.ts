@@ -124,6 +124,14 @@ export const heroStats = (level: number, heroClass: HeroClassId = 'assassin'): H
   };
 };
 
+export const damageAfterArmor = (raw: number, armor: number): number => {
+  const hit = Math.max(1, raw);
+  return Math.max(1, Math.round(hit * hit / (hit + Math.max(0, armor))));
+};
+
+export const rawDamageFor = (taken: number, armor: number): number =>
+  Math.round((taken + Math.sqrt(taken * taken + 4 * taken * Math.max(0, armor))) / 2);
+
 /** What one level-up grants, for the banner. */
 export const levelUpGains = (heroClass: HeroClassId): { readonly maxHp: number; readonly damage: number } => ({
   maxHp: CLASS_GROWTH[heroClass].hpPerLevel,
