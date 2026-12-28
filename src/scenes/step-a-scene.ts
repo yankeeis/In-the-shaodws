@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { usesKeyboard } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
 import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
@@ -254,6 +255,7 @@ export class StepAScene extends Phaser.Scene {
   private skyDecor: Phaser.GameObjects.Graphics | null = null;
   private horizonHaze: Phaser.GameObjects.Graphics | null = null;
   private dialogueDone: (() => void) | null = null;
+  private dialogueNext: (() => void) | null = null;
   private skillCastUntil = 0;
   private comboStep = 0;
   private charge: ChargeState = idleCharge();
@@ -401,7 +403,7 @@ export class StepAScene extends Phaser.Scene {
     if (spawn && spawn.id !== 'orutar') { this.heroX = spawn.spawnX; this.heroY = groundAt(this.heroX); }
     this.waves = []; this.lastSkill = { index: -1, at: -100000 };
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
-    this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
+    this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.dialogueNext = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
     this.charge = idleCharge(); this.comboStep = 0; this.comboAt = -100000; this.veiziStealAt = 0; this.heroSlowUntil = 0; this.lastMoveDir = 0; this.lastCombatAt = -100000;
     this.hitstopUntil = 0; this.setPace(1);
     Object.assign(this.animMachine, createAnimMachine());
@@ -1783,6 +1785,12 @@ export class StepAScene extends Phaser.Scene {
     const keydown = (event: KeyboardEvent): void => {
       if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
+      if (key === 'escape' && this.sheet && !this.sheet.classList.contains('hidden')) { event.preventDefault(); this.closePanel(); return; }
+      if (this.dialogueNext && (key === 'j' || key === 'enter' || key === ' ')) {
+        event.preventDefault();
+        if (!event.repeat) this.dialogueNext();
+        return;
+      }
       if (!event.repeat && (key === 'a' || key === 'arrowleft')) this.tapDirection(-1);
       if (!event.repeat && (key === 'd' || key === 'arrowright')) this.tapDirection(1);
       if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
@@ -1887,6 +1895,7 @@ export class StepAScene extends Phaser.Scene {
     // Closing a dialogue early (X / tab switch) must not complete it: the
     // talk-quest callback fires only from the final dialogue line.
     this.dialogueDone = null;
+    this.dialogueNext = null;
     this.panelTab = '';
     this.sheet?.classList.add('hidden');
     this.overlay?.querySelectorAll('[data-tab]').forEach((b) => b.classList.remove('active'));
@@ -1895,6 +1904,7 @@ export class StepAScene extends Phaser.Scene {
     this.overlay?.classList.add('panel-open');
     this.panelTab = tab;
     const compact = tab === '';
+    if (!compact) this.dialogueNext = null;
     this.clearControls();
     this.sheet?.classList.toggle('compact', compact);
     if (this.sheet) {
@@ -1979,17 +1989,24 @@ export class StepAScene extends Phaser.Scene {
 
   private playLines(lines: readonly string[], name: string): void {
     let index = 0;
-    const openedAt = performance.now();
+    let shownAt = performance.now();
+    const next = (): void => {
+      if (performance.now() - shownAt < (index === 0 ? 420 : 180)) return;
+      index += 1;
+      if (index < lines.length) { shownAt = performance.now(); render(); return; }
+      const done = this.dialogueDone;
+      this.closePanel();
+      done?.();
+    };
     const render = (): void => {
       if (!this.sheetBody) return;
       const line = dialogueLine(lines[index] ?? '', name, this.heroName);
-      this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${index >= lines.length - 1 ? 'Uždaryti' : 'Toliau'}</button></div>`;
-      this.sheetBody.querySelector('.sa-dialogue-next')?.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation();
-        if (performance.now() - openedAt < 420) return;
-        index += 1;
-        if (index >= lines.length) { const done = this.dialogueDone; this.dialogueDone = null; this.closePanel(); done?.(); } else render();
-      });
+      const last = index >= lines.length - 1;
+      const keyHint = usesKeyboard() ? '<kbd>J</kbd>' : '';
+      this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${last ? 'Baigti' : 'Toliau'} <i>${last ? '✓' : '▶'}</i>${keyHint}</button></div>`;
+      this.sheetBody.querySelector('.pn-dialogue')?.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation(); next(); });
     };
+    this.dialogueNext = next;
     render();
     this.showPanel('');
   }

@@ -5,6 +5,8 @@ export const KEYBOARD_CONTROLS: readonly ControlRow[] = [
   { keys: ['A A', 'D D'], action: 'Išsisukti: dukart greitai ta pati kryptis' },
   { keys: ['W', '↑', 'Tarpas'], action: 'Šokti' },
   { keys: ['J'], action: 'Pulti, kalbėti, kasti, paimti' },
+  { keys: ['J', 'Enter', 'Tarpas'], action: 'Pokalbis: toliau' },
+  { keys: ['Esc'], action: 'Uždaryti langą' },
   { keys: ['J laikyti'], action: 'Įtempti lanką (tik lankininkas)' },
   { keys: ['1', '2', '3'], action: 'Skilai' },
   { keys: ['E'], action: 'Šešėlio skilas' },
@@ -16,12 +18,13 @@ export const TOUCH_CONTROLS: readonly ControlRow[] = [
   { keys: ['◀ ◀', '▶ ▶'], action: 'Išsisukti: dukart greitai bakstelėk' },
   { keys: ['▲'], action: 'Šokti' },
   { keys: ['Didysis mygtukas'], action: 'Pulti, kalbėti, kasti, paimti' },
+  { keys: ['Pokalbis'], action: 'Bakstelėk bet kur ant jo – eis toliau' },
   { keys: ['Laikyti'], action: 'Įtempti lanką (tik lankininkas)' },
   { keys: ['Violetinis'], action: 'Šešėlio skilas' },
   { keys: ['Buteliukas'], action: 'Eliksyras' },
 ];
 
-const usesKeyboard = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+export const usesKeyboard = (): boolean => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 export const buildControlsGuide = (): HTMLElement => {
   const section = document.createElement('section');
