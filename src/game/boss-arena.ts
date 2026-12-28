@@ -1,13 +1,12 @@
 import { BOSS_LOCATIONS } from './locations';
 import type { BossLocationDef } from './locations';
 
-// Separate boss arena flow (every mini and main boss): there are NO gate
-// sprites and nothing to press. Walking into the invisible trigger zone at
-// the edge of a boss location plays that boss's own intro/loading animation
-// into its separate arena; the hero is locked inside while the boss lives,
-// and on defeat the loading transition returns the hero to the original spot
-// before the trigger. A defeated main boss's location is simply walkable
-// (grave inside); a mini-boss arena can be entered again once respawned.
+// Separate boss arena flow (every mini and main boss): a gate stands at the
+// edge of a live boss's location and the hero enters it on purpose, with the
+// action button. Its own intro plays into a separate arena; the hero is locked
+// inside while the boss lives, and on defeat returns to the spot before the
+// gate. A defeated main boss's location is simply walkable (grave inside); a
+// mini-boss arena can be entered again once respawned.
 
 export interface BossArenaState {
   kind: string;
@@ -27,7 +26,7 @@ export const ARENA_EDGE_MARGIN = 24;
 export const arenaEntryX = (gate: BossLocationDef, side: 1 | -1): number =>
   side > 0 ? gate.arenaFromX + ARENA_ENTRY_OFFSET : gate.arenaToX - ARENA_ENTRY_OFFSET;
 
-/** Invisible trigger at the boss-location edge (no gate sprite/blocking). */
+/** Gate line at the boss-location edge. */
 export const bossTriggerX = (gate: BossLocationDef): number => gate.arenaFromX;
 
 /** Original spot before the trigger on the side the hero came from. */
@@ -169,4 +168,24 @@ export const bossHeroSeparationX = (
   const side = bossX >= heroX ? 1 : -1;
   return Math.min(gate.arenaToX - ARENA_EDGE_MARGIN,
     Math.max(gate.arenaFromX + ARENA_EDGE_MARGIN, heroX + side * minGap));
+};
+
+export const GATE_REACH = 64;
+export const GATE_CALM_MS = 1200;
+
+export const gateSide = (gate: BossLocationDef, heroX: number): 1 | -1 | null =>
+  heroX < gate.arenaFromX ? 1 : heroX > gate.arenaToX ? -1 : null;
+
+export const gateEdgeX = (gate: BossLocationDef, side: 1 | -1): number => (side > 0 ? gate.arenaFromX : gate.arenaToX);
+
+export const gateInReach = (gate: BossLocationDef, heroX: number): 1 | -1 | null => {
+  const side = gateSide(gate, heroX);
+  return side !== null && Math.abs(gateEdgeX(gate, side) - heroX) <= GATE_REACH ? side : null;
+};
+
+export const spotBeforeGate = (returnX: number, facing: 1 | -1): number => {
+  const spot = returnX - facing * 200;
+  const other = bossLocationAtX(spot);
+  if (!other) return spot;
+  return facing > 0 ? other.arenaFromX - 60 : other.arenaToX + 60;
 };

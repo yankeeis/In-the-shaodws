@@ -49,7 +49,7 @@ import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
 import { MAIN_BOSS_KINDS, bossGraveFile, bossGraveKey, bossRespawnReady, grantBossReward, isEncounterBoss, isMainBoss, mainBossGone, parseClaimedBossRewards, repeatBossAmount } from '../game/boss-encounters';
 import type { MainBossKind } from '../game/boss-encounters';
-import { BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX, arenaReturnX, bossArenaContent, bossGraveVisible, bossHeroSeparationX, bossLocationAtX, bossTriggerX, clampMobOutOfBossLocations, sameBossSide, bossVisibleInWorld, clampArenaHeroX, insideArena } from '../game/boss-arena';
+import { GATE_CALM_MS, gateEdgeX, gateInReach, gateSide, spotBeforeGate, BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX, arenaReturnX, bossArenaContent, bossGraveVisible, bossHeroSeparationX, bossLocationAtX, bossTriggerX, clampMobOutOfBossLocations, sameBossSide, bossVisibleInWorld, clampArenaHeroX, insideArena } from '../game/boss-arena';
 import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { namedGreeting } from '../data/chapter-one';
@@ -105,7 +105,10 @@ const HOLD_TIPS = {
   mage: 'Palaikyk puolimo mygtuką – paleisi sprogstantį kamuolį',
 } as const;
 
+const BOSS_GATE_HEIGHT = PROP_HEIGHTS['boss-gate-open'];
+
 const ICONS = {
+  gate: '<img class="item-icon" src="assets/interactives/boss-gate-open.png" alt="" />',
   sword: '<svg viewBox="0 0 24 24"><path d="M21 3l-1 5L10 18l-4-4L16 4z" fill="currentColor"/><path d="M4 12l8 8M7 17l-4 4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   whirl: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 1 1 8.5 4a7 7 0 0 0 11.5 11.5z" fill="currentColor"/></svg>',
@@ -223,6 +226,7 @@ export class StepAScene extends Phaser.Scene {
   private locBannerNode: HTMLDivElement | null = null;
   private locBannerTimer = 0;
   private tabletNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
+  private gateNodes: { gate: BossLocationDef; side: 1 | -1; node: Phaser.GameObjects.Container; open: Phaser.GameObjects.Image; locked: Phaser.GameObjects.Image }[] = [];
   private campfireNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
   private propNodes: { x: number; node: Phaser.GameObjects.Image }[] = [];
   private secretNodes: { location: LocationDef; node: Phaser.GameObjects.Container }[] = [];
@@ -423,7 +427,7 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear();
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear();
     this.heroKind = loadSession(240).player.heroClass;
     this.talentRanks = parseTalentRanks(window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
@@ -590,10 +594,6 @@ export class StepAScene extends Phaser.Scene {
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
-    if (this.waitingForOrunash()) {
-      const kethtar = this.enemies.find((enemy) => enemy.kind === 'kethtar');
-      if (kethtar) { kethtar.alive = false; kethtar.node.setVisible(false); }
-    }
     this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 1).setAlpha(0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
     this.bossLine = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#F3E6C8', align: 'center' })
@@ -609,6 +609,8 @@ export class StepAScene extends Phaser.Scene {
     this.fx = new SkillFxLayer(this);
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
     this.time.delayedCall(1500, () => this.grantUnreachableShadows());
+    const beaten = this.enemies.find((enemy) => enemy.kind === this.guardAlreadyBeaten());
+    if (beaten) { beaten.alive = false; beaten.node.setVisible(false); }
     this.spawnOwnShadow();
     if (window.localStorage.getItem(`${SAVE_KEY}-hold-tip`) === null) {
       this.time.delayedCall(14000, () => {
@@ -641,7 +643,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   /** Generated sprites for travel tablets, town campfires,
-   *  secret markers and world props. No boss gates exist at all. */
+   *  secret markers and world props. */
   private buildLocationProps(): void {
     LOCATIONS.forEach((location, index) => {
       const tablet = this.add.container(0, 0).setDepth(7);
@@ -668,6 +670,19 @@ export class StepAScene extends Phaser.Scene {
       secret.add(marker);
       this.secretNodes.push({ location, node: secret });
     });
+    for (const gate of BOSS_LOCATIONS) for (const side of [1, -1] as const) {
+      const node = this.add.container(0, 0).setDepth(7);
+      const picture = (key: 'boss-gate-open' | 'boss-gate-locked'): Phaser.GameObjects.Image => {
+        const image = this.add.image(0, 4, interactiveKey(key)).setOrigin(0.5, 1);
+        return image.setDisplaySize(Math.round(BOSS_GATE_HEIGHT * image.width / image.height), BOSS_GATE_HEIGHT);
+      };
+      const open = picture('boss-gate-open');
+      const locked = picture('boss-gate-locked');
+      const label = this.add.text(0, -BOSS_GATE_HEIGHT - 4, gate.name, { fontFamily: FONT, fontSize: '16px', color: '#F2BF4C' })
+        .setOrigin(0.5, 1).setStroke('#17100c', 4);
+      node.add([open, locked, label]);
+      this.gateNodes.push({ gate, side, node, open, locked });
+    }
     for (const [name, x, height] of WORLD_PROPS) {
       const node = this.add.image(0, 0, interactiveKey(name)).setOrigin(0.5, 1).setDepth(6);
       node.setDisplaySize(Math.round(height * node.width / Math.max(1, node.height)), height);
@@ -706,6 +721,16 @@ export class StepAScene extends Phaser.Scene {
       && !this.claimedBossRewards.includes(kind)
       && Math.abs((this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999) - this.heroX) < 90
       && sameBossSide(this.heroX, this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999)) ?? null;
+  }
+
+  private nearestGate(): { gate: BossLocationDef; side: 1 | -1 } | null {
+    if (this.bossArena || this.time.now - this.lastCombatAt < GATE_CALM_MS) return null;
+    for (const gate of BOSS_LOCATIONS) {
+      const side = gateInReach(gate, this.heroX);
+      if (side === null || !this.enemies.find((enemy) => enemy.kind === gate.kind)?.alive) continue;
+      if (bossLocationStatus(gate, this.progress()).unlocked) return { gate, side };
+    }
+    return null;
   }
 
   private restAtCampfire(campfire: LocationDef): void {
@@ -841,7 +866,8 @@ export class StepAScene extends Phaser.Scene {
           }
           return;
         }
-        this.enterBossArena(gate, -1);
+        if (this.auto) this.enterBossArena(gate, -1);
+        else this.askToEnter(gate);
         return;
       }
     }
@@ -900,9 +926,14 @@ export class StepAScene extends Phaser.Scene {
     later(timing.totalMs, () => { this.transitioning = false; });
   }
 
-  /** Separate arena per boss: walking into the invisible trigger at the
-   *  boss-location edge plays that boss's intro/loading animation into its
-   *  own arena; victory returns to the original pre-trigger spot. */
+  private askToEnter(gate: BossLocationDef): void {
+    if (this.time.now < this.bossToastAt) return;
+    this.bossToastAt = this.time.now + 6000;
+    this.toast(`${gate.name} laukia už vartų. Spausk veiksmą, kai būsi pasiruošęs`);
+  }
+
+  /** Separate arena per boss: entering its gate plays that boss's intro into
+   *  its own arena; victory returns to the spot before the gate. */
   private enterBossArena(gate: BossLocationDef, side: 1 | -1): void {
     if (this.transitioning || this.bossArena) return;
     const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
@@ -1081,7 +1112,7 @@ export class StepAScene extends Phaser.Scene {
       const lost = goldLeftBehind(this.state.gold);
       const forgotten = this.lostGold?.gold ?? 0;
       this.state.gold -= lost;
-      this.lostGold = lost > 0 || !this.shadowHeard ? { x: lostGoldPlace(this.bossArena?.returnX ?? this.heroX, respawnX), gold: lost } : null;
+      this.lostGold = lost > 0 || !this.shadowHeard ? { x: lostGoldPlace(this.bossArena ? spotBeforeGate(this.bossArena.returnX, this.bossArena.returnFacing) : this.heroX, respawnX), gold: lost } : null;
       this.dodgeUntil = 0;
       for (const enemy of this.enemies) enemy.provokedUntil = 0;
       this.auto = false; this.autoHeld = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
@@ -1229,8 +1260,10 @@ export class StepAScene extends Phaser.Scene {
     } else this.bossPlay(enemy, 'kethtar-idle');
   }
 
-  private waitingForOrunash(): boolean {
-    return QUESTS[this.questStage]?.target === 'orunash' && this.defeatedBosses.includes('kethtar');
+  private guardAlreadyBeaten(): string | null {
+    const target = QUESTS[this.questStage]?.target;
+    const guard = BOSS_LOCATIONS.find((gate) => gate.kind === target)?.requiresDefeated ?? null;
+    return guard !== null && this.defeatedBosses.includes(guard) ? guard : null;
   }
 
   private bossSay(text: string, ms = 3600): void {
@@ -2840,7 +2873,7 @@ export class StepAScene extends Phaser.Scene {
     const campfire = this.nearestCampfire();
     const npcCloser = npc !== null && campfire !== null
       && (npc.bang.visible || Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX));
-    if (!threatened && (this.shadowInReach() || this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret())) return 'interact';
+    if (!threatened && (this.shadowInReach() || this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret() || (this.nearestGate() && !npc))) return 'interact';
     if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
       this.nearestNpc() !== null,
@@ -3092,6 +3125,8 @@ export class StepAScene extends Phaser.Scene {
       this.restAtCampfire(campfire);
       return;
     }
+    const entrance = questPoint || kind !== 'interact' ? null : this.nearestGate();
+    if (entrance) { this.enterBossArena(entrance.gate, entrance.side); return; }
     const secret = questPoint || kind !== 'interact' ? null : this.nearestSecret();
     if (secret) {
       const first = !this.visitedSecrets.includes(secret.id);
@@ -4160,6 +4195,17 @@ export class StepAScene extends Phaser.Scene {
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
       entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width);
     }
+    const gateProgress = this.progress();
+    for (const { gate, side, node, open, locked } of this.gateNodes) {
+      const x = gateEdgeX(gate, side) + side * 34;
+      const alive = this.enemies.find((enemy) => enemy.kind === gate.kind)?.alive ?? false;
+      const shown = !bossSpan && alive && gateSide(gate, this.heroX) === side && Math.abs(x - this.heroX) < width;
+      node.setVisible(shown);
+      if (!shown) continue;
+      const { unlocked } = bossLocationStatus(gate, gateProgress);
+      open.setVisible(unlocked); locked.setVisible(!unlocked);
+      node.setPosition(x - this.camX, this.groundScreenY + groundAt(gateEdgeX(gate, side)));
+    }
     for (const entry of this.campfireNodes) {
       const x = entry.location.campfireX ?? entry.location.spawnX;
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
@@ -4575,9 +4621,8 @@ export class StepAScene extends Phaser.Scene {
       const progress = this.progress();
       for (const gate of BOSS_LOCATIONS) {
         const status = bossLocationStatus(gate, progress);
-        // No gate sprite and nothing to open: the boss location edge is an
-        // invisible trigger. A still-locked boss cannot be entered early —
-        // walking into the edge just says what is missing.
+        // A still-locked boss cannot be entered early — walking into its
+        // gate just says what is missing.
         if (!status.unlocked && !this.bossArena
           && ((this.heroX < bossTriggerX(gate) && nextX >= bossTriggerX(gate))
             || (this.heroX > gate.arenaToX && nextX <= gate.arenaToX))) {
@@ -4587,14 +4632,14 @@ export class StepAScene extends Phaser.Scene {
             this.toast(lockedBossMessage(status));
           }
         }
-        // Separate arena: walking into a live boss's location loads its
-        // intro animation and arena.
+        // The gate of a live boss stops the hero; the action button enters.
         const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
         const side = arenaCrossingSide(gate, this.heroX, nextX,
           status.unlocked, boss?.alive ?? false, this.bossArena !== null);
         if (side !== null) {
-          nextX = this.heroX;
-          this.enterBossArena(gate, side);
+          nextX = gateEdgeX(gate, side) - side * 4;
+          if (this.auto) this.enterBossArena(gate, side);
+          else this.askToEnter(gate);
           break;
         }
       }
@@ -4646,7 +4691,7 @@ export class StepAScene extends Phaser.Scene {
         // defeated boss is fightable again on re-entering its area.
         const gate = enemy.behaviour === 'boss'
           ? BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind) : undefined;
-        const back = mainBossGone(enemy.kind, this.defeatedBosses) || (enemy.kind === 'kethtar' && this.waitingForOrunash()) ? false : gate
+        const back = mainBossGone(enemy.kind, this.defeatedBosses) || enemy.kind === this.guardAlreadyBeaten() ? false : gate
           ? bossRespawnReady({
             now: time, respawnAt: enemy.respawnAt, heroX: this.heroX, homeX: enemy.homeX,
             arenaFromX: gate.arenaFromX, arenaToX: gate.arenaToX,
@@ -4763,7 +4808,7 @@ export class StepAScene extends Phaser.Scene {
     }
     // Context action icon + skill cooldowns
     const kind = this.contextKind();
-    const icon = kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
+    const icon = kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
     if (this.actionBtn && this.actionBtn.dataset['icon'] !== icon) {
       this.actionBtn.dataset['icon'] = icon;
       this.actionBtn.innerHTML = icon;

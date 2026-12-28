@@ -4,7 +4,7 @@
 // shows its banner and palette. Stone tablets are landmarks and the death
 // respawn point for their location; fast travel (Žemėlapis) is optional and
 // only to unlocked locations. Campfires stand in towns.
-// Boss locations have NO gates: an invisible trigger at the location edge
+// Boss locations have a gate at the location edge; the action button there
 // loads that boss's separate arena/intro. Main bosses stay dead (grave
 // only); mini-bosses return later for repeat/global quests.
 
@@ -198,7 +198,7 @@ export const canTravelTo = (id: string, progress: ProgressState): boolean => {
   return location !== undefined && locationStatus(location, progress).unlocked;
 };
 
-// --- Boss locations (no gates, invisible edge trigger) ----------------------
+// --- Boss locations (gate at the edge) ----------------------
 
 export interface BossLocationDef {
   kind: string;

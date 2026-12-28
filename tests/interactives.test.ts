@@ -4,7 +4,7 @@ import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, inter
 import { QUESTS } from '../src/data/quests';
 describe('interactive sprite pack', () => {
   it('has a generated PNG for every sprite', () => {
-    expect(INTERACTIVE_SPRITES.length).toBe(35);
+    expect(INTERACTIVE_SPRITES.length).toBe(37);
     for (const name of INTERACTIVE_SPRITES) expect(existsSync(`public/${interactiveFile(name)}`), name).toBe(true);
   });
   it('covers every quest interact target', () => {

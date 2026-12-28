@@ -6,7 +6,7 @@ export const INTERACTIVE_SPRITES = [
   'crystal-cluster', 'ore-rock', 'sap-tree', 'lantern-branch', 'house', 'crate', 'chest',
   'travel-tablet', 'name-tablet', 'torch-unlit',
   'torch-lit', 'bell', 'bell-clapper', 'song-part', 'memory', 'guardian-sign', 'secret-door',
-  'campfire', 'well', 'grave', 'notice-board', 'signpost', 'lamp-weak', 'lamp-bright',
+  'campfire', 'boss-gate-open', 'boss-gate-locked', 'well', 'grave', 'notice-board', 'signpost', 'lamp-weak', 'lamp-bright',
   'lift-lever', 'secret-runes', 'sluice-wheel', 'bell-shrine', 'upside-house', 'sea-shell',
 ] as const;
 export type InteractiveSprite = (typeof INTERACTIVE_SPRITES)[number];
@@ -58,7 +58,7 @@ export const PROP_HEIGHTS: Readonly<Record<InteractiveSprite, number>> = {
   'name-tablet': 48,
   'torch-unlit': 68, 'torch-lit': 68, bell: 78, 'bell-clapper': 36,
   'song-part': 40, memory: 44, 'guardian-sign': 54, 'secret-door': 84,
-  campfire: 42, well: 56, grave: 54, 'notice-board': 62, signpost: 56,
+  campfire: 42, 'boss-gate-open': 116, 'boss-gate-locked': 116, well: 56, grave: 54, 'notice-board': 62, signpost: 56,
   'lamp-weak': 88, 'lamp-bright': 88, 'lift-lever': 40, 'secret-runes': 58,
   'sluice-wheel': 56, 'bell-shrine': 72, 'upside-house': 92, 'sea-shell': 30,
 };

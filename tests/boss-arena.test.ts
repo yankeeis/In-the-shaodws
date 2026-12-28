@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs';
 import { BOSS_LOCATIONS, LOCATIONS } from '../src/game/locations';
 import {
   BOSS_INTROS, BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX,
-  arenaReturnX, bossArenaContent, bossGraveVisible, bossLocationAtX,
+  arenaReturnX, gateInReach, spotBeforeGate, bossArenaContent, bossGraveVisible, bossLocationAtX,
   bossTriggerX, bossVisibleInWorld, clampArenaHeroX, insideArena,
 } from '../src/game/boss-arena';
 
-describe('separate boss location flow (no gates ever)', () => {
+describe('separate boss location flow', () => {
   it('every boss/mini has its own location, invisible trigger and return spot', () => {
     expect(BOSS_LOCATIONS.length).toBe(9);
     for (const gate of BOSS_LOCATIONS) {
@@ -33,6 +33,17 @@ describe('separate boss location flow (no gates ever)', () => {
     expect(arenaCrossingSide(gate, gate.arenaFromX - 5, gate.arenaFromX + 5, true, false, false)).toBeNull(); // dead: grave only, walk through
     expect(arenaCrossingSide(gate, gate.arenaFromX - 5, gate.arenaFromX + 5, true, true, true)).toBeNull(); // already in
     expect(arenaCrossingSide(gate, gate.arenaFromX - 50, gate.arenaFromX - 5, true, true, false)).toBeNull();
+  });
+  it('the gate is reached from outside only, and a lost shadow waits well before it', () => {
+    for (const gate of BOSS_LOCATIONS) {
+      expect(gateInReach(gate, gate.arenaFromX - 4)).toBe(1);
+      expect(gateInReach(gate, gate.arenaToX + 4)).toBe(-1);
+      expect(gateInReach(gate, (gate.arenaFromX + gate.arenaToX) / 2)).toBeNull();
+      expect(gateInReach(gate, gate.arenaFromX - 200)).toBeNull();
+      const spot = spotBeforeGate(arenaReturnX(gate, 1), 1);
+      expect(bossLocationAtX(spot), gate.kind).toBeUndefined();
+      expect(gate.arenaFromX - spot, gate.kind).toBeGreaterThanOrEqual(200);
+    }
   });
   it('hero and camera stay locked inside the arena', () => {
     const gate = BOSS_LOCATIONS[1]!; // Orunash 4200-4600
