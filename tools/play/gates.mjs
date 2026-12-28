@@ -1,0 +1,13 @@
+import {launch,boot} from './lib.mjs';const b=await launch();const ok=(l,v)=>console.log(v?'OK  ':'FAIL',l);
+const st={'-has-weapon':'1','-dodge-tip':'1','-hold-tip':'1','-bosses':'["kethtar"]','-boss-rewards':'["kethtar"]','-shadow-heard':'1'};
+const p=await boot(b,5191,{cls:'assassin',level:5,stage:9,store:st});const ev=(f,a)=>p.evaluate(f,a);
+await ev(()=>{S.heroX=4100;S.state.gold=1000;S.positionWorld()});await p.waitForTimeout(2500);await p.keyboard.down('d');await p.waitForTimeout(1300);await p.keyboard.up('d');
+ok('vartai sustabdo',await ev(()=>!S.bossArena&&!S.transitioning&&S.heroX<4200));await p.screenshot({path:'g0.png'});ok('mygtukas vartams',await ev(()=>S.contextKind()==='interact'));
+await p.keyboard.press('d');await p.waitForTimeout(40);await p.keyboard.press('d');await p.waitForTimeout(600);ok('issisukant neieina',await ev(()=>!S.transitioning&&S.heroX<4200));
+await p.keyboard.press(' ');await p.waitForFunction(()=>S.bossArena,null,{timeout:8000}).catch(()=>0);ok('mygtuku ieina',await ev(()=>!!S.bossArena));
+await p.waitForFunction(()=>!S.transitioning&&S.time.now>S.bossIntroUntil,null,{timeout:20000});await ev(()=>{S.invulnUntil=0;S.hurtHero(1e9)});await p.waitForTimeout(2500);
+console.log(await ev(()=>({hero:S.heroX,lost:S.lostGold,ks:S.enemies.find(e=>e.kind==='kethtar').alive})));ok('seselis toli nuo vartu',await ev(()=>4200-S.lostGold.x>=200));
+await ev(()=>{for(const e of S.enemies)if(e!==S.ownShadow.enemy&&e.behaviour!=='boss'){e.alive=false;e.respawnAt=1e12;e.node.setVisible(false)}S.heroX=S.lostGold.x-90;S.positionWorld()});await p.waitForTimeout(900);await p.screenshot({path:'g1.png'});
+const l=await boot(b,5191,{cls:'mage',level:2,stage:5,store:{...st,'-bosses':'[]','-boss-rewards':'[]'}});await l.evaluate(()=>{for(const e of S.enemies)if(e.behaviour!=='boss'){e.alive=false;e.respawnAt=1e12;e.node.setVisible(false)}S.heroX=3760;S.positionWorld();S.keys.add('right')});await l.waitForTimeout(3000);await l.screenshot({path:'g2.png'});ok('uzrakinti',await l.evaluate(()=>S.heroX<3820&&!S.bossArena));
+const a=await boot(b,5191,{cls:'archer',level:5,stage:8,store:{...st,'-bosses':'[]','-boss-rewards':'[]'}});await a.evaluate(()=>{for(const e of S.enemies)if(e.behaviour!=='boss'){e.alive=false;e.respawnAt=1e12;e.node.setVisible(false)}S.heroX=3700;S.positionWorld();S.auto=true});ok('auto ieina',await a.waitForFunction(()=>S.bossArena,null,{timeout:15000}).then(()=>1,()=>0));
+console.log(p.errs,l.errs,a.errs);await b.close();

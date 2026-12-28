@@ -5,3 +5,5 @@ dist-demo/
 dist-demo2/
 dist-demo3/
 dist-final/
+tools/.shots/
+*.shots.png
