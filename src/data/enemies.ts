@@ -10,7 +10,7 @@ export type EnemyKind =
   | 'dulilk' | 'shozi' | 'dulzi' | 'umzi' | 'orudul' | 'dultar' | 'dulzigra' | 'gradul'
   | 'umilk' | 'nashzi' | 'nashilk' | 'umketh' | 'nashoru' | 'umtar' | 'umgra' | 'nashvei'
   | 'shotar' | 'tarnash' | 'veizi' | 'shonash' | 'veigra' | 'nashgra' | 'oruzi' | 'shovei'
-  | 'umrenzi' | 'renilk' | 'saltar' | 'tarren';
+  | 'umrenzi' | 'renilk' | 'saltar' | 'tarren' | 'veitar';
 export type MobBehaviour = 'melee' | 'pinecone' | 'explode' | 'split' | 'boss';
 export const ENEMY_BASE = { hp: 75, damage: 9 } as const;
 export const ENEMIES: Record<EnemyKind, {
@@ -59,6 +59,7 @@ export const ENEMIES: Record<EnemyKind, {
   renilk: { name: 'Renilk', hpMult: 0.6, damageMult: 0.75, speed: 44, height: 44, attackRange: 50, attackCooldownMs: 1500, drop: 'kriauklės šukė', gold: 11, behaviour: 'melee' },
   saltar: { name: 'Saltar', hpMult: 1.5, damageMult: 1.5, speed: 56, height: 50, attackRange: 56, attackCooldownMs: 1400, drop: 'inkaro grandis', gold: 16, behaviour: 'melee' },
   tarren: { name: 'Tarren', hpMult: 4, damageMult: 1.9, speed: 52, height: 95, attackRange: 150, attackCooldownMs: 1200, drop: 'trimitas', gold: 1300, behaviour: 'boss', fixedLevel: 23, xp: 2200 },
+  veitar: { name: 'Veitar', hpMult: 7.2, damageMult: 3.3, speed: 62, height: 96, attackRange: 180, attackCooldownMs: 1400, drop: 'vardas', gold: 2000, behaviour: 'boss', fixedLevel: 24, xp: 2500 },
 };
 export interface MobStats {
   kind: EnemyKind; name: string; level: number; maxHp: number; damage: number;

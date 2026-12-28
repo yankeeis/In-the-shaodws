@@ -83,6 +83,7 @@ export interface BossIntro {
   frameHeight: number;
 }
 export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
+  veitar: { epithet: 'Vardų pirkėjas', motion: 'shadow', spriteFile: 'assets/zones/veitar_attack.png', frameWidth: 192, frameHeight: 160 },
   kethtar: { epithet: 'Miško sargas', motion: 'chop', spriteFile: 'assets/stage1/kethtar_attack.png', frameWidth: 144, frameHeight: 112 },
   orunash: { epithet: 'Užgesusių žibintų elnias', motion: 'charge', spriteFile: 'assets/stage1/orunash_attack.png', frameWidth: 224, frameHeight: 168 },
   dulzigra: { epithet: 'Akmens kirminas', motion: 'burrow', spriteFile: 'assets/zones/dulzigra_attack.png', frameWidth: 192, frameHeight: 160 },

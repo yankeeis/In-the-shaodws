@@ -45,6 +45,7 @@ import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_TIER_REQUIREMENTS, parseTalentRa
 import type { TalentEffects } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
 import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
 import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
 import { MAIN_BOSS_KINDS, bossGraveFile, bossGraveKey, bossRespawnReady, grantBossReward, isEncounterBoss, isMainBoss, mainBossGone, parseClaimedBossRewards, repeatBossAmount } from '../game/boss-encounters';
@@ -56,10 +57,15 @@ import { namedGreeting } from '../data/chapter-one';
 import { POWERS, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
 import type { LetterState, PowerId } from '../game/name-letters';
 import { renderVeitar } from '../ui/veitar-panel';
+import {
+  FOUND_LINES, GATE_INSIDE_X, GATE_LINES, GATE_OUTSIDE_X, NIGHT_LINES, TABLET_LINES, TRAIL_END_X, TRAIL_SPEED, TRAIL_START_X,
+  TRAIL_LOCATIONS, VEITAR_HINTS, VEITAR_QUEST_TITLE, gateBlocks, parseVeitarStep, startVeitarQuest, trailTarget,
+} from '../game/veitar-quest';
+import type { VeitarStep } from '../game/veitar-quest';
 import { showBossLoading } from '../ui/boss-loading';
 import type { BossLoadingOptions } from '../ui/boss-loading';
 import type { BossArenaState } from '../game/boss-arena';
-import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelStatuses, walkStatus, deathRespawnLocation, deathRespawnX, hasCampfire, locationAt, locationById, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
+import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelStatuses, walkStatus, deathRespawnLocation, deathRespawnX, hasCampfire, locationAt, locationById, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, setVeitarGate, VEITAR_GATE, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
 import type { BossLocationDef, LocationDef, ProgressState } from '../game/locations';
 import { createAnimMachine, jumpFrame, requestAnim, resolveAnim } from '../game/animation-state';
 import { writeSaveEntries } from '../game/reset';
@@ -70,8 +76,8 @@ import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 19500;
-const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei','umrenzi','renilk','saltar','tarren'] as const;
-const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei','tarren']);
+const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei','umrenzi','renilk','saltar','tarren','veitar'] as const;
+const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei','tarren','veitar']);
 const VEIKAI_HOUSES = [['a', 15504], ['b', 15715], ['c', 15952], ['a', 16166], ['b', 16377], ['a', 16588]] as const;
 const HOUSE_WINDOWS = {
   a: { width: 168, height: 183, windows: [[93, 53, 23, 30]] },
@@ -82,8 +88,8 @@ const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
   kind === 'kethtar' ? [64 / 144, 104 / 112] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
-interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean }
-const BOSS_KINDS: ReadonlySet<string> = new Set(BOSS_LOCATIONS.map((gate) => gate.kind));
+interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
+const BOSS_KINDS: ReadonlySet<string> = new Set([...BOSS_LOCATIONS.map((gate) => gate.kind), VEITAR_GATE.kind]);
 const zoneAt = (x: number): { id: string; name: string; subtitle: string; tint: number; ground: number; stone: number; hazeAlpha: number; location: LocationDef } => {
   const location = locationAt(x);
   return { id: location.zone, name: location.name, subtitle: location.subtitle,
@@ -322,6 +328,12 @@ export class StepAScene extends Phaser.Scene {
   private heroName = '';
   private letters: LetterState = emptyLetters();
   private veitarOutline: RareOutline | null = null;
+  private veitarStep: VeitarStep = 'none';
+  private veitarReturned = 0;
+  private waveTexts: Phaser.GameObjects.Text[] = [];
+  private trail: { x: number; readonly node: Phaser.GameObjects.Container; readonly sprite: Phaser.GameObjects.Sprite; readonly label: Phaser.GameObjects.Text; readonly outline: RareOutline } | null = null;
+  private night: Phaser.GameObjects.Rectangle | null = null;
+  private foundHeard = false;
   private shadows: ShadowState = { owned: [], equipped: null };
   private shadowDrop: { readonly def: ShadowDef; readonly x: number } | null = null;
   private shadowAt = 0;
@@ -382,6 +394,10 @@ export class StepAScene extends Phaser.Scene {
       const key = `orunash2-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/orunash2_${row}.png`, { frameWidth: 224, frameHeight: 168 });
     }
+    for (const row of ['name', 'wave', 'tired', 'death']) {
+      const key = `veitar-${row}`;
+      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/zones/veitar_${row}.png`, { frameWidth: 192, frameHeight: 160 });
+    }
     for (const name of ZONE_KINDS) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       const boss = ZONE_BOSSES.has(name);
@@ -416,6 +432,8 @@ export class StepAScene extends Phaser.Scene {
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     this.letters = parseLetters(window.localStorage.getItem(`${SAVE_KEY}-letters`));
     this.veitarOutline = null;
+    this.veitarStep = startVeitarQuest(parseVeitarStep(window.localStorage.getItem(`${SAVE_KEY}-veitar`)), letterCost(this.heroName, this.letters).nameless);
+    this.trail = null; this.night = null; this.foundHeard = false;
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
     this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
     this.lostGold = parseLostGold(window.localStorage.getItem(`${SAVE_KEY}-lost`)); this.ownShadow = null;
@@ -499,6 +517,9 @@ export class StepAScene extends Phaser.Scene {
       if (this.anims.exists(key)) continue;
       const once = key.endsWith('attack') || key.endsWith('hurt') || key.endsWith('death');
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: key.endsWith('idle') ? 6 : key.endsWith('death') ? 7 : key.endsWith('run') ? 11 : 13, repeat: once ? 0 : -1 });
+    }
+    for (const [key, frameRate, repeat] of [['veitar-name', 11, 0], ['veitar-wave', 7, 0], ['veitar-tired', 5, -1], ['veitar-death', 7, 0]] as const) {
+      if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate, repeat });
     }
   }
   private fadedLayerKey(key: string): string {
@@ -602,6 +623,10 @@ export class StepAScene extends Phaser.Scene {
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
+    setVeitarGate(true);
+    this.makeEnemy('veitar', (VEITAR_GATE.arenaFromX + VEITAR_GATE.arenaToX) / 2);
+    this.waveTexts = [0, 1].map(() => this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '22px', color: '#d9b8ff' })
+      .setOrigin(0.5, 1).setStroke('#2a0f45', 6).setDepth(26).setVisible(false));
     this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 1).setAlpha(0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
     this.bossLine = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#F3E6C8', align: 'center' })
@@ -633,6 +658,7 @@ export class StepAScene extends Phaser.Scene {
       });
     }
     this.floatLayer = this.add.container(0, 0).setDepth(30);
+    this.syncVeitar();
     this.edgeGfx = this.add.graphics().setDepth(28);
     this.buildEdgeSigns();
   }
@@ -959,7 +985,8 @@ export class StepAScene extends Phaser.Scene {
     boss.sprite.setAlpha(1).setAngle(0).setScale(boss.scale).setPosition(0, 6);
     boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
     boss.sprite.anims.resume();
-    if (gate.kind === 'orunash') { this.autoHeld = this.auto; this.auto = false; }
+    if (gate.kind === 'orunash' || gate.kind === 'veitar') { this.autoHeld = this.auto; this.auto = false; }
+    this.veitarReturned = 0;
     boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 500;
     boss.lanternAt = boss.attackAt;
     boss.sprite.clearTint();
@@ -1124,11 +1151,12 @@ export class StepAScene extends Phaser.Scene {
       this.heroSprite.setAngle(-72);
       const respawnLocation = deathRespawnLocation(this.heroX);
       const respawnX = deathRespawnX(this.heroX);
-      const lost = goldLeftBehind(this.state.gold);
-      const forgotten = this.lostGold?.gold ?? 0;
+      const spared = this.bossArena?.kind === 'veitar';
+      const lost = spared ? 0 : goldLeftBehind(this.state.gold);
+      const forgotten = spared ? 0 : this.lostGold?.gold ?? 0;
       this.state.gold -= lost;
       const nameless = letterCost(this.heroName, this.letters).nameless;
-      this.lostGold = !nameless && (lost > 0 || !this.shadowHeard) ? { x: lostGoldPlace(this.bossArena ? spotBeforeGate(this.bossArena.returnX, this.bossArena.returnFacing) : this.heroX, respawnX), gold: lost } : null;
+      if (!spared) this.lostGold = !nameless && (lost > 0 || !this.shadowHeard) ? { x: lostGoldPlace(this.bossArena ? spotBeforeGate(this.bossArena.returnX, this.bossArena.returnFacing) : this.heroX, respawnX), gold: lost } : null;
       this.dodgeUntil = 0;
       for (const enemy of this.enemies) enemy.provokedUntil = 0;
       this.auto = false; this.autoHeld = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
@@ -1140,7 +1168,8 @@ export class StepAScene extends Phaser.Scene {
         this.locationId = '';
         this.spawnOwnShadow();
         const gone = forgotten > 0 ? ` Ankstesni ${forgotten} aukso dingo.` : '';
-        if (nameless) this.toast(lost > 0 ? `Be vardo aukso niekas nesaugo. Dingo ${lost}.` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).`);
+        if (spared) this.toast('Auksas liko su tavimi. Vartai laukia.');
+        else if (nameless) this.toast(lost > 0 ? `Be vardo aukso niekas nesaugo. Dingo ${lost}.` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).`);
         else if (!this.shadowHeard) this.toast(lost > 0 ? `Ten, kur kritai, kažkas liko stovėti. Jis turi ${lost} tavo aukso.` : 'Ten, kur kritai, kažkas liko stovėti.');
         else this.toast(lost > 0 ? `Tavo šešėlis saugo ${lost} aukso. Nugalėk jį ir atsiimk.${gone}` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).${gone}`);
         this.save();
@@ -1174,6 +1203,7 @@ export class StepAScene extends Phaser.Scene {
     const arena = enemy.kind === 'kethtar' ? 240 : 320;
     const clampArena = (): void => { enemy.x = gate ? clampBossArenaX(gate, enemy.x) : Phaser.Math.Clamp(enemy.x, enemy.homeX - arena, enemy.homeX + arena); };
     if (enemy.kind === 'tarren') { this.updateTarren(enemy, time, dt, dist, clampArena); return; }
+    if (enemy.kind === 'veitar') { this.updateVeitar(enemy, time, dt, dist, clampArena); return; }
     if (enemy.kind !== 'kethtar' && enemy.kind !== 'orunash') {
       // Generic zone boss: chase, telegraphed slam/charge, phase 2 faster.
       const phase2 = enemy.hp < enemy.maxHp / 2;
@@ -1304,6 +1334,100 @@ export class StepAScene extends Phaser.Scene {
     if (this.orunashSeen[move] >= 3) return;
     this.orunashSeen[move] += 1;
     this.floating(this.heroX, this.heroY - 96, ORUNASH_HINTS[move], '#F2BF4C', 14, 850);
+  }
+
+  private updateVeitar(enemy: Enemy, time: number, dt: number, dist: number, clampArena: () => void): void {
+    if (this.bossArena?.kind !== 'veitar' || this.hp <= 0) return;
+    const powers = enemy.phase2 ? veitarPowers(this.letters) : VEITAR_NO_POWERS;
+    const elapsed = time - enemy.bossModeAt;
+    const dir = dist < 0 ? -1 : 1;
+    const enter = (mode: string): void => { enemy.bossMode = mode; enemy.bossModeAt = time; };
+    const finish = (): void => { enter('idle'); enemy.chopReady += 1; enemy.attackAt = time + VEITAR_REST_MS * powers.tempo; enemy.sprite.clearTint(); };
+    const pose = (key: string): void => { if (enemy.sprite.anims.currentAnim?.key !== key) enemy.sprite.play(key, true); };
+    const walk = (speed: number): void => {
+      enemy.sprite.setFlipX(dir < 0);
+      enemy.x += dir * speed * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true) / powers.tempo * dt; clampArena();
+      pose('veitar-run');
+    };
+    if (enemy.chopHit === 0) {
+      enemy.chopHit = 1; enemy.chopReady = 0;
+      this.bossSay(VEITAR_LINES.start, 2200);
+    }
+    if (enemy.bossMode === 'approach') {
+      if (Math.abs(dist) > VEITAR_THRUST_LENGTH - 60 && elapsed < VEITAR_APPROACH_MS) { walk(enemy.speed * 1.6); return; }
+      enter('thrust-tele');
+      enemy.chargeDir = dir;
+      enemy.sprite.setFlipX(dir < 0);
+      enemy.sprite.anims.stop();
+      enemy.sprite.setTexture('veitar-attack', 1);
+      sfx('bossHit');
+    } else if (enemy.bossMode === 'thrust-tele') {
+      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xd9a8ff : 0xffffff);
+      if (elapsed < VEITAR_THRUST_TELEGRAPH_MS * powers.tempo) return;
+      enter('charge');
+      enemy.sprite.clearTint();
+      enemy.sprite.play('veitar-attack', true);
+      sfx('hit'); this.cameras.main.shake(120, 0.004);
+      if (thrustHits(enemy.x, enemy.chargeDir, this.heroX) && Math.abs(this.heroY - groundAt(enemy.x)) < 46) {
+        this.hurtHero(Math.round(enemy.damage * powers.damageMult));
+      }
+    } else if (enemy.bossMode === 'charge') {
+      if (elapsed < VEITAR_THRUST_MS) { enemy.x += enemy.chargeDir * ((VEITAR_THRUST_LENGTH - 80) / VEITAR_THRUST_MS) * 1000 * dt; clampArena(); }
+      else if (elapsed > 520) finish();
+    } else if (enemy.bossMode === 'name') {
+      if (elapsed > VEITAR_NAME_WINDUP_MS + VEITAR_NAME_HOLD_MS) finish();
+    } else if (enemy.bossMode === 'wave-tele') {
+      enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xd9a8ff : 0xffffff);
+      if (elapsed < VEITAR_WAVE_TELEGRAPH_MS * powers.tempo) return;
+      finish();
+      enemy.attackAt = time + 1300 * powers.tempo;
+      this.cameras.main.shake(150, 0.005); sfx('fire');
+      for (const side of [1, -1] as const) {
+        this.waves.push({ x: enemy.x + side * 40, dir: side, until: time + 1900, damage: Math.round(enemy.damage * 0.75 * powers.damageMult), hit: false, letters: true });
+      }
+    } else if (enemy.bossMode === 'tired') {
+      pose('veitar-tired');
+      if (elapsed > powers.tiredMs) finish();
+    } else {
+      enemy.sprite.setFlipX(dir < 0);
+      if (time < enemy.attackAt) {
+        if (Math.abs(dist) > 150) walk(enemy.speed);
+        else if (!enemy.sprite.anims.isPlaying || enemy.sprite.anims.currentAnim?.key === 'veitar-run') pose('veitar-idle');
+        return;
+      }
+      const move = veitarMove(enemy.phase2 ? 2 : 1, enemy.chopReady);
+      enemy.chargeDir = dir;
+      if (move === 'thrust') enter('approach');
+      else if (move === 'name') {
+        enter('name');
+        enemy.sprite.play('veitar-name', true);
+        this.bossSay(VEITAR_LINES.name, VEITAR_NAME_HOLD_MS);
+      } else if (move === 'wave') {
+        enter('wave-tele');
+        enemy.sprite.play('veitar-wave', true);
+      } else {
+        enter('tired');
+        this.veitarReturned += 1;
+        this.toast(`Jis pavargo! Raidė grįžo: ${this.shownName()}`);
+      }
+    }
+  }
+
+  private drawVeitar(gfx: Phaser.GameObjects.Graphics): void {
+    const boss = this.bossArena?.kind === 'veitar' ? this.enemies.find((enemy) => enemy.kind === 'veitar' && enemy.alive) : undefined;
+    if (boss?.bossMode === 'thrust-tele') {
+      const from = boss.x - this.camX + (boss.chargeDir > 0 ? 0 : -VEITAR_THRUST_LENGTH);
+      gfx.fillStyle(0xc77dff, Math.floor(this.time.now / 90) % 2 === 0 ? 0.95 : 0.5);
+      gfx.fillRect(from, this.groundScreenY + groundAt(boss.x) - 3, VEITAR_THRUST_LENGTH, 5);
+    }
+    const running = this.waves.filter((wave) => wave.letters);
+    this.waveTexts.forEach((text, index) => {
+      const wave = running[index];
+      text.setVisible(wave !== undefined);
+      if (!wave) return;
+      if (text.text !== this.heroName) text.setText(this.heroName);
+      text.setPosition(wave.x - this.camX, this.groundScreenY + groundAt(wave.x) + 2);
+    });
   }
 
   private updateOrunash(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, clampArena: () => void): void {
@@ -1544,7 +1668,7 @@ export class StepAScene extends Phaser.Scene {
   private updateWaves(time: number, dt: number): void {
     if (!this.bossArena || this.hp <= 0) this.waves = [];
     for (const wave of this.waves) {
-      wave.x += wave.dir * (wave.fire ? ORUNASH_WAVE_SPEED : 330) * dt;
+      wave.x += wave.dir * (wave.fire ? ORUNASH_WAVE_SPEED : wave.letters ? VEITAR_WAVE_SPEED : 330) * dt;
       if (!wave.hit && Math.abs(wave.x - this.heroX) < 20 && this.heroY > groundAt(this.heroX) - 26) {
         wave.hit = true;
         this.hurtHero(wave.damage);
@@ -1905,6 +2029,7 @@ export class StepAScene extends Phaser.Scene {
     this.autoBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       if (this.bossArena?.kind === 'orunash') { this.toast('Su Orunash teks kautis pačiam'); return; }
+      if (this.bossArena?.kind === 'veitar') { this.toast('Su Veitar teks kautis pačiam'); return; }
       this.auto = !this.auto;
       const player = loadSession(240).player;
       player.autoMode = this.auto;
@@ -2084,7 +2209,7 @@ export class StepAScene extends Phaser.Scene {
       stats: [
         { label: 'Lygis', value: String(this.state.level) },
         { label: 'Nugalėta priešų', value: String(this.state.kills) },
-        { label: 'Bosai', value: `${this.defeatedBosses.filter((kind) => kind !== 'tarren').length} / ${BOSS_LOCATIONS.length - 1}` },
+        { label: 'Bosai', value: `${this.defeatedBosses.filter((kind) => kind !== 'tarren').length} / ${BOSS_LOCATIONS.filter((gate) => gate.kind !== 'tarren' && gate !== VEITAR_GATE).length}` },
         { label: 'Rastos paslaptys', value: `${LOCATIONS.filter((entry) => entry.chapter !== 2 && this.visitedSecrets.includes(entry.id)).length} / ${LOCATIONS.filter((entry) => entry.chapter !== 2).length}` },
       ],
       onNamed: (name) => {
@@ -2103,6 +2228,8 @@ export class StepAScene extends Phaser.Scene {
     const npc = this.npcNamed(name);
     if (!npc || !canTalkToNpc(npc, this.heroX)) return;
     if (name === 'Veitar') { this.talkToVeitar(); return; }
+    if (name === 'Taroth' && this.veitarStep === 'beaten' && !this.awaitingName()) { this.askVeitarTruth(); return; }
+    if (name === 'Orume' && this.veitarStep === 'tablet') { this.readTablet(); return; }
     const mainQuest = QUESTS[this.questStage];
     const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
       || mainQuest?.giver === name || mainQuest?.target === name;
@@ -2131,6 +2258,9 @@ export class StepAScene extends Phaser.Scene {
       lines = [`„${q.title}“: ${this.codex.sideProgress[q.id] ?? 0}/${q.total}. ${q.line}`];
     } else if (name === 'Taroth' && this.awaitingName()) {
       lines = dialogueLinesFor(NAME_STAGE, name);
+    } else if (!mainRelevant && name === 'Taroth' && (this.veitarStep === 'truth' || this.veitarStep === 'silent')) {
+      const after = AFTER_LINES[this.veitarStep];
+      lines = [after[Math.floor(Math.random() * after.length)] ?? ''];
     } else if (!mainRelevant && this.codex.talked.includes(name)) {
       const greets = this.heroName && !letterCost(this.heroName, this.letters).halfCampfire && Math.random() < 0.6;
       const greeting = greets ? namedGreeting(name, this.shownName()) : null;
@@ -2148,7 +2278,62 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private shownName(): string {
-    return maskName(this.heroName, this.letters);
+    const returned = this.bossArena?.kind === 'veitar' ? this.veitarReturned : 0;
+    return maskName(this.heroName, fightLetters(this.heroName, this.letters, returned));
+  }
+
+  private askVeitarTruth(): void {
+    this.dialogueDone = () => this.showVeitarChoice();
+    this.playLines(CHOICE_LINES, 'Taroth');
+  }
+
+  private showVeitarChoice(): void {
+    if (!this.sheetBody) return;
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>Taroth</h2></div>
+      <p class="pn-shop-note">Ką matei Pelenų take? Pasirinksi vieną kartą.</p>
+      <div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>Pasakyti tiesą</b><small>Jis paliks vartus ir atiduos tau ietį</small></span><button type="button" class="pn-btn" data-choice="truth">Sakyti</button></div>
+      <div class="pn-selected pn-shop-row"><span class="pn-sel-text"><b>Nutylėti</b><small>Jis liks prie vartų. Ieties negausi</small></span><button type="button" class="pn-btn" data-choice="silent">Tylėti</button></div>`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) =>
+      button.addEventListener('click', () => {
+        if (button.dataset['armed'] !== '1') {
+          button.dataset['armed'] = '1';
+          button.textContent = 'Tikrai?';
+          return;
+        }
+        this.chooseVeitarEnding(button.dataset['choice'] === 'truth' ? 'truth' : 'silent');
+      }));
+    this.showPanel('veitar');
+  }
+
+  private chooseVeitarEnding(choice: 'truth' | 'silent'): void {
+    if (this.veitarStep !== 'beaten') return;
+    if (choice === 'truth' && !this.gear.owned.some((piece) => piece.id === VEITAR_SPEAR_ID)) {
+      if (this.bagItems().length >= BAG_CAPACITY) { this.toast('Krepšys pilnas. Atlaisvink vietą ietiai'); return; }
+      this.gear.owned.push(veitarSpear(this.heroKind));
+    }
+    this.closePanel();
+    this.dialogueDone = () => {
+      if (choice === 'truth') this.showRewardBanner('Taroto ietis', [veitarSpear(this.heroKind).name ?? '', 'Krepšyje. Užsidėk herojaus lange']);
+      this.syncVeitar();
+      this.save(); this.refreshUi(); this.positionWorld();
+    };
+    this.veitarStep = choice;
+    this.save();
+    this.playLines(choice === 'truth' ? TRUTH_LINES : SILENCE_LINES, 'Taroth');
+  }
+
+  private syncVeitar(): void {
+    setVeitarGate(this.veitarStep === 'found' || this.bossArena?.kind === 'veitar');
+    const boss = this.enemies.find((enemy) => enemy.kind === 'veitar');
+    if (boss && this.veitarStep === 'found' && !boss.alive) {
+      boss.alive = true; boss.hp = boss.maxHp;
+      this.resetBossEncounter('veitar');
+    } else if (boss && this.veitarStep !== 'found' && boss.alive) {
+      boss.alive = false; boss.deathAt = -100000; boss.node.setVisible(false);
+    }
+    if (this.veitarStep === 'found') this.clearGateMobs();
+    const taroth = this.npcs.find((npc) => npc.name === 'Taroth');
+    if (taroth) taroth.x = this.veitarStep === 'truth' ? 760 : 300;
   }
 
   private talkToVeitar(): void {
@@ -2170,6 +2355,11 @@ export class StepAScene extends Phaser.Scene {
     this.hp = Math.min(this.heroMaxHp(), this.hp + Math.max(0, this.heroMaxHp() - beforeMax));
     sfx('levelup');
     this.toast(`Pardavei. Dabar tu ${this.shownName()}`);
+    const step = startVeitarQuest(this.veitarStep, letterCost(this.heroName, this.letters).nameless);
+    if (step !== this.veitarStep) {
+      this.veitarStep = step;
+      this.showRewardBanner(VEITAR_QUEST_TITLE, [VEITAR_HINTS.gate]);
+    }
     this.save(); this.renderVeitarPanel(); this.refreshUi();
   }
 
@@ -2179,6 +2369,105 @@ export class StepAScene extends Phaser.Scene {
     this.letters = next;
     this.save();
     this.time.delayedCall(3400, () => this.showRewardBanner(speaker, [`„${this.shownName()}.“`, 'Raidės grįžo']));
+  }
+
+  private setVeitarStep(step: VeitarStep): void {
+    this.veitarStep = step;
+    this.save(); this.refreshUi();
+  }
+
+  private readTablet(): void {
+    this.dialogueDone = () => {
+      this.setVeitarStep('follow');
+      this.showRewardBanner('Orume lentelė', ['Vardai išbraukti ietimi, ne peiliu.']);
+      this.dialogueDone = null;
+      this.playLines(NIGHT_LINES, 'Naktis');
+    };
+    this.playLines(TABLET_LINES, 'Orume');
+  }
+
+  private clearGateMobs(): void {
+    for (const enemy of this.enemies) {
+      if (enemy.behaviour === 'boss' || enemy === this.ownShadow?.enemy) continue;
+      if (enemy.homeX < VEITAR_GATE.arenaFromX - 320 || enemy.homeX > VEITAR_GATE.arenaToX + 120) continue;
+      enemy.alive = false; enemy.deathAt = -100000; enemy.respawnAt = this.time.now + ENEMY_RESPAWN_MS;
+      enemy.provokedUntil = 0; enemy.strikeAt = 0; enemy.fuseAt = 0;
+      enemy.node.setVisible(false);
+    }
+  }
+
+  private updateVeitarQuest(time: number, dt: number): void {
+    this.syncVeitar();
+    const busy = this.transitioning || this.animMachine.state === 'death'
+      || (this.sheet !== null && !this.sheet.classList.contains('hidden'));
+    if (!busy && gateBlocks(this.veitarStep, this.heroX)) this.meetClosedGate();
+    this.updateTrail(time, dt, busy);
+  }
+
+  private meetClosedGate(): void {
+    this.auto = false;
+    this.clearControls();
+    this.heroX = GATE_OUTSIDE_X; this.heroY = groundAt(this.heroX); this.vy = 0; this.grounded = true; this.facing = -1;
+    this.locationId = '';
+    this.positionWorld();
+    this.dialogueDone = () => {
+      this.heroX = GATE_INSIDE_X; this.heroY = groundAt(this.heroX);
+      this.locationId = '';
+      this.setVeitarStep('tablet');
+      this.positionWorld();
+      this.showRewardBanner(VEITAR_QUEST_TITLE, [VEITAR_HINTS.tablet]);
+    };
+    this.playLines(GATE_LINES, 'Taroth');
+  }
+
+  private updateTrail(time: number, dt: number, busy: boolean): void {
+    const following = this.veitarStep === 'follow';
+    if (!following) {
+      this.trail?.node.setVisible(false);
+      this.night?.setVisible(false);
+      return;
+    }
+    const trail = this.trail ?? this.makeTrail(TRAIL_START_X);
+    this.night ??= this.add.rectangle(0, 0, 4000, 4000, 0x070512, 0.45).setOrigin(0, 0).setScrollFactor(0).setDepth(15);
+    const onTrail = TRAIL_LOCATIONS.includes(locationAt(this.heroX).id);
+    this.night.setVisible(onTrail);
+    let moving = false;
+    if (onTrail && !busy) {
+      const next = Math.min(trailTarget(trail.x, this.heroX), trail.x + TRAIL_SPEED * dt);
+      moving = next > trail.x;
+      trail.x = next;
+    }
+    const row = moving ? 'taroth-run' : 'taroth-idle';
+    if (trail.sprite.anims.currentAnim?.key !== row) trail.sprite.play(row, true);
+    trail.sprite.setFlipX(!moving && this.heroX < trail.x);
+    trail.label.setText('Taroth šešėlis');
+    trail.node.setPosition(trail.x - this.camX, this.groundScreenY + groundAt(trail.x));
+    trail.node.setVisible(!this.bossArena);
+    trail.outline.sync(time);
+    const near = Math.abs(this.heroX - trail.x) < 90;
+    if (!near) this.foundHeard = false;
+    if (busy || this.foundHeard || trail.x < TRAIL_END_X || !near) return;
+    this.foundHeard = true;
+    this.auto = false;
+    this.clearControls();
+    this.invulnUntil = Math.max(this.invulnUntil, time + 15000);
+    this.dialogueDone = () => {
+      this.invulnUntil = this.time.now + 1500;
+      this.setVeitarStep('found');
+      this.showRewardBanner(VEITAR_QUEST_TITLE, ['Priešais išaugo vartai.']);
+    };
+    this.playLines(FOUND_LINES, 'Veitar');
+  }
+
+  private makeTrail(x: number): NonNullable<StepAScene['trail']> {
+    const shade = this.add.ellipse(0, 2, 34, 8, 0x000000, 0.4);
+    const sprite = this.add.sprite(0, 0, 'taroth-idle').setOrigin(48 / 112, 66 / 72)
+      .setTint(0x0b0512).setTintMode(Phaser.TintModes.FILL);
+    const label = this.add.text(0, -72, '', { fontFamily: FONT, fontSize: '15px', color: '#d9b8ff' })
+      .setOrigin(0.5, 1).setStroke('#17100c', 4);
+    const node = this.add.container(0, 0, [shade, sprite, label]).setDepth(16);
+    this.trail = { x, node, sprite, label, outline: new RareOutline(this, node, sprite) };
+    return this.trail;
   }
 
   private playLines(lines: readonly string[], name: string): void {
@@ -2272,7 +2561,7 @@ export class StepAScene extends Phaser.Scene {
       <div class="pn-selected pn-quest-row${g.kills >= g.tier ? ' done' : ''}"><span class="pn-sel-text"><b>Globali: ${ENEMIES[g.kind].name} ${g.tier}</b>
       <small>${g.kills}/${g.tier} · Atlygis: ${g.gold} aukso, ${g.xp} patirties, ${g.elixirs} eliksyrai</small></span>
       ${g.kills >= g.tier ? `<button type="button" class="pn-btn" data-global-claim="${g.kind}:${g.tier}">Atsiimk atlygį</button>` : ''}</div>`).join('');
-    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${ICONS.book} Užduotys</h2><span class="pn-count-box">${queue.length}</span></div>${rows || '<p>Užduočių nėra.</p>'}${gate}<h2>Šalutinės</h2>${sideRows || '<p>Šalutinių užduočių kol kas nėra.</p>'}<h2>Globalios</h2>${globalRows}`;
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${ICONS.book} Užduotys</h2><span class="pn-count-box">${queue.length}</span></div>${rows || '<p>Užduočių nėra.</p>'}${gate}${this.veitarStep === 'none' || this.veitarStep === 'truth' || this.veitarStep === 'silent' ? '' : `<div class="pn-selected pn-quest-row"><span class="pn-sel-text"><b>${VEITAR_QUEST_TITLE}</b><small>${VEITAR_HINTS[this.veitarStep]}</small></span></div>`}<h2>Šalutinės</h2>${sideRows || '<p>Šalutinių užduočių kol kas nėra.</p>'}<h2>Globalios</h2>${globalRows}`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((button) =>
       button.addEventListener('click', () => this.claimReward(button.dataset['claim'] ?? '')));
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-side-accept]').forEach((button) =>
@@ -2780,6 +3069,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
       [`${SAVE_KEY}-hero-name`, this.heroName],
       [`${SAVE_KEY}-letters`, JSON.stringify(this.letters)],
+      [`${SAVE_KEY}-veitar`, this.veitarStep],
       [`${SAVE_KEY}-shadows`, JSON.stringify(this.shadows)],
       [`${SAVE_KEY}-lost`, JSON.stringify(this.lostGold)],
       [`${SAVE_KEY}-shadow-heard`, this.shadowHeard ? '1' : '0'],
@@ -2860,7 +3150,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.questBadge) { this.questBadge.textContent = String(queue.length); this.questBadge.classList.toggle('hidden', queue.length < 2); }
     const quest = QUESTS[this.questStage];
     const target = this.awaitingName() ? 'Taroth' : quest?.event === 'talk' ? quest.target : '';
-    for (const npc of this.npcs) npc.bang.setVisible(npc.name === target);
+    for (const npc of this.npcs) npc.bang.setVisible(npc.name === target || (npc.name === 'Orume' && this.veitarStep === 'tablet') || (npc.name === 'Taroth' && this.veitarStep === 'beaten'));
     this.refreshInteractVisibility();
     this.autoBtn?.classList.toggle('active', this.auto);
     this.skillBtns.forEach((button, index) => {
@@ -2899,6 +3189,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private npcHere(npc: Npc): boolean {
+    if (npc.name === 'Veitar' && (this.veitarStep === 'beaten' || this.veitarStep === 'truth' || this.veitarStep === 'silent')) return false;
     return npcPresent(npc, this.questStage) && !(npc.untilStage === VEIKAI_STAGE && npc.fromStage === CHAPTER_TWO_STAGE && this.awaitingName());
   }
   private npcNamed(name: string): Npc | null {
@@ -3909,6 +4200,16 @@ export class StepAScene extends Phaser.Scene {
       return;
     }
     this.lastCombatAt = this.time.now;
+    if (enemy.kind === 'veitar') {
+      if (enemy.bossMode === 'name' && this.time.now - enemy.bossModeAt > VEITAR_NAME_WINDUP_MS) {
+        enemy.bossMode = 'idle'; enemy.chopReady += 1; enemy.attackAt = this.time.now + VEITAR_REST_MS;
+        this.floating(enemy.x, groundAt(enemy.x) - 110, 'Atmušta!', '#d9a8ff');
+        sfx('bossHit');
+        this.hurtHero(enemy.damage);
+        return;
+      }
+      amount = Math.max(1, Math.round(amount * (enemy.bossMode === 'tired' ? VEITAR_TIRED_DAMAGE_MULT : VEITAR_GUARD_DAMAGE_MULT)));
+    }
     if (enemy.kind === 'kethtar' && enemy.bossMode === 'tired') amount = Math.round(amount * KETHTAR_TIRED_DAMAGE_MULT);
     if (enemy.kind === 'orunash') amount = Math.max(1, Math.round(amount * (enemy.bossMode === 'tired' ? ORUNASH_TIRED_DAMAGE_MULT : ORUNASH_GUARD_DAMAGE_MULT)));
     if (enemy.kind === 'tarren' && enemy.bossMode === 'winded') amount = Math.round(amount * 1.5);
@@ -3927,6 +4228,13 @@ export class StepAScene extends Phaser.Scene {
       enemy.sprite.clearTint();
       this.waves = [];
       this.bossSay(ORUNASH_LINES.dark);
+      sfx('bossHit');
+    }
+    if (enemy.kind === 'veitar' && enemy.hp > 0 && !enemy.phase2 && enemy.hp <= enemy.maxHp / 2) {
+      enemy.phase2 = true;
+      enemy.hp += Math.round(enemy.maxHp * veitarPowers(this.letters).heal);
+      enemy.chopReady = 0;
+      this.bossSay(VEITAR_LINES.low);
       sfx('bossHit');
     }
     const away = enemy.x >= this.heroX ? 1 : -1;
@@ -3950,6 +4258,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.strikeAt = 0;
     this.updateIce(enemy, this.time.now);
     if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
+    else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
     else {
       const at = this.bodyOf(enemy);
       enemy.sprite.anims.stop();
@@ -3962,6 +4271,19 @@ export class StepAScene extends Phaser.Scene {
     let killGold = enemy.gold;
     let killXp = enemy.behaviour === 'boss' ? enemy.xp : xpForKill(enemy.level, this.state.level);
     let dropLabel = enemy.drop;
+    if (enemy.kind === 'veitar') {
+      enemy.bossMode = 'dead';
+      this.waves = [];
+      this.veitarStep = 'beaten';
+      this.letters = emptyLetters();
+      this.veitarReturned = 0;
+      this.hp = Math.min(this.hp, this.heroMaxHp());
+      this.bossSay(VEITAR_LINES.end, 2600);
+      this.showRewardBanner('Vardas grįžo', [this.heroName, 'Galios dingo. Grįžk pas Taroth']);
+      sfx('levelup');
+      this.save();
+      this.leaveBossArenaAfterVictory(enemy.kind);
+    }
     if (enemy.behaviour === 'boss' && isEncounterBoss(enemy.kind)) {
       enemy.bossMode = 'dead';
       const firstDefeat = !this.defeatedBosses.includes(enemy.kind);
@@ -4276,7 +4598,7 @@ export class StepAScene extends Phaser.Scene {
     for (const { gate, side, node, open, locked } of this.gateNodes) {
       const x = gateEdgeX(gate, side) + side * 34;
       const alive = this.enemies.find((enemy) => enemy.kind === gate.kind)?.alive ?? false;
-      const shown = !bossSpan && alive && gateSide(gate, this.heroX) === side && Math.abs(x - this.heroX) < width;
+      const shown = !bossSpan && alive && BOSS_LOCATIONS.includes(gate) && gateSide(gate, this.heroX) === side && Math.abs(x - this.heroX) < width;
       node.setVisible(shown);
       if (!shown) continue;
       const { unlocked } = bossLocationStatus(gate, gateProgress);
@@ -4321,6 +4643,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.eyesGfx) {
       this.eyesGfx.clear();
       this.drawFireWaves(this.eyesGfx);
+      this.drawVeitar(this.eyesGfx);
       if (dark && orunash) {
         const headX = Math.round(orunash.x + orunash.sprite.x - this.camX + (orunash.sprite.flipX ? -54 : 54));
         const headY = Math.round(this.groundScreenY + groundAt(orunash.x) - 71);
@@ -4764,6 +5087,7 @@ export class StepAScene extends Phaser.Scene {
     for (const enemy of this.enemies) {
       if (enemy !== this.ownShadow?.enemy && this.isFoe(enemy) && recordSeen(this.codex, enemy.kind)) this.save();
       if (!enemy.alive) {
+        if (enemy.kind === 'veitar') continue;
         // Bosses return after the hero leaves their sub-location, or
         // after 120 s away from the arena — never while nearby, so a
         // defeated boss is fightable again on re-entering its area.
@@ -4906,6 +5230,7 @@ export class StepAScene extends Phaser.Scene {
       }
     });
     this.updateShadow(time);
+    this.updateVeitarQuest(time, dt);
     this.positionWorld();
   }
 }

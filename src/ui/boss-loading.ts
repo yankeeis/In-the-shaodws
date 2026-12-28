@@ -34,6 +34,7 @@ export const BOSS_THEMES: Readonly<Record<string, BossTheme>> = {
   oruzi: { sky: ['#0d0508', '#3b0f16', '#a8371c'], glow: '#ff7a2e', far: '#3a141c', near: '#14070c', ground: '#0e0508', layers: GRAVES, particle: 'ember', particleColors: ['#ffd06a', '#ff6a2a'], entrance: 'flare', ghosts: false },
   shovei: { sky: ['#050308', '#1f0c2e', '#6b1d3c'], glow: '#d2365a', far: '#24102f', near: '#0b0512', ground: '#07030c', layers: GRAVES, particle: 'shard', particleColors: ['#8c5ad8', '#d2365a'], entrance: 'eyes', ghosts: true },
   tarren: { sky: ['#0a1618', '#2c4a4a', '#a8b890'], glow: '#d8c878', far: '#304c4c', near: '#0e1c1e', ground: '#0a1416', layers: SEABED, particle: 'bubble', particleColors: ['#d8f0dc', '#7fa89c'], entrance: 'rise', ghosts: true },
+  veitar: { sky: ['#07040f', '#1d1030', '#4a2a78'], glow: '#c77dff', far: '#221238', near: '#0c0718', ground: '#07040e', layers: FOREST, particle: 'shard', particleColors: ['#d9b8ff', '#7a3fc0'], entrance: 'eyes', ghosts: true },
 };
 
 const REVEAL_MS = 900;

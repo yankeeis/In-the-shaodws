@@ -215,7 +215,7 @@ export interface BossLocationDef {
   unlocksText: string;
 }
 
-export const BOSS_LOCATIONS: readonly BossLocationDef[] = [
+export const BOSS_LOCATIONS: BossLocationDef[] = [
   { kind: 'kethtar', name: 'Kethtar', mini: true, arenaFromX: 3820, arenaToX: 4160,
     requiredStage: 8, requiredLevel: 3, requiresDefeated: null,
     requirementText: 'atlik užduotis „Ragai tarp šakų“ ir „Gyvi sakai“', unlocksText: 'Orunash lokacija' },
@@ -244,6 +244,17 @@ export const BOSS_LOCATIONS: readonly BossLocationDef[] = [
     requiredStage: 38, requiredLevel: 20, requiresDefeated: null,
     requirementText: 'atlik užduotį „Laivas be įgulos“', unlocksText: 'kelias prie švyturio' },
 ];
+
+export const VEITAR_GATE: BossLocationDef = {
+  kind: 'veitar', name: 'Veitar', mini: true, arenaFromX: 1700, arenaToX: 2140,
+  requiredStage: 0, requiredLevel: 1, requiresDefeated: null, requirementText: '', unlocksText: '',
+};
+
+export const setVeitarGate = (active: boolean): void => {
+  const index = BOSS_LOCATIONS.indexOf(VEITAR_GATE);
+  if (active && index < 0) BOSS_LOCATIONS.push(VEITAR_GATE);
+  else if (!active && index >= 0) BOSS_LOCATIONS.splice(index, 1);
+};
 
 export const bossLocationFor = (kind: string): BossLocationDef | undefined =>
   BOSS_LOCATIONS.find((gate) => gate.kind === kind);
@@ -276,7 +287,7 @@ export const lockedBossMessage = (status: BossLocationStatus): string =>
  * saves (before the defeated-bosses list existed) keep their arenas open.
  */
 export const inferredDefeatedBosses = (questStage: number): string[] =>
-  BOSS_LOCATIONS.filter((gate) => questStage > gate.requiredStage).map((gate) => gate.kind);
+  BOSS_LOCATIONS.filter((gate) => gate !== VEITAR_GATE && questStage > gate.requiredStage).map((gate) => gate.kind);
 
 export const parseDefeatedBosses = (raw: string | null, questStage: number): string[] => {
   let stored: string[] = [];

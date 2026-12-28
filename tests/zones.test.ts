@@ -10,7 +10,7 @@ import type { QuestEventType, QuestState } from '../src/data/quests';
 
 describe('zone enemies: Umdul, Nashum, Veinash', () => {
   it('all 32 kinds exist with flow multipliers/drops and sensible heights', () => {
-    expect(Object.keys(ENEMIES)).toHaveLength(36);
+    expect(Object.keys(ENEMIES)).toHaveLength(37);
     for (const flow of FLOW_ENEMIES) {
       const def = ENEMIES[flow.id as EnemyKind];
       expect(def, flow.id).toBeDefined();

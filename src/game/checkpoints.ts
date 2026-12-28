@@ -3,6 +3,7 @@ import { ENCOUNTER_BOSS_KINDS } from './boss-encounters';
 import { GEAR_SLOTS, bestTierForLevel } from './gear';
 import type { GearPiece } from './gear';
 import { LOCATIONS, inferredDefeatedBosses } from './locations';
+import { POWER_IDS, offerCount } from './name-letters';
 
 const KEY = 'in-the-shadows-step-a-v1';
 
@@ -16,6 +17,7 @@ export interface Checkpoint {
   readonly spawn: string;
   readonly spawnX?: number;
   readonly elixirs?: number;
+  readonly soldAll?: boolean;
 }
 const at = (id: string, chapter: 1 | 2, name: string, quest: string, level: number, gold: number, spawn: string): Checkpoint =>
   ({ id, chapter, name, quest, level, gold, spawn });
@@ -35,6 +37,7 @@ export const CHECKPOINTS: readonly Checkpoint[] = [
   at('veikai', 2, 'Nuo pradžios', 'du-tie-patys', 21, 6000, 'orutar'),
   at('renum', 2, 'Renum jūra', 'jura-kuri-isejo', 21, 6000, 'renum-1'),
   at('tarren', 2, 'Prieš Tarren', 'paskutinis-signalas', 23, 8000, 'renum-2'),
+  { ...at('veitar', 2, 'Prieš Veitar', 'paskutinis-signalas', 24, 8000, 'shoketh-1'), spawnX: 1520, soldAll: true },
 ];
 
 export const needsName = (checkpoint: Checkpoint): boolean => questStageOf(checkpoint.quest) > NAME_STAGE;
@@ -68,6 +71,11 @@ export const checkpointEntries = (checkpoint: Checkpoint, heroName: string): rea
     [`${KEY}-spawn`, checkpoint.spawn],
     ...(checkpoint.spawnX ? [[`${KEY}-spawn-x`, String(checkpoint.spawnX)] as const] : []),
     ...(needsName(checkpoint) ? [[`${KEY}-hero-name`, heroName] as const] : []),
+    ...(checkpoint.soldAll ? [
+      [`${KEY}-letters`, JSON.stringify({ sold: POWER_IDS.slice(0, offerCount(heroName)), restored: [], spoken: [] })] as const,
+      [`${KEY}-veitar`, 'found'] as const,
+      [`${KEY}-shadow-heard`, '1'] as const,
+    ] : []),
   ];
 };
 
