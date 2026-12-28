@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { ChargeSource } from '../game/controls';
 import { usesKeyboard } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
@@ -1737,14 +1738,10 @@ export class StepAScene extends Phaser.Scene {
     overlay.querySelector('.sa-jump')?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.jump(); });
     this.actionBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
-      if (this.charge.source !== null) return;
-      if (this.heroKind === 'archer' && this.contextKind() === 'attack') {
-        this.charge = beginCharge(this.charge, event.pointerId, performance.now());
-        // Capture so sliding off the button still delivers the release;
-        // without it the charge stuck and every later tap was ignored.
-        try { this.actionBtn?.setPointerCapture(event.pointerId); } catch { /* inactive pointer */ }
-        this.fx.gather(this.heroX + 28 * this.facing, this.heroY - 32, [0xf2bf4c, 0xfff3c8], 600);
-      } else this.contextAction();
+      if (!this.pressAttack(event.pointerId)) return;
+      // Capture so sliding off the button still delivers the release;
+      // without it the charge stuck and every later tap was ignored.
+      try { this.actionBtn?.setPointerCapture(event.pointerId); } catch { /* inactive pointer */ }
     });
     const releaseCharge = (event: PointerEvent): void => {
       const ended = endCharge(this.charge, event.pointerId, performance.now());
@@ -1758,6 +1755,17 @@ export class StepAScene extends Phaser.Scene {
     this.actionBtn?.addEventListener('pointerup', releaseCharge);
     this.actionBtn?.addEventListener('pointercancel', cancelCharge);
     this.actionBtn?.addEventListener('lostpointercapture', cancelCharge);
+    const { canvas } = this.game;
+    const mouseDown = (event: PointerEvent): void => {
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      this.pressAttack(event.pointerId);
+    };
+    canvas.addEventListener('pointerdown', mouseDown);
+    window.addEventListener('pointerup', releaseCharge);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      canvas.removeEventListener('pointerdown', mouseDown);
+      window.removeEventListener('pointerup', releaseCharge);
+    });
     this.autoBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
       this.auto = !this.auto;
@@ -1786,7 +1794,9 @@ export class StepAScene extends Phaser.Scene {
       if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
       if (key === 'escape' && this.sheet && !this.sheet.classList.contains('hidden')) { event.preventDefault(); this.closePanel(); return; }
-      if (this.dialogueNext && (key === 'j' || key === 'enter' || key === ' ')) {
+      if (event.ctrlKey && key.length === 1 && 'adeq123'.includes(key)) event.preventDefault();
+      const attackKey = key === 'control' || key === 'j';
+      if (this.dialogueNext && (attackKey || key === 'enter' || key === ' ')) {
         event.preventDefault();
         if (!event.repeat) this.dialogueNext();
         return;
@@ -1796,11 +1806,8 @@ export class StepAScene extends Phaser.Scene {
       if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
       if (key === 'd' || key === 'arrowright') { this.keys.add('right'); this.lastMoveDir = 1; if (key === 'arrowright') event.preventDefault(); }
       if (key === 'arrowdown') event.preventDefault();
-      if (key === 'w' || key === 'arrowup' || key === ' ') { event.preventDefault(); if (!event.repeat) this.jump(); }
-      if (key === 'j' && !event.repeat && this.charge.source === null) {
-        if (this.heroKind === 'archer' && this.contextKind() === 'attack') this.charge = beginCharge(this.charge, 'key', performance.now());
-        else this.contextAction();
-      }
+      if (key === 'arrowup' || key === ' ') { event.preventDefault(); if (!event.repeat) this.jump(); }
+      if (attackKey && !event.repeat) this.pressAttack('key');
       if (key === 'q' && !event.repeat) this.useElixir();
       if (key === 'e' && !event.repeat) this.useShadow();
       if (!event.repeat && key === '1') this.useSkill(0);
@@ -1812,7 +1819,7 @@ export class StepAScene extends Phaser.Scene {
       const key = event.key.toLowerCase();
       // Space/arrows must not activate whichever button still has focus.
       if (key === ' ' || key.startsWith('arrow')) event.preventDefault();
-      if (key === 'j') {
+      if (key === 'control' || key === 'j') {
         const ended = endCharge(this.charge, 'key', performance.now());
         this.charge = ended.state;
         if (ended.heldMs !== null) this.contextAction(ended.heldMs);
@@ -2002,7 +2009,7 @@ export class StepAScene extends Phaser.Scene {
       if (!this.sheetBody) return;
       const line = dialogueLine(lines[index] ?? '', name, this.heroName);
       const last = index >= lines.length - 1;
-      const keyHint = usesKeyboard() ? '<kbd>J</kbd>' : '';
+      const keyHint = usesKeyboard() ? '<kbd>Ctrl</kbd>' : '';
       this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${last ? 'Baigti' : 'Toliau'} <i>${last ? '✓' : '▶'}</i>${keyHint}</button></div>`;
       this.sheetBody.querySelector('.pn-dialogue')?.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation(); next(); });
     };
@@ -2843,6 +2850,17 @@ export class StepAScene extends Phaser.Scene {
     this.floating(this.heroX, this.heroY - 96, `+${heal}`, '#7dffb0', 26, 900);
     sfx('levelup');
     this.save(); this.refreshUi();
+  }
+
+  private pressAttack(source: ChargeSource): boolean {
+    if (this.charge.source !== null) return false;
+    if (this.heroKind !== 'archer' || this.contextKind() !== 'attack' || (this.sheet && !this.sheet.classList.contains('hidden'))) {
+      this.contextAction();
+      return false;
+    }
+    this.charge = beginCharge(this.charge, source, performance.now());
+    this.fx.gather(this.heroX + 28 * this.facing, this.heroY - 32, [0xf2bf4c, 0xfff3c8], 600);
+    return true;
   }
 
   private contextAction(heldMs = 0): void {
