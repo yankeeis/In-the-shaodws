@@ -3,7 +3,7 @@
 // The world is walked continuously: crossing into the next sub-location
 // shows its banner and palette. Stone tablets are landmarks and the death
 // respawn point for their location; fast travel (Žemėlapis) is optional and
-// only to unlocked locations. The only campfire is in starting Orutar.
+// only to unlocked locations. Campfires stand in towns.
 // Boss locations have NO gates: an invisible trigger at the location edge
 // loads that boss's separate arena/intro. Main bosses stay dead (grave
 // only); mini-bosses return later for repeat/global quests.
@@ -20,7 +20,7 @@ export interface LocationDef {
   toX: number;
   /** Hero appears here after travelling. */
   spawnX: number;
-  /** Campfire x, or null. Only starting Orutar has one; it heals, but death
+  /** Campfire x, or null. Only towns have one; it heals, but death
    *  respawn is always at the current location's travel tablet. */
   campfireX: number | null;
   /** Travel tablet / portal near the location end. */
@@ -134,7 +134,7 @@ export const LOCATIONS: readonly LocationDef[] = [
     tint: 0x9c6e6e, ground: 0x160c10, stone: 0x24181e, hazeAlpha: 0.25 }),
   loc({ id: 'veikai', zone: 'veikai', zoneName: 'Veikai', name: 'Veikai', subtitle: 'vardų namai', chapter: 2,
     walk: { stage: Infinity, reason: 'į Veikai vyksta tik laivas ant ratų – jis laukia prie Orutar vartų' },
-    fromX: 15400, toX: 16700, spawnX: 15500, campfireX: null, tabletX: 16640,
+    fromX: 15400, toX: 16700, spawnX: 15500, campfireX: 16080, tabletX: 16640,
     secretX: 16150, secretName: 'Vaiko piešinys', secretLine: 'Trys žmonės prie namo. Vieno veidas ištrintas.',
     requiredStage: 34, requiredLevel: 1, requirementText: 'pakalbėk su žmogumi prie Orutar vartų', enemies: [],
     tint: 0xffe2b8, ground: 0x2a1c22, stone: 0x40302e, hazeAlpha: 0.25 }),
@@ -163,10 +163,10 @@ export const locationAt = (x: number): LocationDef => {
 export const locationById = (id: string): LocationDef | undefined =>
   LOCATIONS.find((entry) => entry.id === id);
 
-/** The starting location; the only place with a campfire. */
+/** The starting location. */
 export const STARTING_LOCATION_ID = 'orutar';
 export const hasCampfire = (location: LocationDef): boolean =>
-  location.id === STARTING_LOCATION_ID && location.campfireX !== null;
+  location.campfireX !== null;
 export const campfireLocations = (): LocationDef[] => LOCATIONS.filter(hasCampfire);
 
 /** Death respawn: START of the sub-location where the hero died. The tablet

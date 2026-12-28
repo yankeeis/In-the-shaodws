@@ -28,10 +28,10 @@ describe('locations', () => {
     expect(LOCATIONS[LOCATIONS.length - 1]?.toX).toBe(19500);
   });
 
-  it('only starting Orutar has a campfire; every location has a tablet, secret and enemy mix', () => {
-    expect(campfireLocations().map((location) => location.id)).toEqual([STARTING_LOCATION_ID]);
+  it('both towns have a campfire; every location has a tablet, secret and enemy mix', () => {
+    expect(campfireLocations().map((location) => location.id)).toEqual([STARTING_LOCATION_ID, 'veikai']);
     for (const location of LOCATIONS) {
-      if (location.id === STARTING_LOCATION_ID) {
+      if (location.zone === 'orutar' || location.zone === 'veikai') {
         expect(hasCampfire(location)).toBe(true);
         expect(location.campfireX).toBeGreaterThanOrEqual(location.fromX);
         expect(location.campfireX).toBeLessThan(location.toX);

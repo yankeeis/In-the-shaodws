@@ -608,7 +608,7 @@ export class StepAScene extends Phaser.Scene {
     return { questStage: this.questStage, level: this.state.level, defeatedBosses: this.defeatedBosses };
   }
 
-  /** Generated sprites for travel tablets, the single Orutar campfire,
+  /** Generated sprites for travel tablets, town campfires,
    *  secret markers and world props. No boss gates exist at all. */
   private buildLocationProps(): void {
     LOCATIONS.forEach((location, index) => {
@@ -624,7 +624,9 @@ export class StepAScene extends Phaser.Scene {
         const fire = this.add.container(0, 0).setDepth(7);
         const img = this.add.image(0, 0, interactiveKey('campfire')).setOrigin(0.5, 1);
         img.setDisplaySize(Math.round(PROP_HEIGHTS.campfire * img.width / img.height), PROP_HEIGHTS.campfire);
-        fire.add(img);
+        const name = this.add.text(0, -PROP_HEIGHTS.campfire - 8, 'Laužas', { fontFamily: FONT, fontSize: '14px', color: '#F2BF4C' })
+          .setOrigin(0.5, 1).setStroke('#17100c', 4);
+        fire.add([img, name]);
         this.tweens.add({ targets: img, scaleY: img.scaleY * 1.06, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
         this.campfireNodes.push({ location, node: fire });
       }
@@ -672,6 +674,26 @@ export class StepAScene extends Phaser.Scene {
       && !this.claimedBossRewards.includes(kind)
       && Math.abs((this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999) - this.heroX) < 90
       && sameBossSide(this.heroX, this.graveNodes.find((g) => g.kind === kind)?.x ?? -9999)) ?? null;
+  }
+
+  private restAtCampfire(campfire: LocationDef): void {
+    this.hp = this.heroMaxHp();
+    for (const enemy of [...this.enemies]) {
+      if (enemy.behaviour === 'boss' || enemy === this.ownShadow?.enemy) continue;
+      if (enemy.splitChild) {
+        if (!enemy.alive) continue;
+        this.enemies.splice(this.enemies.indexOf(enemy), 1);
+        enemy.node.destroy();
+      } else if (enemy.alive) {
+        enemy.hp = enemy.maxHp;
+        enemy.x = enemy.homeX;
+        enemy.provokedUntil = 0;
+      } else enemy.respawnAt = 0;
+    }
+    this.fx.gather(this.heroX, groundAt(this.heroX) - 20, [0xf2bf4c, 0xff8a4a], 420);
+    this.showRewardBanner('Laužas', [campfire.name, 'Gyvybės atstatytos', 'Mobai atgijo']);
+    sfx('levelup');
+    this.save(); this.refreshUi();
   }
 
   private nearestCampfire(): LocationDef | null {
@@ -2819,10 +2841,7 @@ export class StepAScene extends Phaser.Scene {
     // only a landmark. Fast travel lives in the Žemėlapis button.
     const campfire = questPoint || kind !== 'interact' ? null : this.nearestCampfire();
     if (campfire) {
-      this.hp = this.heroMaxHp();
-      this.showRewardBanner('Laužas', [`${campfire.name} — gyvybės atstatytos. Po mirties atsigysi prie dabartinės lokacijos kelionės plokštės.`]);
-      sfx('levelup');
-      this.save(); this.refreshUi();
+      this.restAtCampfire(campfire);
       return;
     }
     const secret = questPoint || kind !== 'interact' ? null : this.nearestSecret();

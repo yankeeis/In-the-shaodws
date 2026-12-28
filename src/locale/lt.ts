@@ -274,7 +274,7 @@ export const lt = {
   recordsEmpty: 'Dar nėra įrašų – pradėk žaisti.',
   recordsLine: (level: number, kills: number, gold: number): string => `Lygis ${level} · Įveikta priešų ${kills} · Auksas ${gold}`,
   helpTitle: 'Pagalba',
-  helpText: 'Du kartus greitai bakstelėk rodyklę – herojus išsisuks ir akimirką bus nesužeidžiamas. Žuvus dalį aukso pasilieka tavo šešėlis: nugalėk jį ir atsiimk. Pasirink herojų: Assassin su kardu, Archer su lanku (kiaurinis šūvis) arba Mage su lazda (ugnies kamuolys, šalčio žiedas lėtina, meteoras). Kaime kalbėk su kalviu, moterimi ir senoliu, tada pro vartus atidaryk kelionės žemėlapį. Zonose automatinis režimas kovoja pats, bet bosai – golemas, demoninė gliuzė ir miręs budelis – įveikiami tik rankiniu būdu: venk raudonų zonų šokdamas arba vengdamas. Telefone judėk rodyklėmis; kompiuteryje A/D, W, tarpas, 1–3, Q eliksyras.',
+  helpText: 'Mieste pailsėk prie laužo: atsistatys gyvybės, bet atgis ir visi mobai. Du kartus greitai bakstelėk rodyklę – herojus išsisuks ir akimirką bus nesužeidžiamas. Žuvus dalį aukso pasilieka tavo šešėlis: nugalėk jį ir atsiimk. Pasirink herojų: Assassin su kardu, Archer su lanku (kiaurinis šūvis) arba Mage su lazda (ugnies kamuolys, šalčio žiedas lėtina, meteoras). Kaime kalbėk su kalviu, moterimi ir senoliu, tada pro vartus atidaryk kelionės žemėlapį. Zonose automatinis režimas kovoja pats, bet bosai – golemas, demoninė gliuzė ir miręs budelis – įveikiami tik rankiniu būdu: venk raudonų zonų šokdamas arba vengdamas. Telefone judėk rodyklėmis; kompiuteryje A/D, W, tarpas, 1–3, Q eliksyras.',
   exitTitle: 'Išeiti',
   exitText: 'Naršyklės skirtuką gali uždaryti pats – pažanga išsaugota šiame įrenginyje.',
   exitClose: 'Uždaryti skirtuką',
