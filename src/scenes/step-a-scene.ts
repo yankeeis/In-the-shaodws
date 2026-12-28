@@ -43,8 +43,8 @@ import type { ChargeState } from '../game/controls';
 import { autoQuestAction, canTalkToNpc, nearestTalkNpc } from '../game/dialogue';
 import { itemIconFile, itemIconHtml, namedItemIcon } from '../game/item-icons';
 import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziveth-shop';
-import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_TIER_REQUIREMENTS, parseTalentRanks, talentBranches, talentEffects } from '../game/talents';
-import type { TalentEffects } from '../game/talents';
+import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankCap, talentRankPrice } from '../game/talents';
+import type { TalentEffects, TalentState } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
 import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
 import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
@@ -320,7 +320,10 @@ export class StepAScene extends Phaser.Scene {
   private panelTab = '';
   private selectedBag = 'pickaxe';
   private selectedTalent = 0;
-  private talentRanks: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  private talents: TalentState = emptyTalentState();
+  private rushUntil = 0;
+  private secondWindAt = 0;
+  private splashing = false;
   private weaponEquipped = true;
   private gear: GearState = parseGearState(null, { hasWeapon: false, weaponEquipped: true, hasHood: false });
   private selectedSlot: GearSlotId = 'weapon';
@@ -465,7 +468,9 @@ export class StepAScene extends Phaser.Scene {
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
     this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear();
     this.heroKind = loadSession(240).player.heroClass;
-    this.talentRanks = parseTalentRanks(window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
+    this.talents = loadTalentState(this.heroKind, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`),
+      window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
+    this.rushUntil = 0; this.secondWindAt = 0; this.splashing = false;
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
     // Gear save; first run migrates Dulkan's quest weapon + woodcutters' hood.
     const gearRaw = window.localStorage.getItem(`${SAVE_KEY}-gear`);
@@ -1140,8 +1145,19 @@ export class StepAScene extends Phaser.Scene {
     if (this.hp <= 0 || this.transitioning || this.time.now < this.invulnUntil) return; // dead heroes take no further hits: one death, one gold loss, one respawn
     this.lastCombatAt = this.time.now;
     if (this.time.now < this.shadowGuardUntil) { this.absorbHit(); return; }
+    const fx = this.effects();
+    if (Math.random() < fx.dodgeChance) { this.floating(this.heroX, this.heroY - 84, 'Išvengta', '#bfe6ff'); return; }
     const amount = damageAfterArmor(rawAmount, this.heroArmor());
     this.hp -= amount;
+    if (fx.thornsPct > 0) {
+      const foe = this.nearestEnemy(150);
+      if (foe) this.splashFoe(foe, this.heroDamage() * fx.thornsPct);
+    }
+    if (this.hp <= 0 && fx.secondWindMs > 0 && this.time.now >= this.secondWindAt) {
+      this.secondWindAt = this.time.now + fx.secondWindMs;
+      this.hp = 1; this.invulnUntil = this.time.now + 1500;
+      this.floating(this.heroX, this.heroY - 120, 'Išgyvenai!', '#ffe9a8');
+    }
     this.floating(this.heroX, this.heroY - 84, `-${amount}`, '#ff8a7a');
     sfx('hurt');
     if (this.charge.source !== null && performance.now() - this.charge.startedAt > HOLD_BREAK_MS) {
@@ -2124,7 +2140,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private effects(): TalentEffects {
-    const talents = talentEffects(this.heroKind, this.talentRanks);
+    const talents = talentEffects(this.heroKind, this.talents.ranks);
     const powers = powerEffects(this.letters);
     return {
       ...talents,
@@ -2169,7 +2185,7 @@ export class StepAScene extends Phaser.Scene {
       title: `Naujas lygis ${this.state.level}!`,
       lines: [
         `+${gains.maxHp * levels} gyvybės · +${gains.damage * levels} žala`,
-        `+${levels} talento taškas · gyvybės atstatytos`,
+        `+${levels * 2} talento taškai · gyvybės atstatytos`,
         ...unlocks,
       ],
     };
@@ -2973,7 +2989,7 @@ export class StepAScene extends Phaser.Scene {
         return `<button type="button" class="pn-skill${unlocked ? '' : ' locked'}" data-skill-desc="${i}" title="${skillTooltip(def)}"><span class="skill-icons">${skillIconHtml(this.heroKind, i, def)}</span><span><b>${def.name}</b><small>${unlocked ? 'Atrakinta' : `Nuo lygio ${def.unlockLevel}`}</small></span></button>`;
       }).join('')}</div>
       <p class="pn-skill-desc">Paspausk gebėjimą – parodysiu, ką jis daro.</p>
-      <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, talento taškas</p>
+      <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, 2 talento taškai</p>
       <div class="pn-selected">${detail}</div>`;
     this.bindHeroTabs();
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-skill-desc]').forEach((button) =>
@@ -3074,45 +3090,60 @@ export class StepAScene extends Phaser.Scene {
       this.save(); this.renderBagPanel(); this.refreshUi();
     });
   }
+  private saveTalents(): void {
+    writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-talents2-${this.heroKind}`, JSON.stringify(this.talents)]]);
+  }
   private renderTalentsPanel(): void {
     if (!this.sheetBody) return;
     const defs = CLASS_TALENTS[this.heroKind];
-    const branches = talentBranches(this.heroKind);
-    const spent = this.talentRanks.reduce((a, b) => a + b, 0);
-    const available = Math.max(0, this.state.level - spent);
-    const req = TALENT_TIER_REQUIREMENTS;
-    const header = `<div class="pn-talent-row pn-branch-row">${branches.map((b) => `<span class="pn-branch">${b}</span>`).join('')}</div>`;
-    const rows = [0, 1, 2].map((row) => {
-      const locked = spent < (req[row] ?? 0);
-      const cells = [0, 1, 2].map((col) => {
-        const index = row * 3 + col;
-        const def = defs[index];
-        return `<button type="button" class="pn-talent${locked ? ' locked' : ''}${this.selectedTalent === index ? ' selected' : ''}" data-talent="${index}" title="${def?.name ?? ''}">${def ? `<img src="${talentIconFile(this.heroKind, def.id)}" alt="" class="pn-talent-icon" />` : ''}<span class="pn-count">${this.talentRanks[index] ?? 0}</span></button>`;
-      }).join('');
-      return `<div class="pn-talent-row">${cells}${locked ? `<span class="pn-lock-req">${ICONS.lock} ${spent}/${req[row]} ${ICONS.star}</span>` : ''}</div>`;
-    }).join('');
+    const ranks = this.talents.ranks;
+    const free = freeTalentPoints(this.talents, this.state.level);
+    const header = `<div class="pn-talent-row pn-branch-row">${talentBranches(this.heroKind).map((b) => `<span class="pn-branch">${b}</span>`).join('')}</div>`;
+    const rows = [0, 1, 2].map((row) => `<div class="pn-talent-row">${[0, 1, 2].map((col) => {
+      const index = row * 3 + col;
+      const def = defs[index];
+      return `<button type="button" class="pn-talent${this.selectedTalent === index ? ' selected' : ''}" data-talent="${index}" title="${def?.name ?? ''}">${def ? `<img src="${talentIconFile(this.heroKind, def.id)}" alt="" class="pn-talent-icon" />` : ''}<span class="pn-count">${ranks[index] ?? 0}</span></button>`;
+    }).join('')}</div>`).join('');
     const sel = defs[this.selectedTalent];
-    const rank = this.talentRanks[this.selectedTalent] ?? 0;
-    const selLocked = spent < (req[Math.floor(this.selectedTalent / 3)] ?? 0);
+    const rank = ranks[this.selectedTalent] ?? 0;
+    const cap = talentRankCap(this.state.level);
+    const price = free > 0 ? 0 : talentRankPrice(rank);
+    const label = rank >= TALENT_MAX_RANK ? 'Pilna' : rank >= cap ? 'Kelk lygį' : price === 0 ? '+1' : `+1 · ${price}`;
+    const perks = (sel?.perks ?? []).map(([text], i) => {
+      const at = TALENT_PERK_RANKS[i] ?? TALENT_MAX_RANK;
+      return `<div class="pn-perk${rank >= at ? ' on' : ''}">${rank >= at ? '✓' : ICONS.lock} <b>${at}</b> ${text}</div>`;
+    }).join('');
+    const atFire = this.nearestCampfire() !== null;
     this.sheetBody.innerHTML = `
-      <div class="pn-title-row"><h2>${ICONS.star} ${this.className()} talentai</h2><span class="pn-count-box">${ICONS.star} ${available}</span></div>
+      <div class="pn-title-row"><h2>${ICONS.star} Talentai</h2><span class="pn-count-box">${ICONS.star} ${free} · ${this.state.gold} aukso</span></div>
+      <div class="pn-selected pn-talent-detail">
+        ${sel ? `<img src="${talentIconFile(this.heroKind, sel.id)}" alt="" class="pn-talent-icon pn-talent-icon-big" />` : ''}<span class="pn-sel-text"><b>${sel?.name ?? ''} ${rank}/${TALENT_MAX_RANK}</b><small>${sel?.desc ?? ''}</small></span>
+        <button type="button" class="pn-btn pn-plus" data-act="plus" ${rank >= cap || price > this.state.gold ? 'disabled' : ''}>${label}</button>
+        <div class="pn-perks">${perks}</div>
+      </div>
       ${header}${rows}
-      <div class="pn-selected">
-        ${sel ? `<img src="${talentIconFile(this.heroKind, sel.id)}" alt="" class="pn-talent-icon pn-talent-icon-big" />` : ''}<span class="pn-sel-text"><b>${sel?.name ?? ''}</b><small>${sel?.branch ?? ''} · ${sel?.desc ?? ''}</small>
-        <span class="pn-dots">${Array.from({ length: TALENT_MAX_RANK }, (_, i) => `<i class="${i < rank ? 'on' : ''}"></i>`).join('')}</span></span>
-        <button type="button" class="pn-btn pn-plus" data-act="plus" ${available <= 0 || rank >= TALENT_MAX_RANK || selLocked ? 'disabled' : ''}>+</button>
-      </div>`;
+      <button type="button" class="pn-btn pn-respec" data-act="respec" ${atFire && ranks.some((n) => n > 0) ? '' : 'disabled'}>Permesti talentus${atFire ? '' : ' (prie laužo)'}</button>`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-talent]').forEach((button) =>
       button.addEventListener('click', () => { this.selectedTalent = Number(button.dataset['talent']) || 0; this.renderTalentsPanel(); }));
     this.sheetBody.querySelector('[data-act="plus"]')?.addEventListener('click', () => {
       const beforeMax = this.heroMaxHp();
-      this.talentRanks[this.selectedTalent] = Math.min(TALENT_MAX_RANK, rank + 1);
-      writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-talents-${this.heroKind}`, JSON.stringify(this.talentRanks)]]);
+      const paid = buyTalentRank(this.talents, this.selectedTalent, this.state.level, this.state.gold);
+      if (paid === null) return;
+      this.state.gold -= paid;
+      this.saveTalents(); this.save();
       this.hp += Math.max(0, this.heroMaxHp() - beforeMax);
       sfx('levelup');
       this.renderTalentsPanel(); this.refreshUi();
     });
+    this.sheetBody.querySelector('[data-act="respec"]')?.addEventListener('click', () => {
+      this.state.gold += resetTalents(this.talents);
+      this.saveTalents(); this.save();
+      this.hp = Math.min(this.hp, this.heroMaxHp());
+      sfx('click');
+      this.renderTalentsPanel(); this.refreshUi();
+    });
   }
+
   private renderMonstersPanel(): void {
     if (!this.sheetBody) return;
     const bonus = Math.floor(this.state.kills / 100);
@@ -3574,7 +3605,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.elixirCount <= 0) { this.toast('Neturi eliksyro — nusipirk mieste'); return; }
     if (this.hp >= this.heroMaxHp()) { this.toast('Gyvybės pilnos'); return; }
     this.elixirCount -= 1;
-    const heal = Math.round(this.heroMaxHp() * 0.5);
+    const heal = Math.round(this.heroMaxHp() * 0.5 * (1 + this.effects().elixirBonusPct));
     this.hp = Math.min(this.heroMaxHp(), this.hp + heal);
     this.floating(this.heroX, this.heroY - 96, `+${heal}`, '#7dffb0', 26, 900);
     sfx('levelup');
@@ -4307,6 +4338,33 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
   }
 
+  private splash(from: Enemy, amount: number, radius: number, maxTargets: number): void {
+    const near = this.foes().filter((other) => other !== from && Math.abs(other.x - from.x) <= radius).slice(0, maxTargets);
+    const was = this.splashing;
+    this.splashing = true;
+    for (const other of near) this.damageEnemy(other, Math.max(1, Math.round(amount)));
+    this.splashing = was;
+  }
+
+  private splashFoe(foe: Enemy, amount: number): void {
+    const was = this.splashing;
+    this.splashing = true;
+    this.damageEnemy(foe, Math.max(1, Math.round(amount)));
+    this.splashing = was;
+  }
+
+  private onTalentKill(enemy: Enemy): void {
+    const fx = this.effects();
+    if (fx.killHealPct > 0 && this.hp > 0) this.hp = Math.min(this.heroMaxHp(), this.hp + this.heroMaxHp() * fx.killHealPct);
+    if (fx.killRushPct > 0) this.rushUntil = this.time.now + 3000;
+    if (fx.killCdMs > 0) for (let i = 0; i < this.skillAt.length; i += 1) this.skillAt[i] = (this.skillAt[i] ?? 0) - fx.killCdMs;
+    if (Math.random() < fx.elixirDropChance) { this.elixirCount = Math.min(99, this.elixirCount + 1); this.floating(this.heroX, this.heroY - 120, '+1 eliksyras', '#7dffb0'); }
+    if (fx.shatterPct > 0 && enemy.slowUntil > this.time.now) {
+      this.fx.shards(enemy.x, this.bodyY(enemy), [0x7fdcff, 0xeaf8ff], 18, 90, 420);
+      this.splash(enemy, this.heroDamage() * fx.shatterPct, 100, 5);
+    }
+  }
+
   private damageSkill(def: SkillDef, enemy: Enemy, amount: number, crit = false): void {
     const capped = enemy.behaviour === 'boss' ? amount : cappedSkillDamage(amount, enemy.maxHp, def.maxHpFraction);
     this.damageEnemy(enemy, capped, crit);
@@ -4345,8 +4403,21 @@ export class StepAScene extends Phaser.Scene {
     if (enemy.kind === 'dulilk') amount = dulilkDamage(amount, this.heroX, enemy.x, enemy.sprite.flipX ? -1 : 1);
     if (enemy.kind === 'oruzi' && this.questStage <= QUESTS.findIndex((quest) => quest.id === 'sviesos-rijikas-fakelai') && this.doneInteracts.filter((d) => d.startsWith('fakelas:')).length < 5) { amount = 1; this.floating(enemy.x, groundAt(enemy.x) - 100, 'Uždek fakelus!', '#ffb03a'); }
     if (enemy.kind === 'veizi' && this.time.now >= this.veiziStealAt && Math.random() < 0.25) { this.veiziStealAt = this.time.now + 5000; const i = Math.floor(Math.random() * 3); this.skillAt[i] = Math.max(this.skillAt[i] ?? 0, this.time.now + 5000); this.skillCdTotal[i] = cooldownTotalAfterSteal(this.skillCdTotal[i] ?? 1, (this.skillAt[i] ?? 0) - this.time.now); this.toast('Veizi pavogė gebėjimą 5 s!'); }
+    const fx = this.effects();
+    if (!this.splashing) {
+      let bonus = 1;
+      if (enemy.hp < enemy.maxHp * 0.3) bonus += fx.executePct;
+      if (enemy.hp >= enemy.maxHp) bonus += fx.openerPct;
+      if (this.hp < this.heroMaxHp() * 0.35) bonus += fx.lowHpDamagePct;
+      if (Math.abs(enemy.x - this.heroX) > 170) bonus += fx.farDamagePct;
+      amount = Math.round(amount * bonus);
+      if (Math.random() < fx.doubleHitChance) { amount *= 2; this.floating(enemy.x, groundAt(enemy.x) - 126, 'x2', '#ffd36b'); }
+      if (Math.random() < fx.slowChance) enemy.slowUntil = Math.max(enemy.slowUntil, this.time.now + 1500);
+      if (crit && fx.critSplashPct > 0) this.splash(enemy, amount * fx.critSplashPct, 90, 4);
+      if (fx.pierceSharePct > 0) this.splash(enemy, amount * fx.pierceSharePct, 120, 1);
+    }
     enemy.hp -= amount;
-    const lifesteal = this.effects().lifestealPct;
+    const lifesteal = fx.lifestealPct;
     if (lifesteal > 0 && this.hp > 0) this.hp = Math.min(this.heroMaxHp(), this.hp + amount * lifesteal);
     if (enemy.kind === 'orunash' && enemy.hp > 0 && !enemy.phase2 && orunashPhase(enemy.hp, enemy.maxHp) === 2) {
       enemy.phase2 = true;
@@ -4462,11 +4533,12 @@ export class StepAScene extends Phaser.Scene {
     this.leaveShadow(enemy);
     enemy.hpBar.clear();
     this.state.kills += 1;
+    this.onTalentKill(enemy);
     for (const doneId of recordCodexKill(this.codex, enemy.kind)) {
       const doneQuest = SIDE_QUESTS.find((q) => q.id === doneId);
       if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
     }
-    this.state.gold += Math.round(killGold * (1 + this.effects().goldPct));
+    this.state.gold += Math.floor(killGold * (1 + this.effects().goldPct) + Math.random());
     // All classes/skills/Auto funnel through damageEnemy, so counting here
     // covers every kill. Counts even before Dulkan (stage < 3).
     if (enemy.drop === 'sakai') {
@@ -4485,7 +4557,7 @@ export class StepAScene extends Phaser.Scene {
         this.toast(`${enemy.name} ${this.questProgress}/${questBefore.total}`);
       }
     }
-    this.applyXp(Math.round(killXp * (1 + this.effects().xpPct)));
+    this.applyXp(Math.floor(killXp * (1 + this.effects().xpPct) + Math.random()));
     this.floating(enemy.x, groundAt(enemy.x) - enemy.height - 34, `+ ${dropLabel}`, '#cfe3a8');
     this.floating(enemy.x, groundAt(enemy.x) - 104, `+${killGold} auksas`, '#F2BF4C');
     this.save();
@@ -5196,7 +5268,7 @@ export class StepAScene extends Phaser.Scene {
     }
     if (move !== 0) {
       this.facing = move;
-      let nextX = Phaser.Math.Clamp(this.heroX + move * 215 * (dodging ? DODGE_PACE : time < this.heroSlowUntil ? 0.45 : 1) * (1 + this.effects().moveSpeedPct + gearTotals(this.gear).moveSpeedPct) * dt, 50, WORLD_W - 50);
+      let nextX = Phaser.Math.Clamp(this.heroX + move * 215 * (dodging ? DODGE_PACE : time < this.heroSlowUntil ? 0.45 : 1) * (1 + this.effects().moveSpeedPct + gearTotals(this.gear).moveSpeedPct + (time < this.rushUntil ? this.effects().killRushPct : 0)) * dt, 50, WORLD_W - 50);
       const progress = this.progress();
       for (const gate of BOSS_LOCATIONS) {
         const status = bossLocationStatus(gate, progress);

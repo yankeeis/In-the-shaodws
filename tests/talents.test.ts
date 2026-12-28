@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { CLASS_TALENTS, parseTalentRanks, talentBranches, talentEffects } from '../src/game/talents';
+import { CLASS_TALENTS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankPrice } from '../src/game/talents';
 import { SKILL_SPRITES, availableSkillSprites } from '../src/game/skill-sprites';
 import { SKILLS } from '../src/game/skills';
 
@@ -18,26 +18,36 @@ describe('class talents', () => {
     expect(new Set(allNames).size).toBe(27);
   });
 
-  it('effects differ per class and scale with ranks', () => {
-    const ranks = [5, 0, 0, 5, 0, 0, 5, 0, 0];
-    const assassin = talentEffects('assassin', ranks);
-    expect(assassin.damageFlat).toBe(10);
-    expect(assassin.lifestealPct).toBeCloseTo(0.1);
-    expect(assassin.critChance).toBeCloseTo(0.2);
-    const archer = talentEffects('archer', ranks);
-    expect(archer.rangeBonus).toBe(125);
-    expect(archer.lifestealPct).toBe(0);
-    const mage = talentEffects('mage', ranks);
-    expect(mage.skillDamagePct).toBeCloseTo(0.3);
-    expect(mage.damagePct).toBeCloseTo(0.25);
-    expect(talentEffects('mage', [0, 5, 0, 0, 0, 0, 0, 0, 0]).slowBonusMs).toBe(2000);
-    expect(talentEffects('assassin', [])).toEqual(talentEffects('archer', []));
+  it('effects scale with ranks and unlock perks at 10 and 25', () => {
+    const at = (rank: number) => talentEffects('assassin', [0, 0, 0, rank, 0, 0, 0, 0, 0]);
+    expect(at(9).killHealPct).toBe(0);
+    expect(at(10).killHealPct).toBeCloseTo(0.05);
+    expect(at(25).lifestealPct).toBeCloseTo(0.1);
+    expect(at(25).secondWindMs).toBe(90000);
+    for (const heroClass of ['assassin', 'archer', 'mage'] as const) {
+      for (const talent of CLASS_TALENTS[heroClass]) expect(talent.perks).toHaveLength(2);
+    }
   });
 
-  it('parses legacy rank arrays safely', () => {
-    expect(parseTalentRanks('[1,2,99,-3]')).toEqual([1, 2, 5, 0, 0, 0, 0, 0, 0]);
-    expect(parseTalentRanks('junk')).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect(parseTalentRanks(null)).toHaveLength(9);
+  it('spends free points first, then gold, up to level + 2', () => {
+    const state = emptyTalentState();
+    expect(freeTalentPoints(state, 1)).toBe(2);
+    expect(buyTalentRank(state, 0, 1, 0)).toBe(0);
+    expect(buyTalentRank(state, 0, 1, 0)).toBe(0);
+    expect(buyTalentRank(state, 0, 1, 0)).toBeNull();
+    expect(buyTalentRank(state, 0, 1, 100)).toBe(talentRankPrice(2));
+    expect(buyTalentRank(state, 0, 1, 1000)).toBeNull();
+    expect(resetTalents(state)).toBe(talentRankPrice(2));
+    expect(freeTalentPoints(state, 1)).toBe(2);
+  });
+
+  it('migrates old ranks without making the hero weaker', () => {
+    const state = loadTalentState('assassin', null, '[0,0,0,5,0,0,0,0,5]');
+    expect(talentEffects('assassin', state.ranks).lifestealPct).toBeGreaterThanOrEqual(0.1);
+    expect(talentEffects('assassin', state.ranks).damagePct).toBeGreaterThanOrEqual(0.25);
+    expect(freeTalentPoints(state, 10)).toBeGreaterThanOrEqual(0);
+    expect(loadTalentState('archer', null, 'junk').ranks).toHaveLength(9);
+    expect(loadTalentState('archer', JSON.stringify(state), null)).toEqual(state);
   });
 });
 

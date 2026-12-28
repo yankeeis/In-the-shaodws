@@ -507,6 +507,11 @@ body.reduced-motion .flying-coin { transition: none; }
 .step-a-ui button { pointer-events: auto; font-family: inherit; color: #F3E6C8; cursor: pointer; touch-action: none; background: rgba(23,16,12,.88); border: 2px solid #A98547; border-radius: 0; }
 .step-a-ui .sa-sheet-card, .step-a-ui .sa-sheet-card button { touch-action: pan-y; }
 .step-a-ui svg { display: block; }
+.pn-talent-detail { flex-wrap: wrap; }
+.pn-perks { flex-basis: 100%; display: grid; gap: 3px; font-size: 16px; color: #9d8a66; }
+.pn-perk svg { display: inline-block; width: 12px; height: 12px; }
+.pn-perk.on { color: #9fe0a0; }
+.pn-respec { display: block; width: 100%; margin-top: 10px; font-size: 18px; }
 .sa-top { position: absolute; z-index: 20; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; align-items: flex-start; gap: 8px; }
 .sa-portrait { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border: 2px solid #A98547; background-color: #241a20; background-image: url("heroes/assassin_idle.png"); background-size: 672px 72px; background-position: -24px -4px; image-rendering: pixelated; }
 .hero-archer .sa-portrait { background-image: url("heroes/archer_idle.png"); }
