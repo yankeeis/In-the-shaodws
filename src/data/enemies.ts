@@ -26,7 +26,7 @@ export const ENEMIES: Record<EnemyKind, {
   kethgra: { name: 'Kethgra', hpMult: 2.5, damageMult: 1.6, speed: 40, height: 76, attackRange: 66, attackCooldownMs: 1700, drop: 'kieta mediena', gold: 16, behaviour: 'melee' },
   // Boss HP multipliers tuned so boss HP stays ~394 / ~1164 despite stronger normals
   kethtar: { name: 'Kethtar', hpMult: 3.2, damageMult: 1.8, speed: 46, height: 85, attackRange: 82, attackCooldownMs: 1400, drop: 'laukymės raktas', gold: 90, behaviour: 'boss', fixedLevel: 4, xp: 130 },
-  orunash: { name: 'Orunash', hpMult: 20, damageMult: 6, speed: 62, height: 140, attackRange: 96, attackCooldownMs: 1600, drop: 'kibirkštis', gold: 150, behaviour: 'boss', fixedLevel: 5, xp: 200 },
+  orunash: { name: 'Orunash', hpMult: 17, damageMult: 4.5, speed: 62, height: 140, attackRange: 96, attackCooldownMs: 1600, drop: 'kibirkštis', gold: 150, behaviour: 'boss', fixedLevel: 5, xp: 200 },
   // UMDUL (levels 5-10). Heights: small 20-30, medium 40-55, large 70-80,
   // mini-boss 85, boss 130-145. Gold is the level-1 base; mobStats scales it.
   dulilk: { name: 'Dulilk', hpMult: 2, damageMult: 0.9, speed: 42, height: 44, attackRange: 52, attackCooldownMs: 1500, drop: 'kiautas', gold: 11, behaviour: 'melee' },

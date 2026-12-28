@@ -13,7 +13,7 @@ describe('Shoketh bosses', () => {
     expect(BOSS_STATS.kethtar.homeX).toBeLessThan(BOSS_STATS.orunash.homeX);
     // Boss HP kept ~394 / ~1164 against the stronger 75 HP normal base
     expect(BOSS_STATS.kethtar.maxHp).toBe(Math.round(75 * 1.18 ** 3 * 3.2));
-    expect(BOSS_STATS.orunash.maxHp).toBe(Math.round(75 * 1.18 ** 4 * 20));
+    expect(BOSS_STATS.orunash.maxHp).toBe(Math.round(75 * 1.18 ** 4 * 17));
     expect(BOSS_STATS.orunash.maxHp).toBeGreaterThan(BOSS_STATS.kethtar.maxHp * 2);
   });
 

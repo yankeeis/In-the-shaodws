@@ -22,7 +22,7 @@ export const BOSS_STATS: Record<BossKind, BossStats> = {
   },
   orunash: {
     kind: 'orunash', name: 'Orunash', level: 5,
-    maxHp: Math.round(baseHp(5) * 20), damage: Math.round(baseDamage(5) * 6),
+    maxHp: Math.round(baseHp(5) * 17), damage: Math.round(baseDamage(5) * 4.5),
     speed: 62, height: 140, xp: 200, gold: 150, drop: 'kibirkštis', homeX: 4380,
   },
 };
