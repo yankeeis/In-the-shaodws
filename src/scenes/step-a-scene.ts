@@ -20,6 +20,12 @@ import { ENEMIES } from '../data/enemies';
 import { SIDE_QUESTS, acceptSide, claimGlobal, claimSide, emptyCodex, globalTiers, inferCodex, parseCodex, randomNpcLine, recordCodexKill, recordSeen, recordSideMine, sideStatus } from '../game/codex-quests';
 import type { CodexQuestState } from '../game/codex-quests';
 import { codexPortrait } from '../game/codex-portrait';
+import { RARE_MOBS } from '../data/shadows';
+import type { ShadowDef } from '../data/shadows';
+import { collectShadow, equipShadow, parseShadows, shadowById, shadowFrom, unreachableShadows } from '../game/shadows';
+import type { ShadowState } from '../game/shadows';
+import { renderShadows, shadowIconHtml } from '../ui/shadows-panel';
+import { RareOutline, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
 import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
@@ -65,6 +71,8 @@ const HOUSE_WINDOWS = {
   c: { width: 221, height: 183, windows: [[76, 36, 20, 27], [166, 36, 20, 27], [82, 125, 53, 42]] },
 } as const;
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
+const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
+  kind === 'kethtar' ? [64 / 144, 104 / 112] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean }
 const BOSS_KINDS: ReadonlySet<string> = new Set(BOSS_LOCATIONS.map((gate) => gate.kind));
@@ -135,7 +143,7 @@ interface Enemy {
   damage: number; gold: number; attackAt: number; respawnAt: number; alive: boolean; deathAt: number;
   marks: number; markUntil: number; frozenUntil: number; strikeAt: number; staggerUntil: number; provokedUntil: number; hookAt: number; sunk: number; iceBlock: Phaser.GameObjects.Sprite | null; markPips: Phaser.GameObjects.Image[];
   node: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; hpBar: Phaser.GameObjects.Graphics;
-  label: Phaser.GameObjects.Text | null;
+  label: Phaser.GameObjects.Text | null; rare: RareOutline | null;
 }
 interface Ore { x: number; hp: number; maxHp: number; respawnAt: number; shakeUntil: number; node: Phaser.GameObjects.Image; crack: Phaser.GameObjects.Graphics; }
 interface Npc { x: number; name: string; fromStage: number | undefined; untilStage: number | undefined; line: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; }
@@ -291,6 +299,14 @@ export class StepAScene extends Phaser.Scene {
   private zoneId = '';
   private swallowedUntil = 0;
   private heroName = '';
+  private shadows: ShadowState = { owned: [], equipped: null };
+  private shadowDrop: { readonly def: ShadowDef; readonly x: number } | null = null;
+  private shadowAt = 0;
+  private shadowGuardUntil = 0;
+  private shadowBtn: HTMLButtonElement | null = null;
+  private shadowFx!: ShadowFxLayer;
+  private heroTab: 'gear' | 'shadows' = 'gear';
+  private panelInCombat = false;
   private waves: SoundWave[] = [];
   private lastSkill = { index: -1, at: -100000 };
   private chapterGfx!: Phaser.GameObjects.Graphics;
@@ -363,6 +379,8 @@ export class StepAScene extends Phaser.Scene {
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
+    this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
+    this.shadowDrop = null; this.shadowAt = 0; this.shadowGuardUntil = 0; this.heroTab = 'gear';
     const spawn = locationById(window.localStorage.getItem(`${SAVE_KEY}-spawn`) ?? '');
     window.localStorage.removeItem(`${SAVE_KEY}-spawn`);
     if (spawn && spawn.id !== 'orutar') { this.heroX = spawn.spawnX; this.heroY = groundAt(this.heroX); }
@@ -537,6 +555,7 @@ export class StepAScene extends Phaser.Scene {
       this.makeInteract(x, 'sakai', 'Gyvi sakai varva į indą. Lempai reikia kuro.', false, false);
     }
     for (const [kind, x] of ALL_MOB_PLACEMENTS) this.makeEnemy(kind, x);
+    this.buildRareMobs();
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
@@ -550,6 +569,8 @@ export class StepAScene extends Phaser.Scene {
     }
     this.buildLocationProps();
     this.fx = new SkillFxLayer(this);
+    this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
+    this.time.delayedCall(1500, () => this.grantUnreachableShadows());
     this.floatLayer = this.add.container(0, 0).setDepth(30);
     this.edgeGfx = this.add.graphics().setDepth(28);
     this.buildEdgeSigns();
@@ -845,8 +866,10 @@ export class StepAScene extends Phaser.Scene {
     const arena = this.bossArena;
     if (!arena || arena.kind !== kind) return;
     const gate = BOSS_LOCATIONS.find((entry) => entry.kind === kind);
-    this.time.delayedCall(1700, () => {
+    const waitUntil = this.time.now + 9700;
+    const leave = (): void => {
       if (!this.bossArena || this.bossArena.kind !== kind || this.transitioning) return;
+      if (this.shadowDrop && this.time.now < waitUntil) { this.time.delayedCall(300, leave); return; }
       this.clearControls();
       sfx('door');
       const home = kind === 'shovei' ? LOCATIONS[0] : kind === 'tarren' ? locationById('veikai') : undefined;
@@ -861,7 +884,8 @@ export class StepAScene extends Phaser.Scene {
         this.positionWorld();
         this.save(); this.refreshUi();
       });
-    });
+    };
+    this.time.delayedCall(1700, leave);
   }
 
   private showLocationBanner(location: LocationDef): void {
@@ -923,7 +947,7 @@ export class StepAScene extends Phaser.Scene {
     const shadow = this.add.ellipse(0, 2, Math.max(20, height * 0.7), 9, 0x000000, 0.45);
     // Normal mobs 112x96 (feet 90, centre 48); Kethtar 144x112 (104/64);
     // Orunash 224x168 (156/104). Scale 1 = hero pixel size.
-    const origin = kind === 'kethtar' ? [64 / 144, 104 / 112] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+    const origin = mobOrigin(kind);
     const sprite = this.add.sprite(0, 6, `${kind}-idle`).setOrigin(origin[0], origin[1]).setScale(scale);
     sprite.play(`${kind}-idle`, true); if (kind === 'shonash') sprite.setAlpha(0.42);
     const hpBar = this.add.graphics();
@@ -945,7 +969,7 @@ export class StepAScene extends Phaser.Scene {
       homeX: x, x, hp: maxHp, maxHp, damage: stats.damage,
       gold: opts?.splitChild ? Math.ceil(stats.gold / 2) : stats.gold,
       marks: 0, markUntil: 0, frozenUntil: 0, strikeAt: 0, staggerUntil: 0, provokedUntil: 0, hookAt: 0, sunk: 0, iceBlock: null, markPips,
-      attackAt: 0, respawnAt: 0, alive: true, deathAt: 0, node, sprite, hpBar, label,
+      attackAt: 0, respawnAt: 0, alive: true, deathAt: 0, node, sprite, hpBar, label, rare: null,
     };
     this.enemies.push(enemy);
     return enemy;
@@ -954,6 +978,7 @@ export class StepAScene extends Phaser.Scene {
   private hurtHero(rawAmount: number): void {
     if (this.hp <= 0 || this.transitioning || this.time.now < this.invulnUntil) return; // dead heroes take no further hits: one death, one gold loss, one respawn
     this.lastCombatAt = this.time.now;
+    if (this.time.now < this.shadowGuardUntil) { this.absorbHit(); return; }
     const amount = Math.max(1, Math.round(rawAmount - this.heroArmor()));
     this.hp -= amount;
     this.floating(this.heroX, this.heroY - 84, `-${amount}`, '#ff8a7a');
@@ -966,6 +991,7 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
     if (this.hp <= 0) {
       this.charge = idleCharge(); // a charge held through death must not fire at respawn
+      this.shadowFx.cancel();
       requestAnim(this.animMachine, { state: 'death' }, this.time.now);
       this.heroSprite.setAngle(-72);
       const lost = Math.floor(this.state.gold * 0.05);
@@ -1614,6 +1640,12 @@ export class StepAScene extends Phaser.Scene {
     const skillIcons = {
       assassin: ASSASSIN_ICON_FILES, archer: ARCHER_ICON_FILES, mage: MAGE_ICON_FILES,
     }[this.heroKind].map((file) => `<img src="${file}" alt="" class="sa-skill-icon" />`);
+    this.shadowBtn = document.createElement('button');
+    this.shadowBtn.type = 'button';
+    this.shadowBtn.className = 'sa-skill sa-shadow hidden';
+    this.shadowBtn.addEventListener('pointerdown', (event) => { event.preventDefault(); this.useShadow(); });
+    skills?.append(this.shadowBtn);
+    this.refreshShadow();
     SKILLS[this.heroKind].forEach((def, index) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -1707,6 +1739,7 @@ export class StepAScene extends Phaser.Scene {
         else this.contextAction();
       }
       if (key === 'q' && !event.repeat) this.useElixir();
+      if (key === 'e' && !event.repeat) this.useShadow();
       if (!event.repeat && key === '1') this.useSkill(0);
       if (!event.repeat && key === '2') this.useSkill(1);
       if (!event.repeat && key === '3') this.useSkill(2);
@@ -1920,7 +1953,10 @@ export class StepAScene extends Phaser.Scene {
   private openTab(tab: string): void {
     if (!this.sheet || !this.sheetBody) return;
     if (this.panelTab === tab) { this.closePanel(); return; }
-    if (tab === 'hero') this.renderHeroPanel();
+    if (tab === 'hero') {
+      this.panelInCombat = this.bossArena !== null || isInCombat(this.time.now, this.lastCombatAt, this.enemyWatching());
+      this.renderHeroPanel();
+    }
     else if (tab === 'bag') this.renderBagPanel();
     else if (tab === 'talents') this.renderTalentsPanel();
     else if (tab === 'monsters') this.renderMonstersPanel();
@@ -2192,6 +2228,12 @@ export class StepAScene extends Phaser.Scene {
   }
   private renderHeroPanel(): void {
     if (!this.sheetBody) return;
+    const tabs = `<div class="sh-tabs"><button type="button" data-hero-tab="gear"${this.heroTab === 'gear' ? ' class="active"' : ''}>Herojus</button><button type="button" data-hero-tab="shadows"${this.heroTab === 'shadows' ? ' class="active"' : ''}>Šešėliai</button></div>`;
+    if (this.heroTab === 'shadows') {
+      this.sheetBody.innerHTML = tabs;
+      this.renderShadowsPanel(); this.bindHeroTabs();
+      return;
+    }
     const stats = heroStats(this.state.level, this.heroKind);
     const xpPct = Math.round(Math.min(1, this.state.xp / stats.xpNeeded) * 100);
     const slot = (slotId: GearSlotId): string => {
@@ -2214,7 +2256,7 @@ export class StepAScene extends Phaser.Scene {
            <button type="button" class="pn-btn" data-act="equip-bag" data-piece="${inBag.id}">Uždėti</button>`
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
            <small>${this.selectedSlot === 'weapon' && !this.hasWeapon ? 'Užduotis: Pirmas plienas — eik pas Dulkan' : 'Nusipirk pas Dulkan kalvėje'}</small></span>`;
-    this.sheetBody.innerHTML = `
+    this.sheetBody.innerHTML = `${tabs}
       <div class="pn-hero-head"><span class="pn-hero-name">${this.heroName || 'Bevardis'}</span>
         <span class="pn-hero-class">${this.className()}</span>
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
@@ -2238,6 +2280,7 @@ export class StepAScene extends Phaser.Scene {
       <p class="pn-skill-desc">Paspausk gebėjimą – parodysiu, ką jis daro.</p>
       <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, talento taškas</p>
       <div class="pn-selected">${detail}</div>`;
+    this.bindHeroTabs();
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-skill-desc]').forEach((button) =>
       button.addEventListener('click', () => {
         const def = SKILLS[this.heroKind][Number(button.dataset['skillDesc'])];
@@ -2456,6 +2499,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
       [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
       [`${SAVE_KEY}-hero-name`, this.heroName],
+      [`${SAVE_KEY}-shadows`, JSON.stringify(this.shadows)],
     ]);
   }
 
@@ -2587,7 +2631,7 @@ export class StepAScene extends Phaser.Scene {
   private nearestEnemy(range: number, maxHeight = 110): Enemy | null {
     let best: Enemy | null = null;
     for (const enemy of this.enemies) {
-      if (!this.isFoe(enemy, range)) continue;
+      if (!this.isFoe(enemy, range) || (this.auto && this.isCalmRare(enemy))) continue;
       if (Math.abs(groundAt(enemy.x) - this.heroY) > maxHeight) continue;
       const dist = Math.abs(enemy.x - this.heroX);
       if (dist <= range && (!best || dist < Math.abs(best.x - this.heroX))) best = enemy;
@@ -2613,7 +2657,7 @@ export class StepAScene extends Phaser.Scene {
     // Inside a boss location the button is attack — never a talk/mine icon
     // borrowed from the world outside. Exceptions: grave weapon, ending.
     if (bossLocationAtX(this.heroX)) {
-      return this.nearestGraveReward()
+      return this.shadowInReach() || this.nearestGraveReward()
         ? 'interact' : 'attack';
     }
     const enemy = this.nearestEnemy(1000);
@@ -2623,7 +2667,7 @@ export class StepAScene extends Phaser.Scene {
     const campfire = this.nearestCampfire();
     const npcCloser = npc !== null && campfire !== null
       && (npc.bang.visible || Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX));
-    if (!threatened && (this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret())) return 'interact';
+    if (!threatened && (this.shadowInReach() || this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret())) return 'interact';
     if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
       this.nearestNpc() !== null,
@@ -2728,6 +2772,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
     if (this.time.now < this.swallowedUntil) { this.swallowedUntil = 0; this.heroSlowUntil = 0; }
     const kind = this.contextKind();
+    if (kind === 'interact' && this.shadowInReach()) { this.takeShadow(); return; }
     const questPoint = kind === 'interact' ? this.nearestInteract() : null;
     const graveKind = !questPoint && kind === 'interact' ? this.nearestGraveReward() : null;
     if (graveKind) {
@@ -3483,7 +3528,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.sprite.setTint(0xff8a7a);
     this.time.delayedCall(90, () => { if (enemy.alive) enemy.sprite.clearTint(); });
     if (enemy.behaviour !== 'boss') {
-      enemy.staggerUntil = this.time.now + 130;
+      enemy.staggerUntil = Math.max(enemy.staggerUntil, this.time.now + 130);
       enemy.provokedUntil = this.time.now + PROVOKED_MS;
       this.tweens.killTweensOf(enemy.sprite);
       enemy.sprite.setX(away * 7);
@@ -3554,6 +3599,7 @@ export class StepAScene extends Phaser.Scene {
         if (index >= 0) this.enemies.splice(index, 1);
       });
     }
+    this.leaveShadow(enemy);
     enemy.hpBar.clear();
     this.state.kills += 1;
     for (const doneId of recordCodexKill(this.codex, enemy.kind)) {
@@ -3694,6 +3740,8 @@ export class StepAScene extends Phaser.Scene {
       ? arenaCameraX(arenaGate, this.heroX, width, this.camLead)
       : cameraXForLocation(this.heroX, width, this.camLead);
     this.fx.follow(this.camX, this.groundScreenY);
+    this.shadowFx.follow(this.camX, this.groundScreenY);
+    this.shadowFx.update({ x: this.heroX, y: groundAt(this.heroX) }, this.facing, this.animMachine.state !== 'death');
     this.floatLayer.setPosition(-this.camX, this.groundScreenY);
     this.edgeGfx.clear();
     this.edgeGfx.fillStyle(0x0b090d, 1);
@@ -3869,14 +3917,170 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
+  private enemyWatching(): boolean {
+    return this.enemies.some((enemy) => this.isFoe(enemy) && !this.isCalmRare(enemy)
+      && Math.abs(enemy.x - this.heroX) < (enemy.behaviour === 'boss' ? 340 : enemy.behaviour === 'pinecone' ? 270 : 190)
+      && Math.abs(this.heroY - groundAt(enemy.x)) < 90);
+  }
+
+  private isCalmRare(enemy: Enemy): boolean {
+    return enemy.rare !== null && this.time.now >= enemy.provokedUntil;
+  }
+
+  private buildRareMobs(): void {
+    for (const rare of RARE_MOBS) {
+      const enemy = this.makeEnemy(rare.kind, rare.x, { scale: rare.scale, hp: Math.round(mobStats(rare.kind, rare.x).maxHp * rare.hpMult) });
+      enemy.name = rare.name;
+      enemy.damage = Math.round(enemy.damage * rare.damageMult);
+      enemy.gold = Math.round(enemy.gold * rare.goldMult);
+      enemy.label?.setText(`${rare.name} Lv ${enemy.level}`).setColor('#d9b8ff').setFontSize(17);
+      enemy.rare = new RareOutline(this, enemy.node, enemy.sprite);
+    }
+  }
+
+  private heroGround = (): { readonly x: number; readonly y: number } => ({ x: this.heroX, y: groundAt(this.heroX) });
+
+  private shadowInReach(): boolean {
+    return this.shadowDrop !== null && Math.abs(this.shadowDrop.x - this.heroX) < 70;
+  }
+
+  private clearShadowDrop(): void {
+    this.shadowDrop = null;
+    this.shadowFx.hideDrop();
+  }
+
+  private gainShadow(def: ShadowDef): void {
+    if (!collectShadow(this.shadows, def.id)) return;
+    this.showRewardBanner(`Šešėlis: ${def.name}`, [`${def.skillName}. ${def.description}`,
+      this.shadows.equipped === def.id ? 'Uždėtas. Keisti gali lange „Herojus“' : 'Uždėk jį lange „Herojus“']);
+    sfx('levelup');
+    this.refreshShadow();
+    this.save();
+  }
+
+  private takeShadow(): void {
+    const drop = this.shadowDrop;
+    if (!drop) return;
+    this.fx.gather(this.heroX, groundAt(this.heroX) - 20, [SHADOW_VIOLET, 0x2a1240], 360);
+    this.clearShadowDrop();
+    this.gainShadow(drop.def);
+  }
+
+  private grantUnreachableShadows(): void {
+    for (const def of unreachableShadows(this.shadows, this.defeatedBosses)) this.gainShadow(def);
+  }
+
+  private leaveShadow(enemy: Enemy): void {
+    const def = shadowFrom(enemy.kind, enemy.rare !== null, this.shadows);
+    if (!def) return;
+    if (isMainBoss(enemy.kind)) { this.time.delayedCall(3400, () => this.grantUnreachableShadows()); return; }
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
+    const x = gate ? Phaser.Math.Clamp(enemy.x, gate.arenaFromX + 60, gate.arenaToX - 60) : enemy.x;
+    this.shadowDrop = { def, x };
+    this.shadowFx.showDrop(def, x, groundAt(x));
+    this.time.delayedCall(900, () => { if (this.shadowDrop?.def === def) this.toast('Ant žemės liko šešėlis. Prieik ir pasiimk'); });
+  }
+
+  private refreshShadow(): void {
+    const def = shadowById(this.shadows.equipped);
+    this.shadowGuardUntil = 0;
+    this.shadowFx.setEquipped(def);
+    if (!this.shadowBtn) return;
+    this.shadowBtn.classList.toggle('hidden', !def);
+    if (!def) return;
+    this.shadowBtn.innerHTML = `${shadowIconHtml(def)}<span class="sa-skill-cd"></span>`;
+    this.shadowBtn.title = `${def.skillName}: ${def.description}`;
+    this.shadowBtn.setAttribute('aria-label', this.shadowBtn.title);
+  }
+
+  private useShadow(): void {
+    const def = shadowById(this.shadows.equipped);
+    if (!def || this.transitioning || this.animMachine.state === 'death' || this.time.now < this.shadowAt) return;
+    if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    const { skill } = def;
+    const target = skill.type === 'guard' ? null : this.nearestEnemy(skill.range);
+    if (skill.type !== 'guard' && !target) { this.toast(skill.type === 'quake' ? 'Nėra priešo aplink' : 'Nėra priešo šalia'); return; }
+    this.shadowAt = this.time.now + def.cooldownMs;
+    sfx('door');
+    if (skill.type === 'guard') {
+      this.shadowGuardUntil = this.time.now + skill.durationMs;
+      this.shadowFx.guard(def, this.heroGround, this.facing);
+      return;
+    }
+    const amount = Math.round(this.heroDamage() * skill.multiplier);
+    if (skill.type === 'quake') {
+      this.shadowFx.quake(def, this.heroGround, this.facing, () => {
+        const y = groundAt(this.heroX);
+        this.fx.groundMark(this.heroX, y, skill.range, SHADOW_VIOLET, 420);
+        this.fx.shards(this.heroX, y - 16, [SHADOW_VIOLET, 0x2a1240, 0xe8d4ff], 26, skill.range, 520);
+        this.cameras.main.shake(160, 0.006);
+        sfx('bossHit');
+        for (const enemy of [...this.enemies]) if (this.isFoe(enemy, skill.range) && Math.abs(enemy.x - this.heroX) <= skill.range) this.damageEnemy(enemy, amount, true);
+      });
+      return;
+    }
+    if (!target) return;
+    this.facing = target.x >= this.heroX ? 1 : -1;
+    this.shadowFx.pounce(def, this.heroGround, () => ({ x: target.x, y: groundAt(target.x) }), this.facing, () => {
+      if (!this.isFoe(target)) return;
+      sfx('hit');
+      this.damageEnemy(target, amount, false);
+      if (!target.alive) return;
+      const until = this.time.now + skill.stunMs;
+      if (target.behaviour === 'boss') { target.slowUntil = Math.max(target.slowUntil, until); return; }
+      target.staggerUntil = until;
+      target.strikeAt = 0; target.hookAt = 0; target.fuseAt = 0;
+      this.floating(target.x, groundAt(target.x) - target.height - 40, 'Sustabdytas', '#d9b8ff', 20, skill.stunMs);
+    });
+  }
+
+  private absorbHit(): void {
+    this.shadowGuardUntil = 0;
+    this.invulnUntil = Math.max(this.invulnUntil, this.time.now + 120);
+    this.floating(this.heroX, this.heroY - 84, 'Sugerta', '#d9b8ff');
+    this.fx.shards(this.heroX, this.heroY - 34, [SHADOW_VIOLET, 0x2a1240], 18, 60, 420);
+    sfx('hit');
+    this.shadowFx.endGuard(this.heroGround);
+  }
+
+  private updateShadow(time: number): void {
+    for (const enemy of this.enemies) enemy.rare?.sync(time);
+    if (this.shadowDrop && locationAt(this.shadowDrop.x).id !== locationAt(this.heroX).id) this.clearShadowDrop();
+    if (this.shadowGuardUntil > 0 && time >= this.shadowGuardUntil) { this.shadowGuardUntil = 0; this.shadowFx.endGuard(this.heroGround); }
+    const def = shadowById(this.shadows.equipped);
+    const cd = this.shadowBtn?.querySelector<HTMLSpanElement>('.sa-skill-cd');
+    if (!def || !cd) return;
+    const remaining = Math.max(0, this.shadowAt - time);
+    cd.style.height = `${Math.min(100, Math.round(remaining / def.cooldownMs * 100))}%`;
+    cd.textContent = remaining > 0 ? String(Math.ceil(remaining / 1000)) : '';
+  }
+
+  private renderShadowsPanel(): void {
+    if (!this.sheetBody) return;
+    renderShadows(this.sheetBody, {
+      state: this.shadows, inCombat: this.panelInCombat,
+      onEquip: (id) => {
+        if (!equipShadow(this.shadows, id, this.panelInCombat)) return;
+        sfx('click');
+        this.refreshShadow(); this.save(); this.renderHeroPanel();
+      },
+    });
+  }
+
+  private bindHeroTabs(): void {
+    this.sheetBody?.querySelectorAll<HTMLButtonElement>('[data-hero-tab]').forEach((button) =>
+      button.addEventListener('click', () => {
+        this.heroTab = button.dataset['heroTab'] === 'shadows' ? 'shadows' : 'gear';
+        sfx('click'); this.renderHeroPanel();
+      }));
+  }
+
   override update(time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs, 50) / 1000;
     this.endHitstop(time);
     if (this.sheet && !this.sheet.classList.contains('hidden')) { this.positionWorld(); return; }
     // Slow automatic HP regeneration: faster out of combat, a trickle in it.
-    const aggroed = this.enemies.some((enemy) => this.isFoe(enemy)
-      && Math.abs(enemy.x - this.heroX) < (enemy.behaviour === 'boss' ? 340 : enemy.behaviour === 'pinecone' ? 270 : 190)
-      && Math.abs(this.heroY - groundAt(enemy.x)) < 90);
+    const aggroed = this.enemyWatching();
     const regenInput = {
       hp: this.hp, maxHp: this.heroMaxHp(),
       inCombat: isInCombat(time, this.lastCombatAt, aggroed),
@@ -3910,15 +4114,16 @@ export class StepAScene extends Phaser.Scene {
       }
       if (this.questStage >= VEIKAI_STAGE && this.questStage < QUEST_DONE_STAGE && this.heroX < 15400 && !this.bossArena) { this.travelTo('veikai'); return; }
       const nearby = this.nearestEnemy(460);
+      if (this.shadowDrop && !nearby) questX = this.shadowDrop.x;
       const questEnemy = quest && (quest.event === 'kill' || quest.event === 'collect')
-        ? this.enemies.filter((enemy) => enemy.alive && (quest.event === 'collect' ? enemy.drop === quest.target : enemy.kind === quest.target))
+        ? this.enemies.filter((enemy) => enemy.alive && !this.isCalmRare(enemy) && (quest.event === 'collect' ? enemy.drop === quest.target : enemy.kind === quest.target))
           .sort((a, b) => Math.abs(a.x - this.heroX) - Math.abs(b.x - this.heroX))[0] ?? null
         : null;
       const enemy = questX !== null && !nearby ? null : (nearby ?? questEnemy);
       if (questX !== null && !enemy) {
         // Auto walks up to a quest NPC but never opens dialogue — talking
         // needs a manual press standing next to the person.
-        const action = autoQuestAction(quest?.event === 'talk' ? 'talk' : 'interact', this.heroX, questX);
+        const action = autoQuestAction(quest?.event === 'talk' && !this.shadowDrop ? 'talk' : 'interact', this.heroX, questX);
         if (action === 'move-left') move = -1;
         else if (action === 'move-right') move = 1;
         else if (action === 'interact' && time > this.autoInteractAt) { this.autoInteractAt = time + 1200; this.contextAction(); }
@@ -4090,7 +4295,7 @@ export class StepAScene extends Phaser.Scene {
         if (time >= enemy.fuseAt) this.explodeOruilk(enemy);
       } else if (enemy.kind === 'veigra' && !provoked && Math.abs(dist) < 300 && this.facing === Math.sign(dist)) {
         if (enemy.sprite.anims.currentAnim?.key !== 'veigra-idle') enemy.sprite.play('veigra-idle', true);
-      } else if ((provoked || this.isFoe(enemy)) && Math.abs(dist) < aggroRange && (provoked || Math.abs(this.heroY - groundAt(enemy.x)) < 90)) {
+      } else if ((provoked || (!enemy.rare && this.isFoe(enemy))) && Math.abs(dist) < aggroRange && (provoked || Math.abs(this.heroY - groundAt(enemy.x)) < 90)) {
         if (enemy.kind === 'umketh' && Math.abs(dist) > 70) this.heroX += Math.sign(enemy.x - this.heroX) * 42 * dt;
         if (enemy.kind === 'umilk' && Math.abs(dist) < 80) this.heroSlowUntil = time + 700;
         enemy.sprite.setFlipX(dist < 0);
@@ -4167,6 +4372,7 @@ export class StepAScene extends Phaser.Scene {
         cd.textContent = remaining > 0 ? String(Math.ceil(remaining / 1000)) : '';
       }
     });
+    this.updateShadow(time);
     this.positionWorld();
   }
 }

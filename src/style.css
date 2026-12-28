@@ -799,3 +799,24 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .chapters-name { width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; background: #0e0a10; border: 2px solid #A98547; border-radius: 0; color: #FFF6DE; font: 21px "Jersey 10", sans-serif; user-select: text; -webkit-user-select: text; }
 .chapters-error { min-height: 20px; margin: 4px 0; color: #ff9a8a; font-size: 18px; line-height: 1.1; }
 .chapters-note { margin: 14px 0 0; color: #c9b18a; font-size: 17px; line-height: 1.2; }
+
+.sa-shadow { border-color: #a964ff; box-shadow: 0 0 10px rgba(169,100,255,.5), inset 0 0 10px rgba(169,100,255,.35); }
+.sa-shadow.hidden { display: none; }
+.sh-icon { display: block; width: 54px; height: 54px; background-repeat: no-repeat; image-rendering: pixelated; filter: brightness(0) drop-shadow(1px 0 0 #a964ff) drop-shadow(-1px 0 0 #a964ff) drop-shadow(0 -1px 0 #a964ff); pointer-events: none; }
+.sa-shadow .sh-icon { position: absolute; left: -2px; top: -2px; }
+.sh-tabs { display: flex; gap: 8px; margin: 0 46px 12px 0; }
+.sh-tabs button { flex: 1; min-height: 44px; padding: 0 10px; background: rgba(23,16,12,.8); border: 2px solid rgba(169,133,71,.55); border-radius: 0; color: #c9b18a; font: 21px "Jersey 10", sans-serif; }
+.sh-tabs button.active { border-color: #F2BF4C; color: #F2BF4C; background: rgba(74,52,33,.85); }
+.sh-count { color: #d9b8ff; font-size: 20px; }
+.sh-help { margin: 6px 0 12px; font-size: 18px; line-height: 1.2; color: #f3e6c8; }
+.sh-help b { display: block; font-weight: 400; color: #d9b8ff; }
+.sh-help.warn { color: #ff9a8a; }
+.sh-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px; background: rgba(23,16,12,.72); border: 2px solid rgba(169,133,71,.45); }
+.sh-row.worn { border-color: #a964ff; background: rgba(48,26,74,.72); }
+.sh-row.unknown .sh-icon { filter: brightness(0); opacity: .75; }
+.sh-frame { flex: none; width: 54px; height: 54px; overflow: hidden; background: #3a2c4e; border: 1px solid #5a4490; }
+.sh-text { flex: 1; min-width: 0; line-height: 1.1; }
+.sh-text b { display: block; font-size: 21px; font-weight: 400; color: #F2BF4C; }
+.sh-text em { display: block; font-style: normal; font-size: 17px; color: #d9b8ff; }
+.sh-text small { display: block; font-size: 16px; color: #f3e6c8; }
+.sh-row .pn-btn { flex: none; min-height: 44px; padding: 6px 12px; font-size: 19px; }
