@@ -1,8 +1,13 @@
 import type { GearSlotId } from './gear';
 import type { SkillClass } from './skills';
-export const itemIconFile = (slot: GearSlotId, tier: number, heroClass: SkillClass, unique = false): string => {
+const uniqueKey = (pieceId: string): string | undefined =>
+  pieceId === 'veitar-spear' ? 'veitar' : /^boss-([a-z]+)-weapon$/.exec(pieceId)?.[1];
+
+export const itemIconFile = (slot: GearSlotId, tier: number, heroClass: SkillClass, unique = false, pieceId = ''): string => {
   const t = Math.min(6, Math.max(1, tier));
   if (slot === 'weapon') {
+    const key = uniqueKey(pieceId);
+    if (key) return `unique-${key}-${heroClass}.png`;
     if (unique) return `boss-weapon-${t}.png`;
     return `${heroClass === 'assassin' ? 'dagger' : heroClass === 'archer' ? 'bow' : 'staff'}-${t}.png`;
   }

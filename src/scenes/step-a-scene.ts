@@ -2505,7 +2505,7 @@ export class StepAScene extends Phaser.Scene {
   }
   private weaponIcon(): string {
     const weapon = equippedPiece(this.gear, 'weapon');
-    return itemIconHtml(itemIconFile('weapon', weapon?.tier ?? 1, this.heroKind, weapon?.name !== undefined));
+    return itemIconHtml(itemIconFile('weapon', weapon?.tier ?? 1, this.heroKind, weapon?.name !== undefined, weapon?.id));
   }
   private className(): string {
     return this.heroKind === 'archer' ? 'Archer' : this.heroKind === 'mage' ? 'Mage' : 'Assassin';
@@ -2672,8 +2672,8 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
     if (this.panelTab === 'quests') this.renderQuestsPanel();
   }
-  private slotIcon(slot: GearSlotId, tier = 1, unique = false): string {
-    return itemIconHtml(itemIconFile(slot, tier, this.heroKind, unique));
+  private slotIcon(slot: GearSlotId, tier = 1, unique = false, pieceId = ''): string {
+    return itemIconHtml(itemIconFile(slot, tier, this.heroKind, unique, pieceId));
   }
   /** Dulkan's smithy: level-gated shop + upgrades to +10 (gold + ore). */
   private renderSmithPanel(): void {
@@ -2708,7 +2708,7 @@ export class StepAScene extends Phaser.Scene {
           ? '<button type="button" class="pn-btn" disabled>MAX +10</button>'
           : `<button type="button" class="pn-btn" data-upgrade="${piece.id}" ${this.state.gold < gold || this.oreCount < cost.ore ? 'disabled' : ''}>+${piece.upgrade + 1} · ${gold} aukso · ${cost.ore} rūdos</button>`;
         return `<div class="pn-selected pn-shop-row">
-          <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot, piece.tier, Boolean(piece.name))}</span>
+          <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot, piece.tier, Boolean(piece.name), piece.id)}</span>
           <span class="pn-sel-text"><b>${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}</b>
           <small>${now}${cost ? `<br>→ ${after}` : ''}</small></span>${action}</div>`;
       }).join('');
@@ -2807,18 +2807,18 @@ export class StepAScene extends Phaser.Scene {
     const slot = (slotId: GearSlotId): string => {
       const piece = equippedPiece(this.gear, slotId);
       const rarity = piece ? gearRarity(piece.tier) : 'empty';
-      return `<button type="button" class="pn-slot ${rarity}${this.selectedSlot === slotId ? ' selected' : ''}" data-slot="${slotId}" title="${GEAR_SLOT_NAMES[slotId]}">${this.slotIcon(slotId, piece?.tier ?? 1, Boolean(piece?.name))}${piece && piece.upgrade > 0 ? `<span class="pn-count">+${piece.upgrade}</span>` : ''}</button>`;
+      return `<button type="button" class="pn-slot ${rarity}${this.selectedSlot === slotId ? ' selected' : ''}" data-slot="${slotId}" title="${GEAR_SLOT_NAMES[slotId]}">${this.slotIcon(slotId, piece?.tier ?? 1, Boolean(piece?.name), piece?.id)}${piece && piece.upgrade > 0 ? `<span class="pn-count">+${piece.upgrade}</span>` : ''}</button>`;
     };
     const selected = equippedPiece(this.gear, this.selectedSlot);
     const inBag = this.gear.owned.filter((piece) => piece.slot === this.selectedSlot && piece.id !== selected?.id)
       .sort((a, b) => b.tier - a.tier)[0];
     const detail = selected
-      ? `<span class="pn-sel-icon ${gearRarity(selected.tier)}">${this.slotIcon(selected.slot, selected.tier, Boolean(selected.name))}</span>
+      ? `<span class="pn-sel-icon ${gearRarity(selected.tier)}">${this.slotIcon(selected.slot, selected.tier, Boolean(selected.name), selected.id)}</span>
          <span class="pn-sel-text"><b class="${gearRarity(selected.tier)}-text">${gearPieceName(selected, this.heroKind)}${selected.upgrade > 0 ? ` +${selected.upgrade}` : ''}</b>
          <small>${RARITY_NAMES[gearRarity(selected.tier)]} · ${gearStatsText(gearPieceStats(selected))}<br>Tobulinti gali pas Dulkan iki +10</small></span>
          <button type="button" class="pn-btn" data-act="unequip">Nuimti</button>`
       : inBag
-        ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot, inBag.tier, Boolean(inBag.name))}</span>
+        ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot, inBag.tier, Boolean(inBag.name), inBag.id)}</span>
            <span class="pn-sel-text"><b>${gearPieceName(inBag, this.heroKind)}</b>
            <small>Krepšyje · ${gearStatsText(gearPieceStats(inBag))}</small></span>
            <button type="button" class="pn-btn" data-act="equip-bag" data-piece="${inBag.id}">Uždėti</button>`
@@ -2888,7 +2888,7 @@ export class StepAScene extends Phaser.Scene {
         id: `gear:${piece.id}`,
         name: `${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}`,
         desc: `${GEAR_SLOT_NAMES[piece.slot]} · ${RARITY_NAMES[gearRarity(piece.tier)]} · ${gearStatsText(gearPieceStats(piece))}${worn ? ' · Užsidėtas' : ''}`,
-        rarity: gearRarity(piece.tier), icon: this.slotIcon(piece.slot, piece.tier, Boolean(piece.name)), count: 1,
+        rarity: gearRarity(piece.tier), icon: this.slotIcon(piece.slot, piece.tier, Boolean(piece.name), piece.id), count: 1,
       });
     }
     if (this.oreCount > 0) items.push({ id: 'ore', name: 'Rūda', desc: 'Dulkan tobulinimui · Paprasta', rarity: 'common', icon: namedItemIcon('ore'), count: this.oreCount });
