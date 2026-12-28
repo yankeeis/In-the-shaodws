@@ -423,7 +423,7 @@ export class StepAScene extends Phaser.Scene {
     for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
     if (!this.textures.exists('orutar-sky')) this.load.image('orutar-sky', 'assets/orutar-sky-faded.webp');
     for (const name of ['back', 'middle', 'near']) if (!this.textures.exists(`renum-${name}`)) this.load.image(`renum-${name}`, `assets/renum/${name}.png`);
-    for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
+    for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
     for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
     for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
@@ -602,6 +602,9 @@ export class StepAScene extends Phaser.Scene {
       node.setDisplaySize(Math.round(PROP_HEIGHTS.house * node.width / node.height), PROP_HEIGHTS.house);
       this.houses.push({ node, x });
     }
+    const brotherHouse = this.add.image(0, 0, 'veikai-brother-house-abandoned').setOrigin(0.5, 1).setDepth(3);
+    brotherHouse.setDisplaySize(Math.round(146 * brotherHouse.width / brotherHouse.height), 146);
+    this.houses.push({ node: brotherHouse, x: 780 });
     for (const [name, x] of VEIKAI_HOUSES) {
       this.houses.push({ node: this.add.image(0, 0, `veikai-house-${name}`).setOrigin(0.5, 1).setDepth(3), x });
     }
