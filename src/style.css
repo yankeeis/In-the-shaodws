@@ -800,7 +800,7 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .chapters-error { min-height: 20px; margin: 4px 0; color: #ff9a8a; font-size: 18px; line-height: 1.1; }
 .chapters-note { margin: 14px 0 0; color: #c9b18a; font-size: 17px; line-height: 1.2; }
 
-.sa-shadow { border-color: #a964ff; box-shadow: 0 0 10px rgba(169,100,255,.5), inset 0 0 10px rgba(169,100,255,.35); }
+.sa-skills .sa-shadow { border-color: #a964ff !important; box-shadow: 0 0 10px rgba(169,100,255,.5), inset 0 0 10px rgba(169,100,255,.35); }
 .sa-shadow.hidden { display: none; }
 .sh-icon { display: block; width: 54px; height: 54px; background-repeat: no-repeat; image-rendering: pixelated; filter: brightness(0) drop-shadow(1px 0 0 #a964ff) drop-shadow(-1px 0 0 #a964ff) drop-shadow(0 -1px 0 #a964ff); pointer-events: none; }
 .sa-shadow .sh-icon { position: absolute; left: -2px; top: -2px; }

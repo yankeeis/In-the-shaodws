@@ -36,7 +36,6 @@ export class RareOutline {
 export class ShadowFxLayer {
   private readonly layer: Phaser.GameObjects.Container;
   private readonly label: Phaser.GameObjects.Text;
-  private under: Phaser.GameObjects.Container | null = null;
   private drop: Phaser.GameObjects.Container | null = null;
   private risen: Phaser.GameObjects.Container | null = null;
 
@@ -65,20 +64,6 @@ export class ShadowFxLayer {
 
   private play(node: Phaser.GameObjects.Container, key: string): void {
     for (const child of node.list) if (child instanceof Phaser.GameObjects.Sprite) child.play(key, true);
-  }
-
-  setEquipped(shadow: ShadowDef | null): void {
-    this.cancel();
-    this.under?.destroy();
-    this.under = shadow ? this.silhouette(shadow.kind, 0.86) : null;
-    this.under?.setData('size', shadow ? Math.min(1, 50 / ENEMIES[shadow.kind].height) : 1);
-  }
-
-  update(hero: { readonly x: number; readonly y: number }, facing: number, visible: boolean): void {
-    if (this.under) {
-      const size = Number(this.under.getData('size')) || 1;
-      this.under.setPosition(hero.x, hero.y + 2).setScale(facing * size, FLAT * size).setVisible(visible && !this.risen);
-    }
   }
 
   showDrop(shadow: ShadowDef, x: number, y: number): void {

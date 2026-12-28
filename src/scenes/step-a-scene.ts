@@ -3744,7 +3744,6 @@ export class StepAScene extends Phaser.Scene {
       : cameraXForLocation(this.heroX, width, this.camLead);
     this.fx.follow(this.camX, this.groundScreenY);
     this.shadowFx.follow(this.camX, this.groundScreenY);
-    this.shadowFx.update({ x: this.heroX, y: groundAt(this.heroX) }, this.facing, this.animMachine.state !== 'death');
     this.floatLayer.setPosition(-this.camX, this.groundScreenY);
     this.edgeGfx.clear();
     this.edgeGfx.fillStyle(0x0b090d, 1);
@@ -3987,7 +3986,7 @@ export class StepAScene extends Phaser.Scene {
   private refreshShadow(): void {
     const def = shadowById(this.shadows.equipped);
     this.shadowGuardUntil = 0;
-    this.shadowFx.setEquipped(def);
+    this.shadowFx.cancel();
     if (!this.shadowBtn) return;
     this.shadowBtn.classList.toggle('hidden', !def);
     if (!def) return;
