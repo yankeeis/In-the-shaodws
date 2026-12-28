@@ -2191,6 +2191,7 @@ export class StepAScene extends Phaser.Scene {
   }
   private showPanel(tab: string): void {
     this.overlay?.classList.add('panel-open');
+    const reopened = this.panelTab !== tab || this.sheet?.classList.contains('hidden') === true;
     this.panelTab = tab;
     const compact = tab === '';
     if (!compact) this.dialogueNext = null;
@@ -2202,6 +2203,7 @@ export class StepAScene extends Phaser.Scene {
       this.sheet.style.top = compact ? 'auto' : '';
     }
     this.sheet?.classList.remove('hidden');
+    if (reopened) this.sheet?.querySelector('.sa-sheet-card')?.scrollTo(0, 0);
     this.overlay?.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.classList.toggle('active', b.dataset['tab'] === tab));
   }
