@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DODGE_TAP_MS, goldLeftBehind, isDoubleTap, lostGoldPlace, parseLostGold } from '../src/game/own-shadow';
+import { ownShadowLines } from '../src/data/dialogues';
 import { BOSS_LOCATIONS, LOCATIONS, locationAt } from '../src/game/locations';
 
 describe('dodge', () => {
@@ -27,8 +28,14 @@ describe('own shadow after death', () => {
       }
     }
   });
+  it('may wait without gold and speaks differently once the hero has a name', () => {
+    expect(parseLostGold('{"x":2500,"gold":0}')).toEqual({ x: 2500, gold: 0 });
+    expect(ownShadowLines(false, 0).some((line) => line.includes('{VARDAS}'))).toBe(false);
+    expect(ownShadowLines(true, 5)[0]).toContain('{VARDAS}');
+    expect(ownShadowLines(true, 5).at(-1)).not.toBe(ownShadowLines(true, 0).at(-1));
+  });
   it('reads saves and ignores missing or damaged ones', () => {
     expect(parseLostGold('{"x":2500,"gold":120}')).toEqual({ x: 2500, gold: 120 });
-    for (const raw of [null, '', 'null', '{}', '{"x":5}', '{"x":"a","gold":4}', '{"x":2500,"gold":0}']) expect(parseLostGold(raw)).toBeNull();
+    for (const raw of [null, '', 'null', '{}', '{"x":5}', '{"x":"a","gold":4}', '{"x":2500,"gold":null}', '{"x":2500,"gold":-1}']) expect(parseLostGold(raw)).toBeNull();
   });
 });

@@ -131,3 +131,25 @@ export const dialogueLine = (raw: string, speaker: string, heroName: string): Di
     text: raw.slice(split + 1).replaceAll('{VARDAS}', name),
   };
 };
+
+export const OWN_SHADOW = 'Tavo šešėlis';
+export const OWN_SHADOW_FAREWELL = '„Dar susitiksim. Tu juk visada grįžti.“';
+
+export const ownShadowLines = (named: boolean, gold: number): readonly string[] => [
+  ...(named
+    ? [
+      '{VARDAS}. Vardą atsiėmei. O mane palikai čia.',
+      'Tu|Kas tu?',
+      'Tas, kuris lieka gulėti, kai tu keliesi.',
+      'Ar bent kartą paklausei, kas tavo vardą nešiojo iki tavęs?',
+    ]
+    : [
+      'Greitai grįžai. Aš dar nespėjau atvėsti.',
+      'Tu|Kas tu?',
+      'Tas, kuris lieka gulėti, kai tu keliesi.',
+      'Tu|Ar žinai mano vardą?',
+      'Girdžiu jį kas vakarą. Kažkur toli moteris juo kviečia vakarienės. Ir kažkas ateina.',
+      'Tik ne tu.',
+    ]),
+  gold > 0 ? 'Tavo auksas pas mane. Nori jo – pasiimk.' : 'Nori žinoti daugiau? Pirma praeik pro mane.',
+];

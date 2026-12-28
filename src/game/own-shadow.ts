@@ -29,7 +29,7 @@ export const parseLostGold = (raw: string | null): LostGold | null => {
     const parsed = JSON.parse(raw ?? 'null') as { x?: unknown; gold?: unknown } | null;
     const x = Number(parsed?.x);
     const gold = Math.floor(Number(parsed?.gold));
-    return Number.isFinite(x) && x > 0 && Number.isFinite(gold) && gold > 0 ? { x, gold } : null;
+    return Number.isFinite(x) && x > 0 && Number.isFinite(gold) && gold >= 0 && parsed?.gold !== null && parsed?.gold !== undefined ? { x, gold } : null;
   } catch {
     return null;
   }
