@@ -25,7 +25,7 @@ import type { ShadowDef } from '../data/shadows';
 import { collectShadow, equipShadow, parseShadows, shadowById, shadowFrom, unreachableShadows } from '../game/shadows';
 import type { ShadowState } from '../game/shadows';
 import { renderShadows, shadowIconHtml } from '../ui/shadows-panel';
-import { RareOutline, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
+import { RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
 import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
@@ -305,6 +305,7 @@ export class StepAScene extends Phaser.Scene {
   private shadowGuardUntil = 0;
   private shadowBtn: HTMLButtonElement | null = null;
   private shadowFx!: ShadowFxLayer;
+  private guardOutline!: RareOutline;
   private heroTab: 'gear' | 'shadows' = 'gear';
   private panelInCombat = false;
   private waves: SoundWave[] = [];
@@ -991,7 +992,7 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
     if (this.hp <= 0) {
       this.charge = idleCharge(); // a charge held through death must not fire at respawn
-      this.shadowFx.cancel();
+      this.shadowFx.cancel(); this.shadowGuardUntil = 0;
       requestAnim(this.animMachine, { state: 'death' }, this.time.now);
       this.heroSprite.setAngle(-72);
       const lost = Math.floor(this.state.gold * 0.05);
@@ -1563,6 +1564,8 @@ export class StepAScene extends Phaser.Scene {
     this.pickaxe = this.add.image(13, -30, 'pickaxe').setOrigin(0.5, 0.92).setVisible(false);
     this.hero = this.add.container(0, 0).setDepth(10);
     this.hero.add([shadow, this.heroSprite, this.pickaxe]);
+    this.guardOutline = new RareOutline(this, this.hero, this.heroSprite);
+    this.guardOutline.setVisible(false);
   }
 
   private buildUi(): void {
@@ -3897,7 +3900,7 @@ export class StepAScene extends Phaser.Scene {
     const casting = isCastTexture(this.heroSprite.texture.key);
     this.heroSprite.setOrigin(casting ? CAST_ORIGIN.x : HERO_ORIGIN_X, casting ? CAST_ORIGIN.y : HERO_ORIGIN_Y);
     this.heroSprite.setFlipX(this.facing < 0);
-    this.hero.setVisible(this.time.now >= this.vanishUntil);
+    this.hero.setVisible(this.time.now >= this.vanishUntil && !this.shadowFx.transformed);
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
@@ -3997,10 +4000,14 @@ export class StepAScene extends Phaser.Scene {
     const def = shadowById(this.shadows.equipped);
     if (!def || this.transitioning || this.animMachine.state === 'death' || this.time.now < this.shadowAt) return;
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    if (!this.grounded || this.time.now < this.mineUntil || this.time.now < this.skillCastUntil) return;
     const { skill } = def;
     const target = skill.type === 'guard' ? null : this.nearestEnemy(skill.range);
     if (skill.type !== 'guard' && !target) { this.toast(skill.type === 'quake' ? 'Nėra priešo aplink' : 'Nėra priešo šalia'); return; }
     this.shadowAt = this.time.now + def.cooldownMs;
+    this.charge = idleCharge();
+    this.skillCastUntil = this.time.now + SHADOW_FORM_MS[skill.type];
+    if (skill.type !== 'guard') this.invulnUntil = Math.max(this.invulnUntil, this.skillCastUntil);
     sfx('door');
     if (skill.type === 'guard') {
       this.shadowGuardUntil = this.time.now + skill.durationMs;
@@ -4040,13 +4047,14 @@ export class StepAScene extends Phaser.Scene {
     this.floating(this.heroX, this.heroY - 84, 'Sugerta', '#d9b8ff');
     this.fx.shards(this.heroX, this.heroY - 34, [SHADOW_VIOLET, 0x2a1240], 18, 60, 420);
     sfx('hit');
-    this.shadowFx.endGuard(this.heroGround);
   }
 
   private updateShadow(time: number): void {
     for (const enemy of this.enemies) enemy.rare?.sync(time);
     if (this.shadowDrop && locationAt(this.shadowDrop.x).id !== locationAt(this.heroX).id) this.clearShadowDrop();
-    if (this.shadowGuardUntil > 0 && time >= this.shadowGuardUntil) { this.shadowGuardUntil = 0; this.shadowFx.endGuard(this.heroGround); }
+    const guarded = time < this.shadowGuardUntil && this.animMachine.state !== 'death';
+    this.guardOutline.setVisible(guarded);
+    if (guarded) this.guardOutline.sync(time);
     const def = shadowById(this.shadows.equipped);
     const cd = this.shadowBtn?.querySelector<HTMLSpanElement>('.sa-skill-cd');
     if (!def || !cd) return;

@@ -8,6 +8,9 @@ type Point = () => { readonly x: number; readonly y: number };
 
 export const SHADOW_VIOLET = 0xa964ff;
 const FLAT = -0.36;
+const FORM_HEIGHT = 72;
+const FORM_MS = 160;
+export const SHADOW_FORM_MS = { pounce: 1080, guard: 680, quake: 940 } as const;
 const OUTLINE = [[-2, 0], [2, 0], [0, -2], [0, 2]] as const;
 
 export class RareOutline {
@@ -17,6 +20,8 @@ export class RareOutline {
       .setTint(SHADOW_VIOLET).setTintMode(Phaser.TintModes.FILL));
     node.addAt(this.copies, 1);
   }
+  setVisible(visible: boolean): void { for (const copy of this.copies) copy.setVisible(visible); }
+
   sync(time: number): void {
     const { body } = this;
     this.copies.forEach((copy, index) => {
@@ -34,7 +39,6 @@ export class ShadowFxLayer {
   private under: Phaser.GameObjects.Container | null = null;
   private drop: Phaser.GameObjects.Container | null = null;
   private risen: Phaser.GameObjects.Container | null = null;
-  private guarding = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly origin: Origin, font: string) {
     this.layer = scene.add.container(0, 0).setDepth(9);
@@ -42,6 +46,8 @@ export class ShadowFxLayer {
       .setOrigin(0.5, 1).setStroke('#17100c', 4).setVisible(false);
     this.layer.add(this.label);
   }
+
+  get transformed(): boolean { return this.risen !== null; }
 
   follow(camX: number, groundY: number): void { this.layer.setPosition(-camX, groundY); }
 
@@ -65,7 +71,7 @@ export class ShadowFxLayer {
     this.cancel();
     this.under?.destroy();
     this.under = shadow ? this.silhouette(shadow.kind, 0.86) : null;
-    this.under?.setData('size', shadow ? Math.min(1, 64 / ENEMIES[shadow.kind].height) : 1);
+    this.under?.setData('size', shadow ? Math.min(1, 50 / ENEMIES[shadow.kind].height) : 1);
   }
 
   update(hero: { readonly x: number; readonly y: number }, facing: number, visible: boolean): void {
@@ -73,7 +79,6 @@ export class ShadowFxLayer {
       const size = Number(this.under.getData('size')) || 1;
       this.under.setPosition(hero.x, hero.y + 2).setScale(facing * size, FLAT * size).setVisible(visible && !this.risen);
     }
-    if (this.risen && this.guarding) this.risen.setX(hero.x - facing * 16).setY(hero.y + 4);
   }
 
   showDrop(shadow: ShadowDef, x: number, y: number): void {
@@ -91,74 +96,74 @@ export class ShadowFxLayer {
     this.label.setVisible(false);
   }
 
-  private rise(shadow: ShadowDef, at: Point, facing: number, height: number, onUp: (node: Phaser.GameObjects.Container, size: number) => void): void {
+  private become(shadow: ShadowDef, hero: Point, facing: number, onReady: (node: Phaser.GameObjects.Container, size: number) => void): void {
     this.cancel();
-    const size = Math.min(1.15, height / ENEMIES[shadow.kind].height);
-    const { x, y } = at();
-    const node = this.silhouette(shadow.kind, 0.86).setPosition(x, y + 2).setScale(facing * size, FLAT * size);
+    const size = Math.min(1.15, FORM_HEIGHT / ENEMIES[shadow.kind].height);
+    const { x, y } = hero();
+    const node = this.silhouette(shadow.kind, 0.86).setPosition(x, y + 4).setScale(facing * size, FLAT * size);
     this.risen = node;
-    this.scene.tweens.add({ targets: node, scaleY: size, duration: 240, ease: 'Back.easeOut', onComplete: () => onUp(node, size) });
+    this.scene.tweens.add({ targets: node, scaleY: size, duration: FORM_MS, ease: 'Quad.easeOut', onComplete: () => onReady(node, size) });
   }
 
-  private sink(node: Phaser.GameObjects.Container, size: number, hero: Point): void {
-    if (this.risen !== node) return;
-    this.guarding = false;
-    const from = { x: node.x, y: node.y };
+  private after(node: Phaser.GameObjects.Container, ms: number, next: () => void): void {
+    this.scene.time.delayedCall(ms, () => { if (this.risen === node) next(); });
+  }
+
+  private revert(node: Phaser.GameObjects.Container, size: number): void {
     this.scene.tweens.add({
-      targets: node, scaleY: FLAT * size, duration: 260, ease: 'Quad.easeIn',
-      onUpdate: (tween) => {
-        const to = hero();
-        node.setPosition(Phaser.Math.Linear(from.x, to.x, tween.progress), Phaser.Math.Linear(from.y, to.y + 2, tween.progress));
-      },
+      targets: node, scaleY: FLAT * size, duration: FORM_MS, ease: 'Quad.easeIn',
       onComplete: () => { if (this.risen === node) this.cancel(); },
     });
   }
 
+  private leap(node: Phaser.GameObjects.Container, to: Point, offset: number, ms: number, onLand: () => void): void {
+    const from = { x: node.x, y: node.y };
+    this.scene.tweens.add({
+      targets: { t: 0 }, t: 1, duration: ms,
+      onUpdate: (tween) => {
+        if (this.risen !== node) return;
+        const end = to();
+        const t = tween.progress;
+        node.setPosition(Phaser.Math.Linear(from.x, end.x + offset, t), Phaser.Math.Linear(from.y, end.y + 4, t) - 150 * t * (1 - t));
+      },
+      onComplete: () => { if (this.risen === node) onLand(); },
+    });
+  }
+
   pounce(shadow: ShadowDef, hero: Point, target: Point, facing: number, onHit: () => void): void {
-    this.rise(shadow, hero, facing, 60, (node, size) => {
+    this.become(shadow, hero, facing, (node, size) => {
       this.play(node, `${shadow.kind}-run`);
-      const from = { x: node.x, y: node.y };
-      this.scene.tweens.add({
-        targets: { t: 0 }, t: 1, duration: 240,
-        onUpdate: (tween) => {
-          const to = target();
-          const t = tween.progress;
-          node.setPosition(Phaser.Math.Linear(from.x, to.x - facing * 26, t), Phaser.Math.Linear(from.y, to.y, t) - 150 * t * (1 - t));
-        },
-        onComplete: () => {
-          if (this.risen !== node) return;
-          this.play(node, `${shadow.kind}-attack`);
-          onHit();
-          this.scene.time.delayedCall(380, () => this.sink(node, size, hero));
-        },
+      this.leap(node, target, -facing * 26, 230, () => {
+        this.play(node, `${shadow.kind}-attack`);
+        onHit();
+        this.after(node, 280, () => {
+          this.play(node, `${shadow.kind}-run`);
+          this.leap(node, hero, 0, 230, () => this.revert(node, size));
+        });
       });
     });
   }
 
   quake(shadow: ShadowDef, hero: Point, facing: number, onHit: () => void): void {
-    this.rise(shadow, hero, facing, 104, (node, size) => {
+    this.become(shadow, hero, facing, (node, size) => {
       this.play(node, `${shadow.kind}-attack`);
-      this.scene.time.delayedCall(280, () => {
-        if (this.risen !== node) return;
+      this.after(node, 280, () => {
         onHit();
-        this.scene.time.delayedCall(420, () => this.sink(node, size, hero));
+        this.after(node, 320, () => this.revert(node, size));
       });
     });
   }
 
   guard(shadow: ShadowDef, hero: Point, facing: number): void {
-    this.rise(shadow, hero, facing, 104, (node) => { this.play(node, `${shadow.kind}-idle`); });
-    this.guarding = true;
-  }
-
-  endGuard(hero: Point): void {
-    if (this.risen && this.guarding) this.sink(this.risen, Math.abs(this.risen.scaleX), hero);
+    this.become(shadow, hero, facing, (node, size) => {
+      this.play(node, `${shadow.kind}-idle`);
+      this.after(node, 340, () => this.revert(node, size));
+    });
   }
 
   cancel(): void {
     if (this.risen) this.scene.tweens.killTweensOf(this.risen);
     this.risen?.destroy();
     this.risen = null;
-    this.guarding = false;
   }
 }
