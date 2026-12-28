@@ -14,7 +14,7 @@ import type { HeroKind } from './hero-sprite';
 import { CAST_ORIGIN, SkillFxLayer, castAnimKey, fxKey, isCastTexture, loadSkillFx, makeSkillFxAnims } from './skill-fx';
 import type { FxPoint } from './skill-fx';
 import { loadSession, saveSession } from '../game/session';
-import { BAG_CAPACITY, QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, parseQuestItems, questBarLabel, questQueue, QUEST_DONE_STAGE, CHAPTER_TWO_STAGE, NAME_STAGE, VEIKAI_STAGE, reconcileQuestInteractProgress, recordQuestEvent, sideQuestHint } from '../data/quests';
+import { questStageOf, BAG_CAPACITY, QUESTS, QUEST_SAVE_VERSION, claimQuest, deliverItem, migrateQuestSave, parseQuestItems, questBarLabel, questQueue, QUEST_DONE_STAGE, CHAPTER_TWO_STAGE, NAME_STAGE, VEIKAI_STAGE, reconcileQuestInteractProgress, recordQuestEvent, sideQuestHint } from '../data/quests';
 import type { QuestEventType } from '../data/quests';
 import { OWN_SHADOW, OWN_SHADOW_FAREWELL, ownShadowLines, DIALOGUES, NPCS, QUEST_DIALOGUES, dialogueLinesFor, dialogueLine, npcPresent } from '../data/dialogues';
 import type { NpcDef } from '../data/dialogues';
@@ -58,7 +58,7 @@ import { POWERS, REST_OF_NAME_GOLD, giveRest, keepPower, emptyLetters, letterCos
 import type { LetterState, PowerId } from '../game/name-letters';
 import { renderVeitar } from '../ui/veitar-panel';
 import {
-  FOUND_LINES, GATE_INSIDE_X, GATE_LINES, GATE_OUTSIDE_X, NIGHT_LINES, TABLET_LINES, TRAIL_END_X, TRAIL_SPEED, TRAIL_START_X,
+  FIRST_TRADE_LINE, SIGHTING_CALM_MS, SIGHTING_FROM_QUEST, SIGHTING_MS, SIGHTING_NEAR, sightingX, FOUND_LINES, GATE_INSIDE_X, GATE_LINES, GATE_OUTSIDE_X, NIGHT_LINES, TABLET_LINES, TRAIL_END_X, TRAIL_SPEED, TRAIL_START_X,
   TRAIL_LOCATIONS, VEITAR_HINTS, VEITAR_QUEST_TITLE, gateBlocks, parseVeitarStep, startVeitarQuest, trailTarget,
 } from '../game/veitar-quest';
 import type { VeitarStep } from '../game/veitar-quest';
@@ -333,6 +333,9 @@ export class StepAScene extends Phaser.Scene {
   private waveTexts: Phaser.GameObjects.Text[] = [];
   private trail: { x: number; readonly node: Phaser.GameObjects.Container; readonly sprite: Phaser.GameObjects.Sprite; readonly label: Phaser.GameObjects.Text; readonly outline: RareOutline } | null = null;
   private night: Phaser.GameObjects.Rectangle | null = null;
+  private sightingSeen = false;
+  private sightingCalmAt = 0;
+  private sighting: { readonly x: number; readonly until: number; readonly node: Phaser.GameObjects.Container; readonly dark: Phaser.GameObjects.Rectangle; readonly outline: RareOutline } | null = null;
   private foundHeard = false;
   private shadows: ShadowState = { owned: [], equipped: null };
   private shadowDrop: { readonly def: ShadowDef; readonly x: number } | null = null;
@@ -434,6 +437,8 @@ export class StepAScene extends Phaser.Scene {
     this.veitarOutline = null;
     this.veitarStep = startVeitarQuest(parseVeitarStep(window.localStorage.getItem(`${SAVE_KEY}-veitar`)), letterCost(this.heroName, this.letters).nameless);
     this.trail = null; this.night = null; this.foundHeard = false;
+    this.sighting = null; this.sightingCalmAt = 0;
+    this.sightingSeen = window.localStorage.getItem(`${SAVE_KEY}-veitar-seen`) === '1';
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
     this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
     this.lostGold = parseLostGold(window.localStorage.getItem(`${SAVE_KEY}-lost`)); this.ownShadow = null;
@@ -2383,7 +2388,7 @@ export class StepAScene extends Phaser.Scene {
   private talkToVeitar(): void {
     const trades = this.heroName !== '' && this.questStage > NAME_STAGE;
     this.dialogueDone = trades ? () => { this.renderVeitarPanel(); this.showPanel('veitar'); } : null;
-    this.playLines(trades ? ['{VARDAS}... Geras vardas. Aš perku.'] : ['Tu dar neturi ko parduoti.'], 'Veitar');
+    this.playLines(trades ? [...(this.sightingSeen && this.letters.sold.length === 0 ? [FIRST_TRADE_LINE] : []), '{VARDAS}... Geras vardas. Aš perku.'] : ['Tu dar neturi ko parduoti.'], 'Veitar');
   }
 
   private renderVeitarPanel(): void {
@@ -3122,6 +3127,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-hero-name`, this.heroName],
       [`${SAVE_KEY}-letters`, JSON.stringify(this.letters)],
       [`${SAVE_KEY}-veitar`, this.veitarStep],
+      [`${SAVE_KEY}-veitar-seen`, this.sightingSeen ? '1' : '0'],
       [`${SAVE_KEY}-shadows`, JSON.stringify(this.shadows)],
       [`${SAVE_KEY}-lost`, JSON.stringify(this.lostGold)],
       [`${SAVE_KEY}-shadow-heard`, this.shadowHeard ? '1' : '0'],
@@ -4808,6 +4814,52 @@ export class StepAScene extends Phaser.Scene {
     this.time.delayedCall(420, () => { if (this.ownShadow?.enemy === enemy) this.spawnOwnShadow(); });
   }
 
+  private updateSighting(time: number): void {
+    if (this.sighting) { this.holdSighting(time); return; }
+    if (this.sightingSeen || this.heroName !== '' || this.questStage < questStageOf(SIGHTING_FROM_QUEST)) return;
+    const place = locationAt(this.heroX);
+    const quiet = !this.bossArena && !this.transitioning && this.grounded && this.animMachine.state !== 'death'
+      && (!this.sheet || this.sheet.classList.contains('hidden')) && time - this.lastCombatAt > SIGHTING_CALM_MS
+      && !hasCampfire(place) && !this.enemyWatching();
+    if (!quiet) { this.sightingCalmAt = time; return; }
+    if (time - this.sightingCalmAt < 1200) return;
+    const x = sightingX(this.heroX, this.facing, place.fromX, place.toX);
+    if (x === null || bossLocationAtX(x) || this.enemies.some((enemy) => enemy.alive && Math.abs(enemy.x - x) < 70)) return;
+    this.startSighting(x, time);
+  }
+
+  private startSighting(x: number, time: number): void {
+    const side = x > this.heroX ? -1 : 1;
+    const sprite = this.add.sprite(0, 0, 'taroth-idle').setOrigin((side < 0 ? 64 : 48) / 112, 66 / 72).setFlipX(side < 0)
+      .setTint(0x0b0512).setTintMode(Phaser.TintModes.FILL);
+    sprite.play('taroth-idle');
+    const shade = this.add.ellipse(0, 2, 34, 8, 0x000000, 0.5);
+    const eyes = [9, 13].map((offset) => this.add.rectangle(offset * side, -46, 2, 2, 0xffd98a));
+    const node = this.add.container(x - this.camX, this.groundScreenY + groundAt(x), [shade, sprite, ...eyes]).setDepth(16).setAlpha(0);
+    const dark = this.add.rectangle(0, 0, 4000, 4000, 0x070512, 1).setOrigin(0, 0).setScrollFactor(0).setDepth(15).setAlpha(0);
+    this.tweens.add({ targets: dark, alpha: 0.55, duration: 900 });
+    this.tweens.add({ targets: node, alpha: 1, duration: 900, delay: 500 });
+    this.sighting = { x, until: time + SIGHTING_MS, node, dark, outline: new RareOutline(this, node, sprite) };
+    this.auto = false;
+  }
+
+  private holdSighting(time: number): void {
+    const { sighting } = this;
+    if (!sighting) return;
+    sighting.node.setPosition(sighting.x - this.camX, this.groundScreenY + groundAt(sighting.x));
+    sighting.outline.sync(time);
+    const reached = Math.abs(this.heroX - sighting.x) < SIGHTING_NEAR;
+    if (time < sighting.until && !reached && !this.bossArena && !this.transitioning) return;
+    this.sighting = null;
+    this.sightingSeen = true;
+    this.save();
+    sfx('dodge');
+    this.fx.play('smoke', sighting.x, groundAt(sighting.x) + 4, { scale: 1.1, tint: SHADOW_VIOLET });
+    this.tweens.killTweensOf([sighting.node, sighting.dark]);
+    sighting.node.destroy();
+    this.tweens.add({ targets: sighting.dark, alpha: 0, duration: 1400, onComplete: () => sighting.dark.destroy() });
+  }
+
   private enemyWatching(): boolean {
     return this.enemies.some((enemy) => this.isFoe(enemy) && !this.isCalmRare(enemy)
       && Math.abs(enemy.x - this.heroX) < (enemy.behaviour === 'boss' ? 340 : enemy.behaviour === 'pinecone' ? 270 : 190)
@@ -5283,6 +5335,7 @@ export class StepAScene extends Phaser.Scene {
     });
     this.updateShadow(time);
     this.updateVeitarQuest(time, dt);
+    this.updateSighting(time);
     this.positionWorld();
   }
 }

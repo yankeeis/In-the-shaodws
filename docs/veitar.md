@@ -150,3 +150,4 @@ Naują paveikslėlį, kuris nėra aplankuose `heroes`, `skills`, `fx`, `zones`, 
 - Sekamas šešėlis vadinasi „???“, tik pasivijus paaiškėja, kad jo rankose Taroth ietis.
 - Nutylėjus lieka pusė vienos pasirinktos galios visam laikui (`kept`).
 - Jei raidę grąžino žmonės ir visos galios jau parduotos, likusį vardą galima atiduoti už auksą, kitaip užduotis neprasidėtų.
+- 1 skyriuje, nuo užduoties „Kelias per pelkę“, Veitar vieną kartą be žodžių pasirodo naktį (`updateSighting`), o per pirmą prekybą tai prisimena.

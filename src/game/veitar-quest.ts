@@ -51,6 +51,18 @@ export const FOUND_LINES: readonly string[] = [
   'Veitar|Nori atgal? Ateik.',
 ];
 
+export const SIGHTING_AHEAD = 160;
+export const SIGHTING_NEAR = 88;
+export const SIGHTING_MS = 6500;
+export const SIGHTING_CALM_MS = 3500;
+export const SIGHTING_FROM_QUEST = 'kelias-per-pelke';
+export const FIRST_TRADE_LINE = 'Vieną naktį mane matei. Tada dar neturėjai ko parduoti.';
+
+export const sightingX = (heroX: number, facing: number, fromX: number, toX: number): number | null => {
+  const fits = (x: number): boolean => x > fromX + 50 && x < toX - 50;
+  return [heroX + facing * SIGHTING_AHEAD, heroX - facing * SIGHTING_AHEAD].find(fits) ?? null;
+};
+
 export const startVeitarQuest = (step: VeitarStep, nameless: boolean): VeitarStep =>
   step === 'none' && nameless ? 'gate' : step;
 

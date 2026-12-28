@@ -1,3 +1,4 @@
+import { sightingX } from '../src/game/veitar-quest';
 import { describe, expect, it } from 'vitest';
 import {
   GATE_INSIDE_X, GATE_OUTSIDE_X, ORUTAR_EDGE_X, TRAIL_END_X, gateBlocks, parseVeitarStep, startVeitarQuest, trailTarget,
@@ -27,5 +28,13 @@ describe('veitar quest', () => {
     expect(parseVeitarStep(null)).toBe('none');
     expect(parseVeitarStep('nonsense')).toBe('none');
     expect(parseVeitarStep('follow')).toBe('follow');
+  });
+});
+
+describe('night sighting', () => {
+  it('stands ahead, behind when there is no room, or waits for a better place', () => {
+    expect(sightingX(1000, 1, 0, 3000)).toBe(1160);
+    expect(sightingX(2900, 1, 0, 3000)).toBe(2740);
+    expect(sightingX(150, 1, 0, 300)).toBeNull();
   });
 });
