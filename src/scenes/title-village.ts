@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { buildControlsGuide } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { createPlayer, emptyKillsByType, ensureClassWeapon } from '../game/logic';
 import type { HeroClass } from '../game/logic';
@@ -387,6 +388,7 @@ export class TitleScene extends Phaser.Scene {
             const wrap = document.createElement('div');
             wrap.className = 'menu-sheet-actions';
             wrap.append(
+              buildControlsGuide(),
               slider(lt.settingsMusic, settings.musicVolume, (v) => updateSettings({ musicVolume: v })),
               slider(lt.settingsSfx, settings.sfxVolume, (v) => updateSettings({ sfxVolume: v })),
               muteButton,

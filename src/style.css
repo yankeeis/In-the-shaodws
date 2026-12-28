@@ -820,3 +820,9 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .sh-text em { display: block; font-style: normal; font-size: 17px; color: #d9b8ff; }
 .sh-text small { display: block; font-size: 16px; color: #f3e6c8; }
 .sh-row .pn-btn { flex: none; min-height: 44px; padding: 6px 12px; font-size: 19px; }
+.controls-guide { width: 100%; text-align: left; }
+.controls-guide h3 { margin: 0 0 6px; font-size: 22px; font-weight: 400; color: #F2BF4C; }
+.controls-guide dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; margin: 0; font-size: 18px; line-height: 1.1; }
+.controls-guide dt { display: flex; flex-wrap: wrap; gap: 4px; max-width: 150px; }
+.controls-guide dd { margin: 0; color: #F3E6C8; }
+.controls-guide kbd { min-width: 26px; padding: 3px 7px; box-sizing: border-box; font: inherit; text-align: center; color: #ffe9b0; background: #17102b; border: 1px solid #a87c2a; border-radius: 3px; }
