@@ -609,6 +609,10 @@ body.reduced-motion .flying-coin { transition: none; }
 .pn-sel-icon svg { width: 32px; height: 32px; }
 .pn-sel-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 23px; }
 .pn-sel-text small { font-size: 18px; color: #c9b18a; }
+.pn-bag-selected { flex-wrap: wrap; }
+.pn-compare { display: block; flex-basis: 100%; font-size: 18px; color: #c9b18a; }
+.pn-diff-up { color: #8fe388; }
+.pn-diff-down { color: #ff7a6b; }
 .rare-text { color: #57b7e8; }
 .pn-count { position: absolute; right: 3px; bottom: 1px; font-size: 17px; color: #F3E6C8; text-shadow: 1px 1px 0 #000; }
 .pn-bag-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }

@@ -3,8 +3,8 @@ import type { ChargeSource } from '../game/controls';
 import { usesKeyboard } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
-import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
-import type { GearSlotId, GearState } from '../game/gear';
+import { GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearStatDiffs, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
+import type { GearPiece, GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
 import { setMood, sfx, toggleMute } from '../audio/sound';
@@ -2675,6 +2675,13 @@ export class StepAScene extends Phaser.Scene {
   private slotIcon(slot: GearSlotId, tier = 1, unique = false, pieceId = ''): string {
     return itemIconHtml(itemIconFile(slot, tier, this.heroKind, unique, pieceId));
   }
+  private compareHtml(piece: GearPiece): string {
+    const current = equippedPiece(this.gear, piece.slot);
+    if (current?.id === piece.id) return '';
+    const diffs = gearStatDiffs(gearPieceStats(piece), current ? gearPieceStats(current) : null)
+      .map(({ text, better }) => `<span class="${better ? 'pn-diff-up' : 'pn-diff-down'}">${text}</span>`);
+    return `<span class="pn-compare">${current ? 'Palyginus su uždėtu' : 'Vieta tuščia'}: ${diffs.join(' · ') || 'tas pats'}</span>`;
+  }
   /** Dulkan's smithy: level-gated shop + upgrades to +10 (gold + ore). */
   private renderSmithPanel(): void {
     if (!this.sheetBody) return;
@@ -2682,7 +2689,9 @@ export class StepAScene extends Phaser.Scene {
     const shopRows = offers.map((offer) => {
       const price = markedPrice(offer.price, this.heroName, this.letters);
       const rarity = gearRarity(offer.tier);
-      const stats = gearStatsText(gearPieceStats({ id: 'offer', slot: offer.slot, tier: offer.tier, upgrade: 0 }));
+      const offered: GearPiece = { id: 'offer', slot: offer.slot, tier: offer.tier, upgrade: 0 };
+      const stats = gearStatsText(gearPieceStats(offered));
+      const compare = offer.owned ? '' : this.compareHtml(offered);
       const next = offer.nextTier && offer.nextUnlockLevel
         ? `<br>Kitas: ${gearName(offer.slot, offer.nextTier, this.heroKind)} nuo ${offer.nextUnlockLevel} lygio` : '';
       const action = offer.locked
@@ -2693,7 +2702,7 @@ export class StepAScene extends Phaser.Scene {
       return `<div class="pn-selected pn-shop-row">
         <span class="pn-sel-icon ${rarity}">${this.slotIcon(offer.slot, offer.tier)}</span>
         <span class="pn-sel-text"><b class="${rarity}-text">${gearName(offer.slot, offer.tier, this.heroKind)}</b>
-        <small>${GEAR_SLOT_NAMES[offer.slot]} · ${RARITY_NAMES[rarity]} · nuo ${offer.unlockLevel} lygio<br>${stats}${next}</small></span>
+        <small>${GEAR_SLOT_NAMES[offer.slot]} · ${RARITY_NAMES[rarity]} · nuo ${offer.unlockLevel} lygio<br>${stats}${compare}${next}</small></span>
         ${action}</div>`;
     }).join('');
     const upgradeRows = (['weapon', 'hood', 'armor', 'boots', 'ring', 'amulet'] as GearSlotId[])
@@ -2820,7 +2829,7 @@ export class StepAScene extends Phaser.Scene {
       : inBag
         ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot, inBag.tier, Boolean(inBag.name), inBag.id)}</span>
            <span class="pn-sel-text"><b>${gearPieceName(inBag, this.heroKind)}</b>
-           <small>Krepšyje · ${gearStatsText(gearPieceStats(inBag))}</small></span>
+           <small>Krepšyje · ${gearStatsText(gearPieceStats(inBag))}${this.compareHtml(inBag)}</small></span>
            <button type="button" class="pn-btn" data-act="equip-bag" data-piece="${inBag.id}">Uždėti</button>`
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
            <small>${this.selectedSlot === 'weapon' && !this.hasWeapon ? 'Užduotis: Pirmas plienas — eik pas Dulkan' : 'Nusipirk pas Dulkan kalvėje'}</small></span>`;
@@ -2920,6 +2929,7 @@ export class StepAScene extends Phaser.Scene {
           ${piece && worn ? '<button type="button" class="pn-btn" data-act="unequip">Nuimti</button>' : ''}
           ${selected.id === 'elixir' ? '<button type="button" class="pn-btn" data-act="use-elixir">Naudoti</button>' : ''}`
         : '<span class="pn-sel-text"><b>Tuščia</b><small>Daiktų dar nėra</small></span>'}
+        ${piece && !worn ? this.compareHtml(piece) : ''}
       </div>
       <div class="pn-bag-grid">${cells}</div>`;
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-item]').forEach((button) =>

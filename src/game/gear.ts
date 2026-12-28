@@ -234,6 +234,27 @@ export const gearStatsText = (stats: GearStats): string => {
   return parts.join(' · ') || 'Be priedų';
 };
 
+export interface GearStatDiff {
+  readonly text: string;
+  readonly better: boolean;
+}
+
+const DIFF_STATS: readonly { readonly key: keyof GearStats; readonly label: string; readonly percent: boolean }[] = [
+  { key: 'damage', label: 'žala', percent: false },
+  { key: 'maxHp', label: 'gyvybės', percent: false },
+  { key: 'armor', label: 'šarvas', percent: false },
+  { key: 'critChance', label: '% kritinis', percent: true },
+  { key: 'moveSpeedPct', label: '% greitis', percent: true },
+];
+
+export const gearStatDiffs = (next: GearStats, current: GearStats | null): readonly GearStatDiff[] =>
+  DIFF_STATS.flatMap(({ key, label, percent }) => {
+    const scale = percent ? 100 : 1;
+    const delta = Math.round((next[key] - (current?.[key] ?? 0)) * scale * 10) / 10;
+    if (delta === 0) return [];
+    return [{ text: `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${label}`, better: delta > 0 }];
+  });
+
 /**
  * Parse the gear save; when there is none yet, migrate the old quest items:
  * Dulkan's quest weapon becomes the tier-1 weapon, the woodcutters' hood the
