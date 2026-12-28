@@ -32,7 +32,7 @@ import type { LostGold, TapState } from '../game/own-shadow';
 import { HeroDouble, RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
-import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
+import { ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
 import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
 import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
@@ -97,8 +97,10 @@ const RENUM_SPACING = 58;
 const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
 
+const BOW_DRAW_MS = 250;
+
 const ICONS = {
-  sword: '<svg viewBox="0 0 24 24"><path d="M4 20l3-1 9-9 3-6-6 3-9 9-1 3zM3 17l4 4M14 4l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  sword: '<svg viewBox="0 0 24 24"><path d="M21 3l-1 5L10 18l-4-4L16 4z" fill="currentColor"/><path d="M4 12l8 8M7 17l-4 4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   whirl: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M20 15.5A8.5 8.5 0 1 1 8.5 4a7 7 0 0 0 11.5 11.5z" fill="currentColor"/></svg>',
   pickaxe: '<img src="assets/pickaxe.png" alt="" style="width:44px;height:44px;image-rendering:pixelated" />',
@@ -2028,7 +2030,8 @@ export class StepAScene extends Phaser.Scene {
     return this.heroKind === 'archer' ? 'Medinis lankas' : this.heroKind === 'mage' ? 'Lazda su liepsna' : 'Du durklai';
   }
   private weaponIcon(): string {
-    return this.heroKind === 'archer' ? ICONS.bow : this.heroKind === 'mage' ? ICONS.staff : ICONS.sword;
+    const weapon = equippedPiece(this.gear, 'weapon');
+    return itemIconHtml(itemIconFile('weapon', weapon?.tier ?? 1, this.heroKind, weapon?.name !== undefined));
   }
   private className(): string {
     return this.heroKind === 'archer' ? 'Archer' : this.heroKind === 'mage' ? 'Mage' : 'Assassin';
@@ -2770,9 +2773,30 @@ export class StepAScene extends Phaser.Scene {
     sfx('dodge');
   }
 
-  private swing(): void {
-    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 }, this.time.now);
-    this.heroSprite.play(`${this.heroKind}-attack`, false);
+  private get aiming(): boolean {
+    return this.heroKind === 'archer' && this.charge.source !== null
+      && this.time.now >= this.attackAt && this.animMachine.state !== 'death';
+  }
+
+  private showAim(): void {
+    const held = performance.now() - this.charge.startedAt;
+    const ready = held >= ARCHER_CHARGE_MS;
+    const key = ready ? 'archer-ready' : held >= BOW_DRAW_MS ? 'archer-hold' : 'archer-draw';
+    if (this.heroSprite.anims.currentAnim?.key !== key) {
+      this.heroSprite.play(key, true);
+      if (ready) {
+        this.fx.play('spark', this.heroX + 34 * this.facing, this.heroY - 33, { tint: 0xf2bf4c });
+        sfx('click');
+      }
+    }
+    const enemy = this.nearestEnemy(this.attackRange());
+    if (enemy) this.facing = enemy.x >= this.heroX ? 1 : -1;
+  }
+
+  private swing(drawnMs = 0): void {
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
+    if (drawnMs >= BOW_DRAW_MS) this.releaseBow();
+    else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
     if (this.heroKind === 'assassin') this.heroLunge(6);
   }
@@ -2959,7 +2983,7 @@ export class StepAScene extends Phaser.Scene {
       return;
     }
     this.attackAt = now + Math.round(520 * (1 - this.effects().attackSpeedPct));
-    this.swing();
+    this.swing(heldMs);
     sfx(this.heroKind === 'mage' ? 'fire' : 'swing');
     const enemy = this.nearestEnemy(this.attackRange());
     if (enemy) {
@@ -2967,7 +2991,7 @@ export class StepAScene extends Phaser.Scene {
       const fx = this.effects();
       const crit = Math.random() < this.heroCritChance();
       let amount = Math.round(this.heroDamage() * (crit ? 1.7 + fx.critDamagePct : 1));
-      if (this.heroKind === 'archer') this.shootArrow(enemy, Math.round(amount * chargedShotMultiplier(heldMs)), crit || heldMs >= 600, heldMs >= 600);
+      if (this.heroKind === 'archer') this.shootArrow(enemy, Math.round(amount * chargedShotMultiplier(heldMs)), crit || heldMs >= ARCHER_CHARGE_MS, heldMs);
       else if (this.heroKind === 'mage') this.castSpell(enemy, amount, crit);
       else {
         // Assassin: three-stab combo, third hit 150%.
@@ -3083,10 +3107,11 @@ export class StepAScene extends Phaser.Scene {
       onComplete: () => flash.destroy() });
   }
 
-  private shootArrow(enemy: Enemy, amount: number, crit: boolean, charged = false): void {
-    this.time.delayedCall(250, () => {
+  private shootArrow(enemy: Enemy, amount: number, crit: boolean, heldMs = 0): void {
+    const charged = heldMs >= ARCHER_CHARGE_MS;
+    this.time.delayedCall(Math.max(0, BOW_DRAW_MS - heldMs), () => {
       if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
-      this.releaseBow();
+      if (heldMs < BOW_DRAW_MS) this.releaseBow();
       const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 33 };
       const dist = Math.abs(enemy.x - from.x);
       this.fx.fly(charged ? 'arrow-gold' : 'arrow', from, () => this.bodyOf(enemy), {
@@ -4348,6 +4373,7 @@ export class StepAScene extends Phaser.Scene {
       }
     }
     if (time < this.mineUntil || time < this.skillCastUntil) move = 0;
+    if (this.aiming && this.grounded) move = 0;
     const dodging = time < this.dodgeUntil;
     if (dodging) move = this.dodgeDir;
     if (!this.bossArena && !this.transitioning && time >= this.skillCastUntil && this.animMachine.state !== 'death') {
@@ -4418,6 +4444,8 @@ export class StepAScene extends Phaser.Scene {
     if (animState === 'jump') {
       this.heroSprite.stop();
       this.heroSprite.setTexture(`${this.heroKind}-run`, jumpFrame(this.vy, this.heroKind));
+    } else if (this.aiming && (animState === 'run' || animState === 'idle')) {
+      this.showAim();
     } else if (animState === 'run' || animState === 'idle') {
       const wanted = `${this.heroKind}-${animState}`;
       if (this.heroSprite.anims.currentAnim?.key !== wanted || !this.heroSprite.anims.isPlaying) {
@@ -4555,8 +4583,8 @@ export class StepAScene extends Phaser.Scene {
     // Context action icon + skill cooldowns
     const kind = this.contextKind();
     const icon = kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
-    if (this.actionBtn && this.actionBtn.dataset['kind'] !== kind) {
-      this.actionBtn.dataset['kind'] = kind;
+    if (this.actionBtn && this.actionBtn.dataset['icon'] !== icon) {
+      this.actionBtn.dataset['icon'] = icon;
       this.actionBtn.innerHTML = icon;
     }
     for (const enemy of this.enemies) {

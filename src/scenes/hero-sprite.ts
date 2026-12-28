@@ -22,6 +22,7 @@ const STRIPS: readonly (readonly [string, string])[] = [
   ['archer-run', 'archer_run.png'],
   ['archer-attack', 'archer_attack.png'],
   ['archer-release', 'archer_release.png'],
+  ['archer-draw', 'archer_draw.png'],
   ['mage-idle', 'mage_idle.png'],
   ['mage-run', 'mage_run.png'],
   ['mage-attack', 'mage_attack.png'],
@@ -43,7 +44,7 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     { key: 'archer-idle', sheet: 'archer-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'archer-run', sheet: 'archer-run', frames: 6, frameRate: 12, repeat: -1 },
     { key: 'archer-attack', sheet: 'archer-attack', frames: 6, frameRate: 16, repeat: 0 },
-    { key: 'archer-release', sheet: 'archer-release', frames: 1, frameRate: 16, repeat: 0 },
+    { key: 'archer-release', sheet: 'archer-release', frames: 3, frameRate: 14, repeat: 0 },
     { key: 'mage-idle', sheet: 'mage-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'mage-run', sheet: 'mage-run', frames: 6, frameRate: 12, repeat: -1 },
     { key: 'mage-attack', sheet: 'mage-attack', frames: 6, frameRate: 16, repeat: 0 },
@@ -60,6 +61,19 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
         frames: scene.anims.generateFrameNumbers(def.sheet, { start: 0, end: def.frames - 1 }),
         frameRate: def.frameRate,
         repeat: def.repeat,
+      });
+    }
+  }
+  const bow: readonly { key: string; frames: number[]; frameRate: number; repeat: number }[] = [
+    { key: 'archer-draw', frames: [0, 1, 2], frameRate: 12, repeat: 0 },
+    { key: 'archer-hold', frames: [2, 3], frameRate: 9, repeat: -1 },
+    { key: 'archer-ready', frames: [4, 5], frameRate: 9, repeat: -1 },
+  ];
+  for (const def of bow) {
+    if (!scene.anims.exists(def.key)) {
+      scene.anims.create({
+        key: def.key, frames: scene.anims.generateFrameNumbers('archer-draw', { frames: def.frames }),
+        frameRate: def.frameRate, repeat: def.repeat,
       });
     }
   }

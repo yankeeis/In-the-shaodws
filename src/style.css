@@ -832,3 +832,5 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 @keyframes dialogueNext { 50% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .sa-dialogue-next i { animation: none; } }
 @media (min-width: 700px) { .pn-dialogue { max-width: 620px; margin: 0 auto; } }
+.sa-action .item-icon { width: 72px !important; height: 72px !important; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 5px rgba(242,191,76,.55)); pointer-events: none; }
+.sa-action img:not(.item-icon) { width: 60px !important; height: 60px !important; pointer-events: none; }
