@@ -33,6 +33,28 @@ export class RareOutline {
   }
 }
 
+export class HeroDouble {
+  private readonly copies: Phaser.GameObjects.Sprite[];
+  constructor(
+    scene: Phaser.Scene, node: Phaser.GameObjects.Container, private readonly body: Phaser.GameObjects.Sprite,
+    private readonly heroKind: string, origin: readonly [number, number],
+  ) {
+    this.copies = [...OUTLINE, [0, 0] as const].map(([x, y], index) => scene.add.sprite(x, y, `${heroKind}-idle`)
+      .setOrigin(origin[0], origin[1]).setTint(index < OUTLINE.length ? SHADOW_VIOLET : 0x0b0512).setTintMode(Phaser.TintModes.FILL)
+      .setAlpha(index < OUTLINE.length ? 0.42 : 0.88));
+    node.addAt(this.copies, 1);
+    body.setVisible(false);
+  }
+  sync(): void {
+    const row = this.body.anims.currentAnim?.key.split('-')[1] ?? 'idle';
+    for (const copy of this.copies) {
+      copy.setFlipX(this.body.flipX);
+      const key = `${this.heroKind}-${row}`;
+      if (copy.anims.currentAnim?.key !== key || (row !== 'attack' && !copy.anims.isPlaying)) copy.play(key, true);
+    }
+  }
+}
+
 export class ShadowFxLayer {
   private readonly layer: Phaser.GameObjects.Container;
   private readonly label: Phaser.GameObjects.Text;
@@ -49,6 +71,11 @@ export class ShadowFxLayer {
   get transformed(): boolean { return this.risen !== null; }
 
   follow(camX: number, groundY: number): void { this.layer.setPosition(-camX, groundY); }
+
+  addGhost(ghost: Phaser.GameObjects.Image, x: number, y: number): void {
+    this.layer.add(ghost.setPosition(x + ghost.x, y + ghost.y));
+    this.scene.tweens.add({ targets: ghost, alpha: 0, duration: 240, onComplete: () => ghost.destroy() });
+  }
 
   private silhouette(kind: EnemyKind, alpha: number): Phaser.GameObjects.Container {
     const [ox, oy] = this.origin(kind);

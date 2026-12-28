@@ -25,7 +25,9 @@ import type { ShadowDef } from '../data/shadows';
 import { collectShadow, equipShadow, parseShadows, shadowById, shadowFrom, unreachableShadows } from '../game/shadows';
 import type { ShadowState } from '../game/shadows';
 import { renderShadows, shadowIconHtml } from '../ui/shadows-panel';
-import { RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
+import { DODGE_COOLDOWN_MS, DODGE_MS, DODGE_PACE, DODGE_SAFE_MS, goldLeftBehind, isDoubleTap, lostGoldPlace, parseLostGold } from '../game/own-shadow';
+import type { LostGold, TapState } from '../game/own-shadow';
+import { HeroDouble, RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
 import { ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
@@ -306,6 +308,13 @@ export class StepAScene extends Phaser.Scene {
   private shadowBtn: HTMLButtonElement | null = null;
   private shadowFx!: ShadowFxLayer;
   private guardOutline!: RareOutline;
+  private lostGold: LostGold | null = null;
+  private ownShadow: { readonly enemy: Enemy; readonly double: HeroDouble } | null = null;
+  private lastTap: TapState = { dir: 0, at: -100000 };
+  private dodgeUntil = 0;
+  private dodgeReadyAt = 0;
+  private dodgeDir = 1;
+  private dodgeTrailAt = 0;
   private heroTab: 'gear' | 'shadows' = 'gear';
   private panelInCombat = false;
   private waves: SoundWave[] = [];
@@ -381,6 +390,8 @@ export class StepAScene extends Phaser.Scene {
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     if (this.questStage >= VEIKAI_STAGE) this.heroX = locationById('veikai')?.spawnX ?? this.heroX;
     this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
+    this.lostGold = parseLostGold(window.localStorage.getItem(`${SAVE_KEY}-lost`)); this.ownShadow = null;
+    this.lastTap = { dir: 0, at: -100000 }; this.dodgeUntil = 0; this.dodgeReadyAt = 0;
     this.shadowDrop = null; this.shadowAt = 0; this.shadowGuardUntil = 0; this.heroTab = 'gear';
     const spawn = locationById(window.localStorage.getItem(`${SAVE_KEY}-spawn`) ?? '');
     window.localStorage.removeItem(`${SAVE_KEY}-spawn`);
@@ -572,6 +583,13 @@ export class StepAScene extends Phaser.Scene {
     this.fx = new SkillFxLayer(this);
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
     this.time.delayedCall(1500, () => this.grantUnreachableShadows());
+    this.spawnOwnShadow();
+    if (window.localStorage.getItem(`${SAVE_KEY}-dodge-tip`) === null) {
+      this.time.delayedCall(6000, () => {
+        this.toast('Du kartus greitai bakstelėk rodyklę – išsisuksi');
+        writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-dodge-tip`, '1']]);
+      });
+    }
     this.floatLayer = this.add.container(0, 0).setDepth(30);
     this.edgeGfx = this.add.graphics().setDepth(28);
     this.buildEdgeSigns();
@@ -995,10 +1013,13 @@ export class StepAScene extends Phaser.Scene {
       this.shadowFx.cancel(); this.shadowGuardUntil = 0;
       requestAnim(this.animMachine, { state: 'death' }, this.time.now);
       this.heroSprite.setAngle(-72);
-      const lost = Math.floor(this.state.gold * 0.05);
-      this.state.gold -= lost;
       const respawnLocation = deathRespawnLocation(this.heroX);
       const respawnX = deathRespawnX(this.heroX);
+      const lost = goldLeftBehind(this.state.gold);
+      const forgotten = this.lostGold?.gold ?? 0;
+      this.state.gold -= lost;
+      this.lostGold = lost > 0 ? { x: lostGoldPlace(this.bossArena?.returnX ?? this.heroX, respawnX), gold: lost } : null;
+      this.dodgeUntil = 0;
       for (const enemy of this.enemies) enemy.provokedUntil = 0;
       this.auto = false; this.clearControls(); this.resetBossEncounter(this.bossArena?.kind); this.bossArena = null; // Auto must not run back / skip bosses after death
       this.time.delayedCall(900, () => {
@@ -1007,7 +1028,9 @@ export class StepAScene extends Phaser.Scene {
         this.hp = this.heroMaxHp();
         this.heroX = respawnX; this.heroY = groundAt(this.heroX); this.vy = 0; this.grounded = true;
         this.locationId = '';
-        this.toast(lost > 0 ? `Atsigavai lokacijos pradžioje (${respawnLocation.name}) · -${lost} aukso` : `Atsigavai lokacijos pradžioje (${respawnLocation.name})`);
+        this.spawnOwnShadow();
+        const gone = forgotten > 0 ? ` Ankstesni ${forgotten} aukso dingo.` : '';
+        this.toast(lost > 0 ? `Tavo šešėlis saugo ${lost} aukso. Nugalėk jį ir atsiimk.${gone}` : `Atsigavai lokacijos pradžioje (${respawnLocation.name}).${gone}`);
         this.save();
         this.refreshUi();
         this.positionWorld();
@@ -1668,6 +1691,7 @@ export class StepAScene extends Phaser.Scene {
         button.setPointerCapture(event.pointerId);
         this.heldPointers.set(event.pointerId, dir);
         this.lastMoveDir = dir === 'left' ? -1 : 1;
+        this.tapDirection(dir === 'left' ? -1 : 1);
         this.held.add(dir);
         button.classList.add('pressed');
       };
@@ -1733,6 +1757,8 @@ export class StepAScene extends Phaser.Scene {
     const keydown = (event: KeyboardEvent): void => {
       if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
+      if (!event.repeat && (key === 'a' || key === 'arrowleft')) this.tapDirection(-1);
+      if (!event.repeat && (key === 'd' || key === 'arrowright')) this.tapDirection(1);
       if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
       if (key === 'd' || key === 'arrowright') { this.keys.add('right'); this.lastMoveDir = 1; if (key === 'arrowright') event.preventDefault(); }
       if (key === 'arrowdown') event.preventDefault();
@@ -2503,6 +2529,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-codex`, JSON.stringify(this.codex)],
       [`${SAVE_KEY}-hero-name`, this.heroName],
       [`${SAVE_KEY}-shadows`, JSON.stringify(this.shadows)],
+      [`${SAVE_KEY}-lost`, JSON.stringify(this.lostGold)],
     ]);
   }
 
@@ -3556,6 +3583,7 @@ export class StepAScene extends Phaser.Scene {
       this.tweens.add({ targets: enemy.sprite, x: away * 16, angle: away * 24, alpha: 0, scaleY: enemy.scale * 0.6, duration: enemy.behaviour === 'boss' ? 900 : 380, ease: 'Quad.easeIn' });
       this.fx.play('smoke', at.x, groundAt(enemy.x) + 4, { scale: enemy.behaviour === 'boss' ? 1.6 : 0.8 });
     }
+    if (enemy === this.ownShadow?.enemy) { this.reclaimGold(enemy); return; }
     let killGold = enemy.gold;
     let killXp = enemy.behaviour === 'boss' ? enemy.xp : xpForKill(enemy.level, this.state.level);
     let dropLabel = enemy.drop;
@@ -3919,6 +3947,72 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
+  private tapDirection(dir: 1 | -1): void {
+    const now = this.time.now;
+    if (isDoubleTap(this.lastTap, dir, now)) { this.lastTap = { dir: 0, at: -100000 }; this.dodge(dir); }
+    else this.lastTap = { dir, at: now };
+  }
+
+  private dodge(dir: 1 | -1): void {
+    const now = this.time.now;
+    if (now < this.dodgeReadyAt || !this.grounded || this.transitioning || this.animMachine.state === 'death') return;
+    if (now < this.skillCastUntil || now < this.mineUntil) return;
+    if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    this.dodgeDir = dir;
+    this.facing = dir;
+    this.dodgeUntil = now + DODGE_MS;
+    this.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
+    this.invulnUntil = Math.max(this.invulnUntil, now + DODGE_SAFE_MS);
+    this.charge = idleCharge();
+    this.fx.play('smoke', this.heroX, groundAt(this.heroX) + 4, { scale: 0.6, tint: 0xb9a8c8 });
+    sfx('dodge');
+  }
+
+  private trailDodge(time: number): void {
+    const active = time < this.dodgeUntil;
+    this.heroSprite.setAlpha(active ? 0.55 : 1);
+    if (!active || time < this.dodgeTrailAt) return;
+    this.dodgeTrailAt = time + 45;
+    const ghost = this.add.image(this.heroSprite.x, this.heroSprite.y, this.heroSprite.texture.key, this.heroSprite.frame.name)
+      .setOrigin(this.heroSprite.originX, this.heroSprite.originY).setFlipX(this.heroSprite.flipX)
+      .setTint(SHADOW_VIOLET).setTintMode(Phaser.TintModes.FILL).setAlpha(0.45);
+    this.shadowFx.addGhost(ghost, this.heroX, this.heroY);
+  }
+
+  private spawnOwnShadow(): void {
+    if (this.ownShadow) {
+      const old = this.ownShadow.enemy;
+      this.ownShadow = null;
+      const index = this.enemies.indexOf(old);
+      if (index >= 0) this.enemies.splice(index, 1);
+      old.node.destroy();
+    }
+    const { lostGold } = this;
+    if (!lostGold) return;
+    const enemy = this.makeEnemy('shoilk', lostGold.x, { hp: this.heroDamage() * 6, level: this.state.level });
+    enemy.name = 'Tavo šešėlis';
+    enemy.height = 60;
+    enemy.damage = Math.round(this.heroMaxHp() * 0.12 + this.heroArmor());
+    enemy.gold = lostGold.gold;
+    enemy.label?.setText(`Tavo šešėlis · ${lostGold.gold} aukso`).setColor('#d9b8ff').setY(-74);
+    this.ownShadow = { enemy, double: new HeroDouble(this, enemy.node, enemy.sprite, this.heroKind, [HERO_ORIGIN_X, HERO_ORIGIN_Y]) };
+  }
+
+  private reclaimGold(enemy: Enemy): void {
+    const gold = this.lostGold?.gold ?? 0;
+    this.lostGold = null;
+    this.state.gold += gold;
+    enemy.hpBar.clear();
+    enemy.label?.setVisible(false);
+    this.fx.gather(this.heroX, groundAt(this.heroX) - 20, [SHADOW_VIOLET, 0xf2bf4c], 420);
+    this.floating(enemy.x, groundAt(enemy.x) - 104, `+${gold} auksas`, '#F2BF4C');
+    this.toast(`Atsiėmei savo šešėlį ir ${gold} aukso`);
+    sfx('levelup');
+    this.save(); this.refreshUi();
+    enemy.respawnAt = Number.POSITIVE_INFINITY;
+    this.time.delayedCall(420, () => { if (this.ownShadow?.enemy === enemy) this.spawnOwnShadow(); });
+  }
+
   private enemyWatching(): boolean {
     return this.enemies.some((enemy) => this.isFoe(enemy) && !this.isCalmRare(enemy)
       && Math.abs(enemy.x - this.heroX) < (enemy.behaviour === 'boss' ? 340 : enemy.behaviour === 'pinecone' ? 270 : 190)
@@ -4050,6 +4144,8 @@ export class StepAScene extends Phaser.Scene {
 
   private updateShadow(time: number): void {
     for (const enemy of this.enemies) enemy.rare?.sync(time);
+    this.ownShadow?.double.sync();
+    this.trailDodge(time);
     if (this.shadowDrop && locationAt(this.shadowDrop.x).id !== locationAt(this.heroX).id) this.clearShadowDrop();
     const guarded = time < this.shadowGuardUntil && this.animMachine.state !== 'death';
     this.guardOutline.setVisible(guarded);
@@ -4123,7 +4219,7 @@ export class StepAScene extends Phaser.Scene {
       const nearby = this.nearestEnemy(460);
       if (this.shadowDrop && !nearby) questX = this.shadowDrop.x;
       const questEnemy = quest && (quest.event === 'kill' || quest.event === 'collect')
-        ? this.enemies.filter((enemy) => enemy.alive && !this.isCalmRare(enemy) && (quest.event === 'collect' ? enemy.drop === quest.target : enemy.kind === quest.target))
+        ? this.enemies.filter((enemy) => enemy.alive && !this.isCalmRare(enemy) && enemy !== this.ownShadow?.enemy && (quest.event === 'collect' ? enemy.drop === quest.target : enemy.kind === quest.target))
           .sort((a, b) => Math.abs(a.x - this.heroX) - Math.abs(b.x - this.heroX))[0] ?? null
         : null;
       const enemy = questX !== null && !nearby ? null : (nearby ?? questEnemy);
@@ -4161,6 +4257,8 @@ export class StepAScene extends Phaser.Scene {
       }
     }
     if (time < this.mineUntil || time < this.skillCastUntil) move = 0;
+    const dodging = time < this.dodgeUntil;
+    if (dodging) move = this.dodgeDir;
     if (!this.bossArena && !this.transitioning && time >= this.skillCastUntil && this.animMachine.state !== 'death') {
       const gate = bossLocationAtX(this.heroX);
       const boss = gate ? this.enemies.find((enemy) => enemy.kind === gate.kind) : undefined;
@@ -4175,7 +4273,7 @@ export class StepAScene extends Phaser.Scene {
     }
     if (move !== 0) {
       this.facing = move;
-      let nextX = Phaser.Math.Clamp(this.heroX + move * 215 * (time < this.heroSlowUntil ? 0.45 : 1) * (1 + this.effects().moveSpeedPct + gearTotals(this.gear).moveSpeedPct) * dt, 50, WORLD_W - 50);
+      let nextX = Phaser.Math.Clamp(this.heroX + move * 215 * (dodging ? DODGE_PACE : time < this.heroSlowUntil ? 0.45 : 1) * (1 + this.effects().moveSpeedPct + gearTotals(this.gear).moveSpeedPct) * dt, 50, WORLD_W - 50);
       const progress = this.progress();
       for (const gate of BOSS_LOCATIONS) {
         const status = bossLocationStatus(gate, progress);
@@ -4241,7 +4339,7 @@ export class StepAScene extends Phaser.Scene {
     // returns to run/idle when the timed state expires — never stuck.
     // Enemies: placed, aggro close, leash home, respawn
     for (const enemy of this.enemies) {
-      if (this.isFoe(enemy) && recordSeen(this.codex, enemy.kind)) this.save();
+      if (enemy !== this.ownShadow?.enemy && this.isFoe(enemy) && recordSeen(this.codex, enemy.kind)) this.save();
       if (!enemy.alive) {
         // Bosses return after the hero leaves their sub-location, or
         // after 120 s away from the arena — never while nearby, so a
