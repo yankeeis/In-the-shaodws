@@ -127,7 +127,7 @@ export const equippedPiece = (state: GearState, slot: GearSlotId): GearPiece | n
 export const pieceById = (state: GearState, id: string): GearPiece | null =>
   state.owned.find((piece) => piece.id === id) ?? null;
 export const ownsTier = (state: GearState, slot: GearSlotId, tier: number): boolean =>
-  state.owned.some((piece) => piece.slot === slot && piece.tier >= tier);
+  state.owned.some((piece) => piece.slot === slot && piece.tier >= tier && !piece.id.startsWith('set-'));
 
 /** Highest tier the hero may buy right now (0 = slot still locked). */
 export const bestTierForLevel = (slot: GearSlotId, level: number): number => {

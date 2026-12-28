@@ -41,6 +41,7 @@ import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../gam
 import { beginCharge, endCharge, idleCharge, resolveMove } from '../game/controls';
 import type { ChargeState } from '../game/controls';
 import { autoQuestAction, canTalkToNpc, nearestTalkNpc } from '../game/dialogue';
+import { GEAR_SETS, SET_HP_BONUS, SET_STUN_CHANCE, SET_STUN_COOLDOWN_MS, SET_STUN_MS, isSetKey, rollSetDrop, setPiecesWorn } from '../game/sets';
 import { itemIconFile, itemIconHtml, namedItemIcon } from '../game/item-icons';
 import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziveth-shop';
 import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankCap, talentRankPrice } from '../game/talents';
@@ -322,6 +323,8 @@ export class StepAScene extends Phaser.Scene {
   private selectedTalent = 0;
   private talents: TalentState = emptyTalentState();
   private rushUntil = 0;
+  private stunReadyAt = 0;
+  private setMisses = 0;
   private secondWindAt = 0;
   private splashing = false;
   private weaponEquipped = true;
@@ -470,6 +473,7 @@ export class StepAScene extends Phaser.Scene {
     this.heroKind = loadSession(240).player.heroClass;
     this.talents = loadTalentState(this.heroKind, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`),
       window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
+    this.stunReadyAt = 0; this.setMisses = Number(window.localStorage.getItem(`${SAVE_KEY}-set-misses`)) || 0;
     this.rushUntil = 0; this.secondWindAt = 0; this.splashing = false;
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
     // Gear save; first run migrates Dulkan's quest weapon + woodcutters' hood.
@@ -2155,7 +2159,8 @@ export class StepAScene extends Phaser.Scene {
       + fx.damageFlat) * (1 + fx.damagePct));
   }
   private heroMaxHp(): number {
-    const base = heroStats(this.state.level, this.heroKind).maxHp + gearTotals(this.gear).maxHp + this.effects().maxHp;
+    const base = heroStats(this.state.level, this.heroKind).maxHp + gearTotals(this.gear).maxHp + this.effects().maxHp
+      + (setPiecesWorn(this.gear, 'kethtar') >= 2 ? SET_HP_BONUS : 0);
     return Math.round(base * (1 + powerEffects(this.letters).maxHpPct));
   }
   private heroArmor(): number {
@@ -2936,6 +2941,14 @@ export class StepAScene extends Phaser.Scene {
         this.save(); this.renderZivethPanel(); this.refreshUi();
       }));
   }
+  private setHtml(): string {
+    const set = GEAR_SETS.kethtar;
+    const worn = setPiecesWorn(this.gear, 'kethtar');
+    if (!this.gear.owned.some((piece) => piece.id.startsWith('set-kethtar-'))) return '';
+    return `<div class="pn-set"><b>${set.name} ${worn}/${set.pieces.length}</b>${set.bonuses.map((text, i) =>
+      `<div class="pn-perk${worn >= i + 2 ? ' on' : ''}">${i + 2} dalys: ${text}</div>`).join('')}</div>`;
+  }
+
   private renderHeroPanel(): void {
     if (!this.sheetBody) return;
     const tabs = `<div class="sh-tabs"><button type="button" data-hero-tab="gear"${this.heroTab === 'gear' ? ' class="active"' : ''}>Herojus</button><button type="button" data-hero-tab="shadows"${this.heroTab === 'shadows' ? ' class="active"' : ''}>Šešėliai</button></div>`;
@@ -2972,6 +2985,7 @@ export class StepAScene extends Phaser.Scene {
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
         <span class="pn-xpbar"><span style="width:${xpPct}%"></span></span></div>
       <div class="pn-power"><span>⚔ Kovos galia</span><b>${this.heroPower()}</b></div>
+      ${this.setHtml()}
       ${this.letters.kept ? `<p class="pn-shop-note">Liko iš Veitar: ${POWERS.find((power) => power.id === this.letters.kept)?.half ?? ''}</p>` : ''}
       ${this.letters.sold.length > 0 ? `<p class="pn-shop-note">Veitar galios: ${POWERS.filter((power) => this.letters.sold.includes(power.id)).map((power) => power.effect).join(' · ')}</p>` : ''}
       <div class="pn-hero-grid">
@@ -3223,6 +3237,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
       [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
       [`${SAVE_KEY}-trophies`, JSON.stringify(this.trophies)],
+      [`${SAVE_KEY}-set-misses`, String(this.setMisses)],
       [`${SAVE_KEY}-boss-rewards`, JSON.stringify(this.claimedBossRewards)],
       [`${SAVE_KEY}-reached`, JSON.stringify(this.reachedLocations)],
       [`${SAVE_KEY}-secrets`, JSON.stringify(this.visitedSecrets)],
@@ -4339,6 +4354,25 @@ export class StepAScene extends Phaser.Scene {
     this.refreshUi();
   }
 
+  private stun(enemy: Enemy): void {
+    const until = this.time.now + SET_STUN_MS;
+    this.stunReadyAt = this.time.now + SET_STUN_COOLDOWN_MS;
+    enemy.slowUntil = Math.max(enemy.slowUntil, until);
+    if (enemy.behaviour === 'boss') return;
+    enemy.frozenUntil = Math.max(enemy.frozenUntil, until);
+    enemy.attackAt = Math.max(enemy.attackAt, until);
+    enemy.strikeAt = 0;
+    this.floating(enemy.x, groundAt(enemy.x) - 120, 'Apsvaigintas', '#ffe9a8');
+  }
+
+  private dropSetPiece(kind: string): void {
+    if (!isSetKey(kind)) return;
+    const drop = rollSetDrop(this.gear, kind, this.setMisses, this.bagItems().length >= BAG_CAPACITY);
+    this.setMisses = drop.misses;
+    if (!drop.piece) return;
+    this.showRewardBanner(GEAR_SETS[kind].name, [gearPieceName(drop.piece, this.heroKind), 'Įdėta į krepšį']);
+  }
+
   private splash(from: Enemy, amount: number, radius: number, maxTargets: number): void {
     const near = this.foes().filter((other) => other !== from && Math.abs(other.x - from.x) <= radius).slice(0, maxTargets);
     const was = this.splashing;
@@ -4414,6 +4448,7 @@ export class StepAScene extends Phaser.Scene {
       amount = Math.round(amount * bonus);
       if (Math.random() < fx.doubleHitChance) { amount *= 2; this.floating(enemy.x, groundAt(enemy.x) - 126, 'x2', '#ffd36b'); }
       if (Math.random() < fx.slowChance) enemy.slowUntil = Math.max(enemy.slowUntil, this.time.now + 1500);
+      if (setPiecesWorn(this.gear, 'kethtar') >= 3 && this.time.now >= this.stunReadyAt && Math.random() < SET_STUN_CHANCE) this.stun(enemy);
       if (crit && fx.critSplashPct > 0) this.splash(enemy, amount * fx.critSplashPct, 90, 4);
       if (fx.pierceSharePct > 0) this.splash(enemy, amount * fx.pierceSharePct, 120, 1);
     }
@@ -4513,6 +4548,7 @@ export class StepAScene extends Phaser.Scene {
         dropLabel = `${reward.ore} rūda`;
         this.toast(`${enemy.name} nugalėtas dar kartą! +${reward.ore} rūda${trophy ? ` · ${trophyLabel(trophy)}` : ''}`);
       }
+      this.dropSetPiece(enemy.kind);
       sfx('levelup');
       this.save();
       this.leaveBossArenaAfterVictory(enemy.kind);
