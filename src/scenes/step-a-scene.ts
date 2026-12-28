@@ -47,7 +47,7 @@ import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziv
 import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankCap, talentRankPrice } from '../game/talents';
 import type { TalentEffects, TalentState } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
-import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, kethtarStuckFrame, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
 import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
 import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
@@ -395,7 +395,7 @@ export class StepAScene extends Phaser.Scene {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 96 });
     }
-    for (const row of ['idle', 'run', 'attack']) {
+    for (const row of ['idle', 'run', 'attack', 'stuck']) {
       const key = `kethtar-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/kethtar_${row}.png`, { frameWidth: 144, frameHeight: 112 });
     }
@@ -1294,11 +1294,12 @@ export class StepAScene extends Phaser.Scene {
       } else if (phase === 'tired') {
         if (enemy.bossMode !== 'tired') {
           enemy.bossMode = 'tired';
-          this.floating(enemy.x, groundAt(enemy.x) - 110, 'Pavargęs!', '#cfe3a8');
+          this.floating(enemy.x, groundAt(enemy.x) - 110, 'Kirvis įstrigo!', '#cfe3a8');
           this.tweens.killTweensOf(enemy.sprite);
-          this.tweens.add({ targets: enemy.sprite, x: 0, scaleX: enemy.scale * 1.05, scaleY: enemy.scale * 0.9, duration: 320, yoyo: true, repeat: 2, ease: 'Sine.easeInOut' });
+          enemy.sprite.setX(0).setScale(enemy.scale);
+          enemy.sprite.anims.stop();
         }
-        this.bossPlay(enemy, 'kethtar-idle');
+        enemy.sprite.setTexture('kethtar-stuck', kethtarStuckFrame(time - enemy.bossModeAt));
         enemy.sprite.setTint(0x9db38a);
       } else if (phase === 'telegraph') {
         if (enemy.chopReady < chop) {

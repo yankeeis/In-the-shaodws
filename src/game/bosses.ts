@@ -43,6 +43,13 @@ export function kethtarPhaseAt(elapsedMs: number): { phase: KethtarPhase; chop: 
   return { phase: within < KETHTAR_TELEGRAPH_MS ? 'telegraph' : 'chop', chop };
 }
 /** Damage multiplier the hero deals to Kethtar while he is tired. */
+export function kethtarStuckFrame(elapsedMs: number): number {
+  const tired = elapsedMs - (KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS) * 3;
+  if (tired < 150) return 0;
+  if (tired < 400) return 1;
+  if (tired < KETHTAR_TIRED_MS - 600) return 2 + (Math.floor((tired - 400) / 220) % 2);
+  return tired < KETHTAR_TIRED_MS - 250 ? 4 : 5;
+}
 export const KETHTAR_TIRED_DAMAGE_MULT = 1.5;
 
 export const ORUNASH_CHARGE_TELEGRAPH_MS = 800;
