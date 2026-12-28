@@ -1794,9 +1794,9 @@ export class StepAScene extends Phaser.Scene {
       if (event.target instanceof HTMLInputElement) return;
       const key = event.key.toLowerCase();
       if (key === 'escape' && this.sheet && !this.sheet.classList.contains('hidden')) { event.preventDefault(); this.closePanel(); return; }
-      if (event.ctrlKey && key.length === 1 && 'adeq123'.includes(key)) event.preventDefault();
-      const attackKey = key === 'control' || key === 'j';
-      if (this.dialogueNext && (attackKey || key === 'enter' || key === ' ')) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const attackKey = key === ' ' || key === 'j';
+      if (this.dialogueNext && (attackKey || key === 'enter')) {
         event.preventDefault();
         if (!event.repeat) this.dialogueNext();
         return;
@@ -1806,8 +1806,8 @@ export class StepAScene extends Phaser.Scene {
       if (key === 'a' || key === 'arrowleft') { this.keys.add('left'); this.lastMoveDir = -1; if (key === 'arrowleft') event.preventDefault(); }
       if (key === 'd' || key === 'arrowright') { this.keys.add('right'); this.lastMoveDir = 1; if (key === 'arrowright') event.preventDefault(); }
       if (key === 'arrowdown') event.preventDefault();
-      if (key === 'arrowup' || key === ' ') { event.preventDefault(); if (!event.repeat) this.jump(); }
-      if (attackKey && !event.repeat) this.pressAttack('key');
+      if (key === 'w' || key === 'arrowup') { event.preventDefault(); if (!event.repeat) this.jump(); }
+      if (attackKey) { event.preventDefault(); if (!event.repeat) this.pressAttack('key'); }
       if (key === 'q' && !event.repeat) this.useElixir();
       if (key === 'e' && !event.repeat) this.useShadow();
       if (!event.repeat && key === '1') this.useSkill(0);
@@ -1819,7 +1819,7 @@ export class StepAScene extends Phaser.Scene {
       const key = event.key.toLowerCase();
       // Space/arrows must not activate whichever button still has focus.
       if (key === ' ' || key.startsWith('arrow')) event.preventDefault();
-      if (key === 'control' || key === 'j') {
+      if (key === ' ' || key === 'j') {
         const ended = endCharge(this.charge, 'key', performance.now());
         this.charge = ended.state;
         if (ended.heldMs !== null) this.contextAction(ended.heldMs);
@@ -2009,7 +2009,7 @@ export class StepAScene extends Phaser.Scene {
       if (!this.sheetBody) return;
       const line = dialogueLine(lines[index] ?? '', name, this.heroName);
       const last = index >= lines.length - 1;
-      const keyHint = usesKeyboard() ? '<kbd>Ctrl</kbd>' : '';
+      const keyHint = usesKeyboard() ? '<kbd>Tarpas</kbd>' : '';
       this.sheetBody.innerHTML = `<div class="pn-dialogue"><div class="pn-dialogue-head"><h2>${line.speaker}</h2><span class="pn-dialogue-count">${index + 1}/${Math.max(1, lines.length)}</span></div><p>${line.text}</p><button type="button" class="pn-btn sa-dialogue-next">${last ? 'Baigti' : 'Toliau'} <i>${last ? '✓' : '▶'}</i>${keyHint}</button></div>`;
       this.sheetBody.querySelector('.pn-dialogue')?.addEventListener('pointerdown', (event) => { event.preventDefault(); event.stopPropagation(); next(); });
     };
