@@ -507,7 +507,12 @@ body.reduced-motion .flying-coin { transition: none; }
 .step-a-ui button { pointer-events: auto; font-family: inherit; color: #F3E6C8; cursor: pointer; touch-action: none; background: rgba(23,16,12,.88); border: 2px solid #A98547; border-radius: 0; }
 .step-a-ui .sa-sheet-card, .step-a-ui .sa-sheet-card button { touch-action: pan-y; }
 .step-a-ui svg { display: block; }
-.pn-talent-detail { flex-wrap: wrap; }
+.step-a-ui .pn-talent-row { justify-content: center; margin-bottom: 6px; }
+.step-a-ui .pn-branch-row { margin: 6px 0 2px; }
+.step-a-ui .pn-talent-detail { flex-wrap: wrap; margin-top: 0; }
+.step-a-ui .pn-plus { width: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: .9; white-space: nowrap; }
+.pn-plus small { font-size: 16px; }
+.step-a-ui .sa-sheet.tall { top: calc(124px + env(safe-area-inset-top)); }
 .pn-perks { flex-basis: 100%; display: grid; gap: 3px; font-size: 16px; color: #9d8a66; }
 .pn-perk svg { display: inline-block; width: 12px; height: 12px; }
 .pn-perk.on { color: #9fe0a0; }

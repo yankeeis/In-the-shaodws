@@ -2213,6 +2213,7 @@ export class StepAScene extends Phaser.Scene {
     if (!compact) this.dialogueNext = null;
     this.clearControls();
     this.sheet?.classList.toggle('compact', compact);
+    this.sheet?.classList.toggle('tall', tab === 'talents');
     if (this.sheet) {
       this.sheet.style.height = compact ? 'auto' : '';
       this.sheet.style.maxHeight = compact ? '260px' : '';
@@ -3108,7 +3109,7 @@ export class StepAScene extends Phaser.Scene {
     const rank = ranks[this.selectedTalent] ?? 0;
     const cap = talentRankCap(this.state.level);
     const price = free > 0 ? 0 : talentRankPrice(rank);
-    const label = rank >= TALENT_MAX_RANK ? 'Pilna' : rank >= cap ? 'Kelk lygį' : price === 0 ? '+1' : `+1 · ${price}`;
+    const label = rank >= TALENT_MAX_RANK ? '<small>Pilna</small>' : rank >= cap ? '<small>Kelk<br>lygį</small>' : price === 0 ? '+1' : `+1<small>${price} ●</small>`;
     const perks = (sel?.perks ?? []).map(([text], i) => {
       const at = TALENT_PERK_RANKS[i] ?? TALENT_MAX_RANK;
       return `<div class="pn-perk${rank >= at ? ' on' : ''}">${rank >= at ? '✓' : ICONS.lock} <b>${at}</b> ${text}</div>`;
