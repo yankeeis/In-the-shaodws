@@ -20,3 +20,7 @@ Jame yra visi nauji assassino kadrai (data URI): atk2, atk3, parry, roll, fin.
 
 ## Kur dėti
 `src/scenes/boss-scene.ts`: kova jau tik rankinė, yra `windup` būsena, „!“ ženklas, `tryDodge`, `tryJump`, `hurtHero`.
+
+## Failai
+- `docs/kova/demo.html`: visas demo, atsidaro naršyklėje.
+- `docs/kova/*.png`: kadrų juostos. Kadro dydis 160×96, `fin.png` 200×96 (7 kadrai). atk2 4, atk3 6, parry 3, roll 6 kadrai.
