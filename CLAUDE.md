@@ -29,3 +29,4 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 ## Kur sustota (2026-12-29)
 Planas: `docs/skyrius-1-planas.md`. 1 ir 2 žingsniai padaryti. Toliau 3 žingsnis, Dulkan brolis: `docs/brolis.md`.
 Netikrinta: ar bosai su naujais talentais ir setu ne per lengvi.
+Kova (parry tik bosams, finišavimas): `docs/kova.md`, dar neįdėta.
