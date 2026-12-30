@@ -7,6 +7,10 @@ Sutarta 2026-12-31.
 - Po sėkmingo parry SMŪGIS daro finišavimą: assassinas praskrenda už boso su raudonu pėdsaku, pritūpia nugara ir ant boso blyksteli nedidelis raudonas kryžminis pjūvis.
 - Marius dar nori: dvigubo šuolio ir 3 smūgių combo. Dash žaidime lieka koks yra.
 
+## Lankininkas ir magas
+- Tik kai kurie bosai turi šaudymo ataką (pvz. ugnies kamuolį). Ją parry atmuša atgal į bosą.
+- Siūlyta, dar nepatvirtinta: atmušamas kamuolys auksinis, neatmušamas raudonas; po 3 atmuštų bosas apsvaigsta.
+
 ## Demo
 Privatus, tik Mariui: https://claude.ai/artifact/DG8V8bqtRnqjeoUR3TxyzR
 Jame yra visi nauji assassino kadrai (data URI): atk2, atk3, parry, roll, fin.
