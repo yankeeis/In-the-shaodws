@@ -93,6 +93,9 @@ import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, inter
 import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
 import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 import { SHIELD_ICON, TALK_ICON } from '../ui/action-icons';
+import { BOW_PRICE, bowRaw, buyBow, parseBow } from '../game/bow';
+import type { BowState } from '../game/bow';
+const BOW_SWING_ANIMS = ['archer-attack', 'archer-atk2', 'archer-atk3'] as const;
 
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
@@ -308,6 +311,7 @@ export class StepAScene extends Phaser.Scene {
   private elixirCount = 0;
   private waitingItems: string[] = [];
   private heroKind: HeroKind = 'assassin';
+  private bow: BowState = { owned: false, equipped: false };
   private hero!: Phaser.GameObjects.Container;
   private heroSprite!: Phaser.GameObjects.Sprite;
   private daggerGlow!: DaggerGlow;
@@ -530,11 +534,12 @@ export class StepAScene extends Phaser.Scene {
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
     this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.platformNodes = []; this.umbrakh = null; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0; this.shieldUntil = 0;
     loadSession(240).player.heroClass = 'assassin';
-    this.heroKind = loadSession(240).player.heroClass;
+    this.bow = parseBow(window.localStorage.getItem(`${SAVE_KEY}-bow`));
+    this.heroKind = this.bow.equipped ? 'archer' : 'assassin';
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
     const statsRaw = window.localStorage.getItem(`${SAVE_KEY}-stats`);
     this.stats = loadStats(statsRaw);
-    this.state.gold += talentGoldRefund(statsRaw, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`));
+    this.state.gold += talentGoldRefund(statsRaw, window.localStorage.getItem(`${SAVE_KEY}-talents2-assassin`));
     this.stunReadyAt = 0; this.setMisses = Number(window.localStorage.getItem(`${SAVE_KEY}-set-misses`)) || 0;
     this.rushUntil = 0; this.secondWindAt = 0; this.splashing = false;
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
@@ -1570,7 +1575,7 @@ export class StepAScene extends Phaser.Scene {
     this.parryReadyAt = now + PARRY_COOLDOWN_MS;
     this.animMachine.until = 0;
     requestAnim(this.animMachine, { state: 'attack', until: now + PARRY_ANIM_MS }, now);
-    this.heroSprite.play('assassin-parry', false);
+    this.heroSprite.play(`${this.heroKind}-parry`, false);
     this.heroSprite.setFlipX(this.facing < 0);
     sfx('swing');
   }
@@ -1592,7 +1597,7 @@ export class StepAScene extends Phaser.Scene {
     this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: this.nameless() ? NAMELESS_SLASH_TINT : 0xffe9a8, scale: 1.6 });
     this.animMachine.until = 0;
     requestAnim(this.animMachine, { state: 'attack', until: this.time.now + PARRY_ANIM_MS / 2 }, this.time.now);
-    this.heroSprite.play('assassin-parry-hit', false);
+    this.heroSprite.play(`${this.heroKind}-parry-hit`, false);
     this.hitstop(true);
     sfx('bossHit');
     this.floating(this.heroX, this.heroY - 100, 'Atmušta! SMŪGIS', '#ffe9a8', 30, 1100);
@@ -1613,7 +1618,7 @@ export class StepAScene extends Phaser.Scene {
     this.animMachine.until = 0;
     requestAnim(this.animMachine, { state: 'attack', until: now + FINISHER_MS }, now);
     this.heroSprite.anims.stop();
-    this.heroSprite.setTexture('assassin-fin', 0).setFlipX(facing < 0);
+    this.heroSprite.setTexture(`${this.heroKind}-fin`, 0).setFlipX(facing < 0);
     sfx('dodge');
   }
 
@@ -1630,7 +1635,7 @@ export class StepAScene extends Phaser.Scene {
     const before = this.heroX;
     this.heroX = finisherX(move.fromX, move.toX, elapsed);
     this.heroY = groundAt(this.heroX);
-    this.heroSprite.setTexture('assassin-fin', finisherFrame(elapsed)).setFlipX(move.facing < 0);
+    this.heroSprite.setTexture(`${this.heroKind}-fin`, finisherFrame(elapsed)).setFlipX(move.facing < 0);
     if (this.heroX !== before) this.fx.play('smoke', this.heroX, this.heroY - 20, { scale: 0.6, tint: 0xd0203a, behind: true });
     if (!move.hit && elapsed >= FINISHER_HIT_MS) {
       move.hit = true;
@@ -2362,6 +2367,28 @@ export class StepAScene extends Phaser.Scene {
     this.guardOutline.setVisible(false);
   }
 
+  private buildSkillButtons(): void {
+    const skills = this.shadowBtn?.parentElement;
+    if (!skills) return;
+    for (const button of this.skillBtns) button.remove();
+    this.skillBtns.length = 0;
+    const skillIcons = {
+      assassin: ASSASSIN_ICON_FILES, archer: ARCHER_ICON_FILES, mage: MAGE_ICON_FILES,
+    }[this.heroKind].map((file) => `<img src="${file}" alt="" class="sa-skill-icon" />`);
+    SKILLS[this.heroKind].forEach((def, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'sa-skill';
+      button.setAttribute('aria-label', skillTooltip(def));
+      button.title = skillTooltip(def);
+      if (index === 0) button.classList.add('sa-skill-first');
+      button.innerHTML = `${skillIcons[index]}<span class="sa-skill-cd"></span><span class="sa-skill-lock">${ICONS.lock}<span class="sa-skill-lv">${def.unlockLevel} lygis</span></span>`;
+      button.addEventListener('pointerdown', (event) => { event.preventDefault(); this.useSkill(index); });
+      skills.append(button);
+      this.skillBtns.push(button);
+    });
+  }
+
   private buildUi(): void {
     const parent = document.querySelector<HTMLElement>('#app');
     if (!parent) throw new Error('Missing #app');
@@ -2433,27 +2460,13 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody = overlay.querySelector('.sa-sheet-body');
 
     const skills = overlay.querySelector<HTMLDivElement>('.sa-skills');
-    const skillIcons = {
-      assassin: ASSASSIN_ICON_FILES, archer: ARCHER_ICON_FILES, mage: MAGE_ICON_FILES,
-    }[this.heroKind].map((file) => `<img src="${file}" alt="" class="sa-skill-icon" />`);
     this.shadowBtn = document.createElement('button');
     this.shadowBtn.type = 'button';
     this.shadowBtn.className = 'sa-skill sa-shadow hidden';
     this.shadowBtn.addEventListener('pointerdown', (event) => { event.preventDefault(); this.useShadow(); });
     skills?.append(this.shadowBtn);
     this.refreshShadow();
-    SKILLS[this.heroKind].forEach((def, index) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'sa-skill';
-      button.setAttribute('aria-label', skillTooltip(def));
-      button.title = skillTooltip(def);
-      if (index === 0) button.classList.add('sa-skill-first');
-      button.innerHTML = `${skillIcons[index]}<span class="sa-skill-cd"></span><span class="sa-skill-lock">${ICONS.lock}<span class="sa-skill-lv">${def.unlockLevel} lygis</span></span>`;
-      button.addEventListener('pointerdown', (event) => { event.preventDefault(); this.useSkill(index); });
-      skills?.append(button);
-      this.skillBtns.push(button);
-    });
+    this.buildSkillButtons();
     overlay.querySelectorAll<HTMLButtonElement>('[data-hold]').forEach((button) => {
       const dir = button.dataset['hold'] ?? '';
       const on = (event: PointerEvent): void => {
@@ -2595,7 +2608,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private effects(): TalentEffects {
-    const talents = statEffects(this.stats);
+    const talents = statEffects(this.stats, this.heroKind === 'archer');
     const powers = powerEffects(this.letters);
     return {
       ...talents,
@@ -3043,7 +3056,7 @@ export class StepAScene extends Phaser.Scene {
     return itemIconHtml(itemIconFile('weapon', weapon?.tier ?? 1, this.heroKind, weapon?.name !== undefined, weapon?.id));
   }
   private className(): string {
-    return this.heroKind === 'archer' ? 'Archer' : this.heroKind === 'mage' ? 'Mage' : 'Assassin';
+    return this.heroKind === 'archer' ? 'Lankininkas' : this.heroKind === 'mage' ? 'Mage' : 'Assassin';
   }
   private openTab(tab: string): void {
     if (!this.sheet || !this.sheetBody) return;
@@ -3281,6 +3294,51 @@ export class StepAScene extends Phaser.Scene {
     return this.keeper.smith === 'Dulkan' && this.questStage < questStageOf('apverstas-miestas');
   }
 
+  private bowOfferHtml(): string {
+    if (this.keeper.smith !== 'Dulkan' || this.bow.owned) return '';
+    return `<div class="pn-selected pn-shop-row">
+      <span class="pn-sel-icon">${itemIconHtml('bow-1.png')}</span>
+      <span class="pn-sel-text"><b>Lankas</b><small>Antras ginklas su savais įgūdžiais. Žala auga nuo Vikrumo.<br>Keisti gali herojaus lange.</small></span>
+      <button type="button" class="pn-btn" data-act="buy-bow" ${this.state.gold < BOW_PRICE ? 'disabled' : ''}>${ICONS.coin} ${BOW_PRICE}</button></div>`;
+  }
+
+  private purchaseBow(): void {
+    const result = buyBow(this.bow, this.state.gold);
+    if (!result.ok) { this.toast(result.reason === 'gold' ? 'Neužtenka aukso' : 'Jau turi'); return; }
+    this.state.gold = result.gold;
+    this.bow = { owned: true, equipped: false };
+    this.setWeaponStyle(true);
+    sfx('coin');
+    this.toast('Nusipirkai lanką');
+    this.renderSmithPanel();
+  }
+
+  private weaponStyleHtml(): string {
+    if (!this.bow.owned) return '';
+    const choice = (style: 'katana' | 'bow', label: string): string => {
+      const active = this.bow.equipped === (style === 'bow');
+      return `<button type="button" class="pn-btn${active ? ' active' : ''}" data-style="${style}" aria-pressed="${active}" ${active || this.panelInCombat ? 'disabled' : ''}>${label}</button>`;
+    };
+    return `<div class="pn-weapon-style">${choice('katana', 'Katana')}${choice('bow', 'Lankas')}</div>${this.panelInCombat ? '<p class="pn-shop-note">Kovoje ginklo pakeisti negali.</p>' : ''}`;
+  }
+
+  private setWeaponStyle(equipped: boolean): void {
+    if (!this.bow.owned) return;
+    this.bow = { owned: true, equipped };
+    window.localStorage.setItem(`${SAVE_KEY}-bow`, bowRaw(this.bow));
+    this.heroKind = equipped ? 'archer' : 'assassin';
+    this.charge = idleCharge();
+    this.comboStep = 0;
+    this.animMachine.until = 0;
+    this.heroSprite.setOrigin(...heroOrigin(this.heroKind)).play(`${this.heroKind}-idle`);
+    this.overlay?.classList.remove('hero-assassin', 'hero-archer');
+    this.overlay?.classList.add(`hero-${this.heroKind}`);
+    this.buildSkillButtons();
+    this.hp = Math.min(this.hp, this.heroMaxHp());
+    this.save();
+    this.refreshUi();
+  }
+
   private renderSmithPanel(): void {
     if (!this.sheetBody) return;
     const maxTier = this.smithMaxTier();
@@ -3324,6 +3382,7 @@ export class StepAScene extends Phaser.Scene {
       <div class="pn-title-row"><h2>${ICONS.pickaxe} ${this.keeper.smith} kalvė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold} · ${ICONS.crystal} ${this.oreCount}</span></div>
       ${this.smithSellsElixirs() ? '<button type="button" class="pn-btn pn-respec" data-act="elixirs">Gyvybės eliksyrai</button>' : ''}
+      ${this.bowOfferHtml()}
       ${this.forgeHtml()}
       <h2 class="pn-shop-head">Už auksą</h2>
       <p class="pn-shop-note">Nauji daiktai atsiranda keliant lygį.${maxTier < 5 ? ' Epinių už auksą nėra – juos kala tik iš bosų trofėjų.' : ''}</p>
@@ -3331,6 +3390,7 @@ export class StepAScene extends Phaser.Scene {
       <h2 class="pn-shop-head">Tobulinimas iki +${GEAR_MAX_UPGRADE}</h2>
       ${upgradeRows || '<p>Užsidėk daiktą, tada galėsi jį tobulinti.</p>'}`;
     this.bindForge();
+    this.sheetBody.querySelector('[data-act="buy-bow"]')?.addEventListener('click', () => this.purchaseBow());
     this.sheetBody.querySelector('[data-act="elixirs"]')?.addEventListener('click', () => {
       this.keeper.elixirs = this.keeper.smith; sfx('click'); this.renderZivethPanel(); this.showPanel('ziveth');
     });
@@ -3609,6 +3669,7 @@ export class StepAScene extends Phaser.Scene {
         <span class="pn-hero-level">Lygis ${this.state.level}</span>
         <span class="pn-xpbar"><span style="width:${xpPct}%"></span></span></div>
       <div class="pn-power"><span>⚔ Kovos galia</span><b>${this.heroPower()}</b></div>
+      ${this.weaponStyleHtml()}
       ${this.setHtml()}
       ${this.letters.kept ? `<p class="pn-shop-note">Liko iš Veitar: ${POWERS.find((power) => power.id === this.letters.kept)?.half ?? ''}</p>` : ''}
       ${this.letters.sold.length > 0 ? `<p class="pn-shop-note">Veitar galios: ${POWERS.filter((power) => this.letters.sold.includes(power.id)).map((power) => power.effect).join(' · ')}</p>` : ''}
@@ -3631,6 +3692,11 @@ export class StepAScene extends Phaser.Scene {
       <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, 2 savybių taškai</p>
       <div class="pn-selected">${detail}</div>`;
     this.bindHeroTabs();
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((button) =>
+      button.addEventListener('click', () => {
+        this.setWeaponStyle(button.dataset['style'] === 'bow');
+        this.renderHeroPanel();
+      }));
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-skill-desc]').forEach((button) =>
       button.addEventListener('click', () => {
         const def = SKILLS[this.heroKind][Number(button.dataset['skillDesc'])];
@@ -4165,7 +4231,7 @@ export class StepAScene extends Phaser.Scene {
     requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
     if (this.heroKind === 'archer' && drawnMs >= BOW_DRAW_MS) this.releaseBow();
     else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
-    else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
+    else this.heroSprite.play({ key: this.heroKind === 'archer' ? BOW_SWING_ANIMS[combo] ?? 'archer-attack' : `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
     if (this.heroKind === 'assassin') this.heroLunge(6);
   }
@@ -4376,7 +4442,11 @@ export class StepAScene extends Phaser.Scene {
       const fx = this.effects();
       const crit = Math.random() < this.heroCritChance();
       let amount = Math.round(this.heroDamage() * (crit ? 1.7 + fx.critDamagePct : 1));
-      if (this.heroKind === 'archer') this.shootArrow(enemy, Math.round(amount * chargedShotMultiplier(heldMs)), crit || heldMs >= ARCHER_CHARGE_MS, heldMs);
+      if (this.heroKind === 'archer') {
+        this.comboStep = nextComboStep(this.comboStep, this.comboAt, now);
+        this.comboAt = now;
+        this.shootArrow(enemy, Math.round(amount * chargedShotMultiplier(heldMs)), crit || heldMs >= ARCHER_CHARGE_MS, heldMs);
+      }
       else if (this.heroKind === 'mage') this.castSpell(enemy, amount, crit);
       else {
         // Assassin: three-stab combo, third hit 150%.
@@ -4498,7 +4568,6 @@ export class StepAScene extends Phaser.Scene {
     const charged = heldMs >= ARCHER_CHARGE_MS;
     this.time.delayedCall(Math.max(0, BOW_DRAW_MS - heldMs), () => {
       if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
-      if (heldMs < BOW_DRAW_MS) this.releaseBow();
       const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 33 };
       const dist = Math.abs(enemy.x - from.x);
       this.fx.fly(charged ? 'arrow-gold' : 'arrow', from, () => this.bodyOf(enemy), {
@@ -6020,11 +6089,11 @@ export class StepAScene extends Phaser.Scene {
       { moving: move !== 0, grounded: this.grounded, dead: this.animMachine.state === 'death' }, time);
     if (animState === 'jump') {
       this.heroSprite.stop();
-      if (this.heroKind === 'assassin') this.heroSprite.setTexture('assassin-jump', assassinJumpFrame(this.vy, this.flipUntil - time));
+      if (this.heroKind !== 'mage') this.heroSprite.setTexture(`${this.heroKind}-jump`, assassinJumpFrame(this.vy, this.flipUntil - time));
       else this.heroSprite.setTexture(`${this.heroKind}-run`, jumpFrame(this.vy, this.heroKind));
-    } else if (this.heroKind === 'assassin' && time < this.dodgeUntil && (animState === 'run' || animState === 'idle')) {
+    } else if (this.heroKind !== 'mage' && time < this.dodgeUntil && (animState === 'run' || animState === 'idle')) {
       this.heroSprite.stop();
-      this.heroSprite.setTexture('assassin-roll', rollFrame(this.dodgeUntil - time, DODGE_MS));
+      this.heroSprite.setTexture(`${this.heroKind}-roll`, rollFrame(this.dodgeUntil - time, DODGE_MS));
     } else if (this.aiming && (animState === 'run' || animState === 'idle')) {
       this.showAim();
     } else if (animState === 'run' || animState === 'idle') {

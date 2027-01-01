@@ -10,7 +10,7 @@ export const HERO_ORIGIN_Y = 66 / 72;
 export const ASSASSIN_FRAME_W = 192;
 export const ASSASSIN_FRAME_H = 128;
 export const heroOrigin = (kind: HeroKind): readonly [number, number] =>
-  kind === 'assassin' ? [0.5, 120 / ASSASSIN_FRAME_H] : [HERO_ORIGIN_X, HERO_ORIGIN_Y];
+  kind !== 'mage' ? [0.5, 120 / ASSASSIN_FRAME_H] : [HERO_ORIGIN_X, HERO_ORIGIN_Y];
 export const HERO_KEY = 'assassin-idle';
 export const HERO_SCALE = 2;
 export const HERO_TINT = 0xffffff;
@@ -21,11 +21,6 @@ export const CLASS_TINT: Readonly<Record<'assassin' | 'mage' | 'archer', number>
 };
 
 const STRIPS: readonly (readonly [string, string])[] = [
-  ['archer-idle', 'archer_idle.png'],
-  ['archer-run', 'archer_run.png'],
-  ['archer-attack', 'archer_attack.png'],
-  ['archer-release', 'archer_release.png'],
-  ['archer-draw', 'archer_draw.png'],
   ['mage-idle', 'mage_idle.png'],
   ['mage-run', 'mage_run.png'],
   ['mage-attack', 'mage_attack.png'],
@@ -41,6 +36,9 @@ interface PaintedSheet {
 
 const samurai = (key: string, file: string): PaintedSheet =>
   ({ key, light: `assets/heroes/${file}.png`, dark: `assets/heroes/${file}_dark.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
+const bow = (name: string): PaintedSheet => ({ key: `archer-${name}`, light: `assets/heroes/bow_${name}.png`, dark: `assets/heroes/bow_${name}.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
+const bowCast = (kind: 'piercing-arrow' | 'arrow-rain' | 'explosive-arrow'): PaintedSheet =>
+  ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
 const cast = (kind: 'shadow-dash' | 'dagger-fan' | 'death-dance'): PaintedSheet =>
   ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}_dark.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: SKILL_SPRITE_FRAME_H });
 
@@ -58,6 +56,10 @@ const PAINTED: readonly PaintedSheet[] = [
   cast('shadow-dash'),
   cast('dagger-fan'),
   cast('death-dance'),
+  ...['idle', 'run', 'attack', 'roll', 'jump', 'charge', 'atk2', 'atk3', 'parry', 'fin'].map(bow),
+  bowCast('piercing-arrow'),
+  bowCast('arrow-rain'),
+  bowCast('explosive-arrow'),
 ];
 
 export const isPaintedKey = (key: string): boolean => PAINTED.some((sheet) => sheet.key === key);
@@ -125,7 +127,6 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     { key: 'archer-idle', sheet: 'archer-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'archer-run', sheet: 'archer-run', frames: 6, frameRate: 12, repeat: -1 },
     { key: 'archer-attack', sheet: 'archer-attack', frames: 6, frameRate: 16, repeat: 0 },
-    { key: 'archer-release', sheet: 'archer-release', frames: 3, frameRate: 14, repeat: 0 },
     { key: 'mage-idle', sheet: 'mage-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'mage-run', sheet: 'mage-run', frames: 6, frameRate: 12, repeat: -1 },
     { key: 'mage-attack', sheet: 'mage-attack', frames: 6, frameRate: 16, repeat: 0 },
@@ -146,9 +147,12 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     }
   }
   const held: readonly { key: string; sheet: string; frames: number[]; frameRate: number; repeat: number }[] = [
-    { key: 'archer-draw', sheet: 'archer-draw', frames: [0, 1, 2], frameRate: 12, repeat: 0 },
-    { key: 'archer-hold', sheet: 'archer-draw', frames: [2, 3], frameRate: 9, repeat: -1 },
-    { key: 'archer-ready', sheet: 'archer-draw', frames: [4, 5], frameRate: 9, repeat: -1 },
+    { key: 'archer-draw', sheet: 'archer-charge', frames: [0, 1], frameRate: 10, repeat: 0 },
+    { key: 'archer-hold', sheet: 'archer-charge', frames: [1, 2], frameRate: 9, repeat: -1 },
+    { key: 'archer-ready', sheet: 'archer-charge', frames: [3, 4], frameRate: 9, repeat: -1 },
+    { key: 'archer-release', sheet: 'archer-charge', frames: [5, 6], frameRate: 10, repeat: 0 },
+    { key: 'archer-atk2', sheet: 'archer-atk2', frames: [0, 1, 2, 3, 4, 5], frameRate: 16, repeat: 0 },
+    { key: 'archer-atk3', sheet: 'archer-atk3', frames: [0, 1, 2, 3, 4, 5], frameRate: 16, repeat: 0 },
     { key: 'mage-draw', sheet: 'mage-attack', frames: [0, 1, 2], frameRate: 10, repeat: 0 },
     { key: 'mage-ready', sheet: 'mage-attack', frames: [3, 4, 5], frameRate: 10, repeat: -1 },
     { key: 'assassin-draw', sheet: 'assassin-charge', frames: [0, 1], frameRate: 8, repeat: 0 },
@@ -163,11 +167,14 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
       });
     }
   }
-  if (!scene.anims.exists('assassin-parry-hit')) scene.anims.create({ key: 'assassin-parry-hit', frames: scene.anims.generateFrameNumbers('assassin-parry', { start: 3, end: 4 }), duration: PARRY_ANIM_MS / 2, repeat: 0 });
+  for (const kind of ['assassin', 'archer'] as const) {
+    if (!scene.anims.exists(`${kind}-parry-hit`)) scene.anims.create({ key: `${kind}-parry-hit`, frames: scene.anims.generateFrameNumbers(`${kind}-parry`, { start: 3, end: 4 }), duration: PARRY_ANIM_MS / 2, repeat: 0 });
+  }
+  if (!scene.anims.exists('archer-parry')) scene.anims.create({ key: 'archer-parry', frames: scene.anims.generateFrameNumbers('archer-parry', { start: 0, end: 4 }), duration: PARRY_ANIM_MS, repeat: 0 });
   for (const kind of ['assassin', 'archer', 'mage'] as const) {
     const key = `${kind}-jump`;
     if (!scene.anims.exists(key)) {
-      scene.anims.create({ key, frames: [kind === 'assassin' ? { key: 'assassin-jump', frame: 2 } : { key: `${kind}-run`, frame: kind === 'archer' ? 3 : 1 }], frameRate: 1, repeat: 0 });
+      scene.anims.create({ key, frames: [kind === 'mage' ? { key: 'mage-run', frame: 1 } : { key: `${kind}-jump`, frame: 2 }], frameRate: 1, repeat: 0 });
     }
   }
 };

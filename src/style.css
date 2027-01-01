@@ -915,3 +915,20 @@ button .sa-pixel-icon {
   image-rendering: pixelated;
   pointer-events: none;
 }
+
+.pn-weapon-style {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.pn-weapon-style .pn-btn.active {
+  border-color: #F2BF4C;
+  color: #F2BF4C;
+  opacity: 1;
+}
+
+.pn-hero-sprite.hero-sprite-archer { transform: scale(260%); }
+.shadow-hero .pn-hero-sprite.hero-sprite-archer { filter: brightness(.08); }
+body.shadow-hero .hero-archer .sa-portrait::before { background-image: url("heroes/archer_idle.png"); }

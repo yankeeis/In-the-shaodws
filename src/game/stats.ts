@@ -11,7 +11,7 @@ export interface StatDef {
 
 export const STATS: readonly StatDef[] = [
   { id: 'strength', name: 'Jėga', desc: '+2 katanos žala ir +1,5 % katanos įgūdžių žala' },
-  { id: 'agility', name: 'Vikrumas', desc: '+0,5 % kritinio šanso, +0,6 % atakos ir +0,4 % bėgimo greičio' },
+  { id: 'agility', name: 'Vikrumas', desc: '+2 lanko žala, +1,5 % lanko įgūdžių žala, +0,5 % kritinio šanso, +0,6 % atakos ir +0,4 % bėgimo greičio' },
   { id: 'mind', name: 'Protas', desc: 'Įgūdžiai atsikrauna 0,6 % greičiau. Vėliau stiprins magiją' },
   { id: 'endurance', name: 'Ištvermė', desc: '+10 gyvybių, +0,5 šarvo, gyvybės pačios atsistato' },
 ];
@@ -53,10 +53,10 @@ export const addStatPoint = (stats: StatState, id: StatId, level: number): boole
   return true;
 };
 
-export const statEffects = (stats: StatState): TalentEffects => ({
+export const statEffects = (stats: StatState, bow = false): TalentEffects => ({
   ...emptyTalentEffects(),
-  damageFlat: stats.strength * 2,
-  skillDamagePct: stats.strength * 0.015,
+  damageFlat: (bow ? stats.agility : stats.strength) * 2,
+  skillDamagePct: (bow ? stats.agility : stats.strength) * 0.015,
   critChance: Math.min(0.5, stats.agility * 0.005),
   attackSpeedPct: Math.min(0.4, stats.agility * 0.006),
   moveSpeedPct: Math.min(0.25, stats.agility * 0.004),
