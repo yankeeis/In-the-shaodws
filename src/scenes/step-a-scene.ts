@@ -65,6 +65,9 @@ import type { MainBossKind } from '../game/boss-encounters';
 import { GATE_CALM_MS, gateEdgeX, gateInReach, gateSide, spotBeforeGate, BOSS_INTRO_TIMING, arenaCameraX, arenaCrossingSide, arenaEntryX, arenaReturnX, bossArenaContent, bossGraveVisible, bossHeroSeparationX, bossLocationAtX, bossTriggerX, clampMobOutOfBossLocations, sameBossSide, bossVisibleInWorld, clampArenaHeroX, insideArena } from '../game/boss-arena';
 import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
+import { PATH_BOSS, loadPath } from '../game/hero-path';
+import type { HeroPath } from '../game/hero-path';
+import { showPathChoice } from '../ui/path-choice';
 import { namedGreeting } from '../data/chapter-one';
 import { POWERS, REST_OF_NAME_GOLD, giveRest, keepPower, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
 import type { LetterState, PowerId } from '../game/name-letters';
@@ -372,6 +375,7 @@ export class StepAScene extends Phaser.Scene {
   private zoneId = '';
   private swallowedUntil = 0;
   private heroName = '';
+  private path: HeroPath | null = null;
   private letters: LetterState = emptyLetters();
   private veitarOutline: RareOutline | null = null;
   private veitarStep: VeitarStep = 'none';
@@ -488,6 +492,7 @@ export class StepAScene extends Phaser.Scene {
     try { const v: unknown = JSON.parse(window.localStorage.getItem(`${SAVE_KEY}-secrets`) ?? '[]'); this.visitedSecrets = Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { this.visitedSecrets = []; }
     this.heroName = loadHeroName(window.localStorage.getItem(`${SAVE_KEY}-hero-name`));
     this.letters = parseLetters(window.localStorage.getItem(`${SAVE_KEY}-letters`));
+    this.path = loadPath(window.localStorage.getItem(`${SAVE_KEY}-path`), this.defeatedBosses);
     this.veitarOutline = null;
     this.veitarStep = startVeitarQuest(parseVeitarStep(window.localStorage.getItem(`${SAVE_KEY}-veitar`)), letterCost(this.heroName, this.letters).nameless);
     this.trail = null; this.night = null; this.foundHeard = false;
@@ -1112,6 +1117,7 @@ export class StepAScene extends Phaser.Scene {
         this.locationId = '';
         this.positionWorld();
         this.save(); this.refreshUi();
+        if (kind === PATH_BOSS && this.path === null) this.openPathChoice();
       });
     };
     this.time.delayedCall(1700, leave);
@@ -2627,6 +2633,18 @@ export class StepAScene extends Phaser.Scene {
     return this.questStage === NAME_STAGE || (this.questStage > NAME_STAGE && !this.heroName);
   }
 
+  private openPathChoice(): void {
+    if (!this.overlay) return;
+    this.auto = false;
+    this.clearControls();
+    this.transitioning = true;
+    showPathChoice(this.overlay, (path) => {
+      this.path = path;
+      this.transitioning = false;
+      this.save(); this.refreshUi();
+    });
+  }
+
   private openChapterEnd(): void {
     if (!this.overlay) return;
     this.auto = false;
@@ -3788,6 +3806,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts })],
       [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
       [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
+      [`${SAVE_KEY}-path`, this.path ?? ''],
       [`${SAVE_KEY}-trophies`, JSON.stringify(this.trophies)],
       [`${SAVE_KEY}-set-misses`, String(this.setMisses)],
       [`${SAVE_KEY}-boss-rewards`, JSON.stringify(this.claimedBossRewards)],
@@ -3869,7 +3888,8 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private refreshUi(): void {
-    paintHero(this, this.nameless());
+    paintHero(this, this.nameless(), this.path === null);
+    document.body.classList.toggle('shadow-hero', this.path === null);
     const stats = heroStats(this.state.level, this.heroKind);
     this.updateHpBar();
     if (this.xpFill) this.xpFill.style.width = `${Phaser.Math.Clamp(this.state.xp / stats.xpNeeded, 0, 1) * 100}%`;

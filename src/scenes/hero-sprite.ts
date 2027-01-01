@@ -63,10 +63,31 @@ const PAINTED: readonly PaintedSheet[] = [
 export const isPaintedKey = (key: string): boolean => PAINTED.some((sheet) => sheet.key === key);
 
 let darkEffects = false;
+let shadowBody = false;
 
-export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects): void => {
-  const changed = dark !== darkEffects;
+const shade = (context: CanvasRenderingContext2D, width: number, height: number): void => {
+  const image = context.getImageData(0, 0, width, height);
+  const source = new Uint8ClampedArray(image.data);
+  const alphaAt = (x: number, y: number): number => x < 0 || y < 0 || x >= width || y >= height ? 0 : source[(y * width + x) * 4 + 3] ?? 0;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = (y * width + x) * 4;
+      if (alphaAt(x, y) === 0) continue;
+      const r = source[at] ?? 0;
+      const g = source[at + 1] ?? 0;
+      const b = source[at + 2] ?? 0;
+      if ((r > 140 && g < 80 && b < 80) || Math.min(r, g, b) > 150) continue;
+      const rim = alphaAt(x - 1, y) === 0 || alphaAt(x + 1, y) === 0 || alphaAt(x, y - 1) === 0;
+      image.data.set(rim ? [38, 54, 92] : [7, 7, 13], at);
+    }
+  }
+  context.putImageData(image, 0, 0);
+};
+
+export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects, shadow: boolean = shadowBody): void => {
+  const changed = dark !== darkEffects || shadow !== shadowBody;
   darkEffects = dark;
+  shadowBody = shadow;
   for (const sheet of PAINTED) {
     const existed = scene.textures.exists(sheet.key);
     if (existed && !changed) continue;
@@ -80,6 +101,7 @@ export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects): voi
     }
     found.context.clearRect(0, 0, source.width, source.height);
     found.context.drawImage(source, 0, 0);
+    if (shadow) shade(found.context, source.width, source.height);
     found.refresh();
   }
 };

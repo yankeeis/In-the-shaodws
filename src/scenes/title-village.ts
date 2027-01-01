@@ -2,7 +2,6 @@ import Phaser from 'phaser';
 import { buildControlsGuide } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { createPlayer, emptyKillsByType, ensureClassWeapon } from '../game/logic';
-import type { HeroClass } from '../game/logic';
 import { forgetSession, loadSession, replacePlayer, saveSession } from '../game/session';
 import { RECIPES, makeGear } from '../game/items';
 import { availableQuest, canCraft, pinnedMissing, readyQuest } from '../game/progression';
@@ -12,8 +11,6 @@ import { TravelMapUi } from '../ui/travel-map';
 import type { TravelNodeId } from '../game/zones';
 import type { VillagePanelKind } from '../ui/village-panels';
 import { lt } from '../locale/lt';
-import { SKILLS } from '../game/skills';
-import { skillIconHtml } from '../game/skill-sprites';
 import { setMood, sfx } from '../audio/sound';
 import { loadSettings, updateSettings } from '../game/settings';
 import { clearGameSave, gameSaveKeys, resetGameSave, writeSaveEntries } from '../game/reset';
@@ -22,12 +19,16 @@ import { pushCloudSave } from '../game/cloud-save';
 import { backupCurrent, hasProgress, readBackup, restoreSave, snapshotSave } from '../game/save-sync';
 import { buildChapters } from '../ui/chapters';
 import { showIntro } from '../ui/intro';
+import { menuArtHtml } from '../ui/menu-art';
+import { loadPath } from '../game/hero-path';
+import { parseDefeatedBosses } from '../game/locations';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
 import { CLASS_TINT, HERO_SCALE, loadHero, makeHeroAnims, makeHeroSprite } from './hero-sprite';
 import { nearestTalkNpc } from '../game/dialogue';
 
 const FONT = '"Jersey 10", sans-serif';
 const VILLAGE_WIDTH = 1700;
+const SAVE_KEY = 'in-the-shadows-step-a-v1';
 
 const loadSheet = (scene: Phaser.Scene, key: string): void => {
   if (scene.textures.exists(key)) return;
@@ -58,7 +59,6 @@ const makeAnim = (scene: Phaser.Scene, sheetKey: string, name: string): void => 
 
 export class TitleScene extends Phaser.Scene {
   private overlay: HTMLDivElement | null = null;
-  private frameTimer = 0;
 
   constructor() {
     super('title');
@@ -145,29 +145,14 @@ export class TitleScene extends Phaser.Scene {
     const hasSave = gameSaveKeys(window.localStorage).length > 0;
     const overlay = document.createElement('div');
     overlay.className = 'start-menu';
-    const card = (heroClass: HeroClass, name: string, desc: string, stats: readonly number[]): string => `
-      <button type="button" class="hero-card hero-card-${heroClass}${player.heroClass === heroClass ? ' selected' : ''}" data-class="${heroClass}" ${heroClass === 'assassin' ? '' : 'disabled'}>
-        <span class="card-diamond"></span>
-        <b>${name}</b>
-        <span class="pedestal"><span class="pedestal-glow"></span><span class="hero-card-img" role="img" aria-label="${name}" style="background-image:url(assets/heroes/${heroClass}_idle.png)"></span></span>
-        <span class="skill-icons">${SKILLS[heroClass].map((def, i) => skillIconHtml(heroClass, i, def)).join('')}</span>
-        <span class="card-stats">
-          <span>${lt.statPower}<i><em style="width:${stats[0]}%"></em></i></span>
-          <span>${lt.statSpeed}<i><em style="width:${stats[1]}%"></em></i></span>
-          <span>${lt.statHealth}<i><em style="width:${stats[2]}%"></em></i></span>
-        </span>
-        <small>${heroClass === 'assassin' ? desc : 'Netrukus'}</small>
-      </button>`;
+    const defeated = parseDefeatedBosses(window.localStorage.getItem(`${SAVE_KEY}-bosses`), Number(window.localStorage.getItem(`${SAVE_KEY}-quest`) ?? 0) || 0);
+    const path = loadPath(window.localStorage.getItem(`${SAVE_KEY}-path`), hasSave ? defeated : []);
+    const hero = path === null ? 'shadow' : window.localStorage.getItem(`${SAVE_KEY}-revealed`) === '1' ? 'samurai' : 'reveal';
+    if (hero === 'reveal') window.localStorage.setItem(`${SAVE_KEY}-revealed`, '1');
+    document.body.classList.toggle('shadow-hero', path === null);
     overlay.innerHTML = `
-      <div class="menu-scene" aria-hidden="true"></div>
+      ${menuArtHtml(hero, lt.title)}
       <div class="menu-content">
-        <div class="menu-top" role="img" aria-label="${lt.title} — ${lt.chooseHero}"></div>
-        <div class="hero-select">
-          ${card('assassin', lt.classAssassin, lt.classAssassinDesc, [72, 92, 58])}
-          ${card('mage', lt.classMage, lt.classMageDesc, [95, 55, 48])}
-          ${card('archer', lt.classArcher, lt.classArcherDesc, [78, 80, 55])}
-        </div>
-        <div class="class-note"></div>
         <button type="button" class="btn-play"><span>${lt.playPlaque}</span></button>
         ${hasSave ? `<button type="button" class="btn-continue">${lt.continueFight}</button>` : ''}
         <div class="menu-extra"><button type="button" class="btn-chapters">Skyriai</button>
@@ -186,41 +171,6 @@ export class TitleScene extends Phaser.Scene {
       </div></div>`;
     parent.append(overlay);
     this.overlay = overlay;
-    const note = overlay.querySelector<HTMLDivElement>('.class-note');
-    const updateNote = (): void => {
-      if (note) note.textContent = player.heroClass === 'assassin' ? lt.classSwordNote : player.heroClass === 'archer' ? lt.classArcherNote : lt.classMageNote;
-    };
-    updateNote();
-    // Tap a skill icon: show its short description under the cards without
-    // changing the selected class (title tooltip covers desktop hover).
-    overlay.querySelectorAll<HTMLElement>('.skill-icons i[data-skill-index]').forEach((icon) => {
-      icon.addEventListener('click', (event) => {
-        event.stopPropagation();
-        const heroClass = icon.dataset['skillClass'];
-        const index = Number(icon.dataset['skillIndex']);
-        if (heroClass !== 'assassin' && heroClass !== 'mage' && heroClass !== 'archer') return;
-        const def = SKILLS[heroClass][index];
-        if (!def || !note) return;
-        sfx('click');
-        overlay.querySelectorAll('.skill-icons i').forEach((entry) => entry.classList.toggle('skill-icon-active', entry === icon));
-        note.classList.add('skill-desc');
-        note.textContent = `${def.name} (nuo lygio ${def.unlockLevel}): ${def.description}`;
-      });
-    });
-    overlay.querySelectorAll<HTMLButtonElement>('.hero-card').forEach((button) => {
-      button.addEventListener('click', () => {
-        const heroClass = button.dataset['class'];
-        if (heroClass !== 'assassin' && heroClass !== 'mage' && heroClass !== 'archer') return;
-        sfx('click');
-        player.heroClass = heroClass;
-        ensureClassWeapon(player);
-        saveSession();
-        overlay.querySelectorAll('.hero-card').forEach((entry) => entry.classList.toggle('selected', entry === button));
-        overlay.querySelectorAll('.skill-icons i').forEach((entry) => entry.classList.remove('skill-icon-active'));
-        note?.classList.remove('skill-desc');
-        updateNote();
-      });
-    });
     overlay.querySelector<HTMLButtonElement>('.btn-play')?.addEventListener('click', () => {
       sfx('door');
       ensureClassWeapon(player);
@@ -435,16 +385,7 @@ export class TitleScene extends Phaser.Scene {
         }
       });
     });
-    let frame = 0;
-    this.frameTimer = window.setInterval(() => {
-      if (loadSettings().reducedMotion) return;
-      frame = (frame + 1) % 6;
-      overlay.querySelectorAll<HTMLElement>('.hero-card-img').forEach((image) => {
-        image.style.backgroundPosition = `${-frame * 112}px 0`;
-      });
-    }, 140);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      window.clearInterval(this.frameTimer);
       overlay.remove();
     });
   }
