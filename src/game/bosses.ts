@@ -34,21 +34,22 @@ export const ORUNASH_CHARGE_MS = 1100;
 export const ORUNASH_CHARGE_SPEED = 430;
 export const ORUNASH_WAVE_TELEGRAPH_MS = 760;
 export const ORUNASH_WAVE_SPEED = 240;
-export const ORUNASH_GORE_TELEGRAPH_MS = 720;
-export const ORUNASH_GORE_REACH = 150;
-export const ORUNASH_APPROACH_MS = 1700;
+export const ORUNASH_FIRE_TELEGRAPH_MS = 900;
+export const ORUNASH_EMBER_COUNT = 3;
+export const ORUNASH_EMBER_GAP_MS = 340;
+export const ORUNASH_EMBER_SPEED = 300;
 export const ORUNASH_TIRED_MS = 2400;
 export const ORUNASH_TIRED_DAMAGE_MULT = 1.8;
 export const ORUNASH_GUARD_DAMAGE_MULT = 0.5;
 
-export type OrunashMove = 'charge' | 'wave' | 'gore';
+export type OrunashMove = 'charge' | 'wave' | 'fire';
 const PATTERN: Readonly<Record<1 | 2, readonly OrunashMove[]>> = {
-  1: ['charge', 'wave', 'gore'],
-  2: ['charge', 'charge', 'wave', 'wave', 'gore'],
+  1: ['charge', 'wave', 'fire'],
+  2: ['charge', 'charge', 'wave', 'wave', 'fire'],
 };
 export const orunashMove = (phase: 1 | 2, step: number): OrunashMove => PATTERN[phase][step % PATTERN[phase].length] ?? 'charge';
 export const orunashPace = (phase: 1 | 2): number => (phase === 2 ? 0.82 : 1);
-export const ORUNASH_HINTS: Readonly<Record<OrunashMove, string>> = { charge: 'Išsisuk!', wave: 'Pašok!', gore: 'Atsitrauk!' };
+export const ORUNASH_HINTS: Readonly<Record<OrunashMove, string>> = { charge: 'Išsisuk!', wave: 'Pašok!', fire: 'Atmušk!' };
 export const ORUNASH_LINES = {
   start: '„Grįžai. Tik be šešėlio.“',
   dark: '„Kai paskutinį kartą degė šie žibintai, tu dar buvai žmogus.“',

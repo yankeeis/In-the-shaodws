@@ -19,8 +19,8 @@ describe('Shoketh bosses', () => {
   it('Orunash phase 2 starts at 50% HP: lanterns out, faster charge', () => {
     expect(orunashPhase(501, 1000)).toBe(1);
     expect(orunashPhase(500, 1000)).toBe(2);
-    expect([0, 1, 2, 3].map((step) => orunashMove(1, step))).toEqual(['charge', 'wave', 'gore', 'charge']);
-    expect([0, 1, 2, 3, 4].map((step) => orunashMove(2, step))).toEqual(['charge', 'charge', 'wave', 'wave', 'gore']);
+    expect([0, 1, 2, 3].map((step) => orunashMove(1, step))).toEqual(['charge', 'wave', 'fire', 'charge']);
+    expect([0, 1, 2, 3, 4].map((step) => orunashMove(2, step))).toEqual(['charge', 'charge', 'wave', 'wave', 'fire']);
     expect(orunashChargeSpeed(2)).toBeGreaterThan(orunashChargeSpeed(1));
   });
 });

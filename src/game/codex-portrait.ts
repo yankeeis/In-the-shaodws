@@ -8,7 +8,7 @@ export function codexPortrait(kind: EnemyKind): { file: string; sheetW: number; 
   const frames = kind === 'shovei' ? 4 : 6;
   const geo = kind === 'shovei' ? { frameW: 384, frameH: 272, cx: 192, feet: 258 }
     : kind === 'morvena' ? { frameW: 192, frameH: 208, cx: 96, feet: 180 }
-    : kind === 'orunash' ? { frameW: 224, frameH: 168, cx: 104, feet: 156 }
+    : kind === 'orunash' ? { frameW: 336, frameH: 232, cx: 150, feet: 220 }
     : kind === 'kethtar' ? { frameW: 144, frameH: 112, cx: 64, feet: 104 }
     : boss ? { frameW: 192, frameH: 160, cx: 96, feet: 150 }
     : { frameW: 112, frameH: 96, cx: 48, feet: 90 };

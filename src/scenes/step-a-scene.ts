@@ -68,7 +68,7 @@ import { STATS, STAT_POINTS_PER_LEVEL, addStatPoint, emptyStats, freeStatPoints,
 import type { StatState } from '../game/stats';
 import type { TalentEffects } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip } from '../game/skill-sprites';
-import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_EMBER_COUNT, ORUNASH_EMBER_GAP_MS, ORUNASH_EMBER_SPEED, ORUNASH_FIRE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
 import { KETHTAR_AXE_RANGE, KETHTAR_AXE_SPEED, KETHTAR_LONG_STUN_MS, KETHTAR_MOVES, KETHTAR_MOVES_BEFORE_TIRED, KETHTAR_PARRIES_FOR_LONG_STUN, KETHTAR_SLAM_JUMP_PX, KETHTAR_SLAM_REACH, KETHTAR_TEST_ENDLESS_HP, KETHTAR_TIRED_MS, KETHTAR_PHASE2_MOVES_BEFORE_TIRED, KETHTAR_PHASE2_SPEED, kethtarFeint, kethtarFrame, kethtarHold, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame, type KethtarMove } from '../game/kethtar';
 import { SHOKETH_PLATFORMS, buildPlatforms, floorAt, sameLevel, parseOpenedChests, type Platform } from '../game/platforms';
 import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
@@ -118,7 +118,7 @@ const HOUSE_WINDOWS = {
 } as const;
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
-  kind === 'shovei' ? [UMBRAKH_FRAME.originX, UMBRAKH_FRAME.originY] : kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+  kind === 'shovei' ? [UMBRAKH_FRAME.originX, UMBRAKH_FRAME.originY] : kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [150 / 336, 220 / 232] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const NAMELESS_SLASH_TINT = 0x8a1224;
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
@@ -435,7 +435,8 @@ export class StepAScene extends Phaser.Scene {
   private panelInCombat = false;
   private waves: SoundWave[] = [];
   private bossLine!: Phaser.GameObjects.Text;
-  private readonly orunashSeen: Record<OrunashMove, number> = { charge: 0, wave: 0, gore: 0 };
+  private readonly orunashSeen: Record<OrunashMove, number> = { charge: 0, wave: 0, fire: 0 };
+  private embers: { x: number; y: number; dir: 1 | -1; bornAt: number; damage: number; node: Phaser.GameObjects.Image | null }[] = [];
   private autoHeld = false;
   private trophies: Trophies = emptyTrophies();
   private forgeTier: TrophyTier = 4;
@@ -476,14 +477,11 @@ export class StepAScene extends Phaser.Scene {
     }
     for (const index of [1, 2, 3, 4, 5, 6]) if (!this.textures.exists(`platform-${index}`)) this.load.image(`platform-${index}`, `assets/interactives/platform-${index}.png`);
     if (!this.textures.exists('kethtar-axe')) this.load.spritesheet('kethtar-axe', 'assets/stage1/kethtar_axe.png', { frameWidth: 64, frameHeight: 64 });
-    for (const row of ['idle', 'run', 'attack']) {
+    for (const row of ['idle', 'run', 'charge', 'stomp', 'fire', 'death']) {
       const key = `orunash-${row}`;
-      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/orunash_${row}.png`, { frameWidth: 224, frameHeight: 168 });
+      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/orunash_${row}.png`, { frameWidth: 336, frameHeight: 232 });
     }
-    for (const row of ['hurt', 'run', 'death']) {
-      const key = `orunash2-${row}`;
-      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/orunash2_${row}.png`, { frameWidth: 224, frameHeight: 168 });
-    }
+    if (!this.textures.exists('orunash-ball')) this.load.image('orunash-ball', 'assets/stage1/orunash_ball.png');
     for (const row of ['name', 'wave', 'tired', 'death']) {
       const key = `veitar-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/zones/veitar_${row}.png`, { frameWidth: 192, frameHeight: 160 });
@@ -545,7 +543,7 @@ export class StepAScene extends Phaser.Scene {
     const spawnX = Number(window.localStorage.getItem(`${SAVE_KEY}-spawn-x`));
     window.localStorage.removeItem(`${SAVE_KEY}-spawn-x`);
     if (spawn && spawn.id !== 'orutar') { this.heroX = spawnX > 0 ? spawnX : spawn.spawnX; this.heroY = groundAt(this.heroX); }
-    this.waves = []; this.lastSkill = { index: -1, at: -100000 };
+    this.waves = []; this.embers = []; this.lastSkill = { index: -1, at: -100000 };
     this.reachedLocations = parseReachedLocations(window.localStorage.getItem(`${SAVE_KEY}-reached`));
     this.locationId = ''; this.transitioning = false; this.dialogueDone = null; this.dialogueNext = null; this.skillCastUntil = 0; this.vanishUntil = 0; this.invulnUntil = 0; this.mineUntil = 0; this.attackAt = 0; this.skillAt.fill(0); this.skillCdTotal.fill(1);
     this.charge = idleCharge(); this.comboStep = 0; this.comboAt = -100000; this.veiziStealAt = 0; this.heroSlowUntil = 0; this.lastMoveDir = 0; this.lastCombatAt = -100000;
@@ -629,10 +627,18 @@ export class StepAScene extends Phaser.Scene {
       const key = `${name}-${row}`;
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 11 : 14, repeat: row === 'attack' ? 0 : -1 });
     }
-    for (const key of ['kethtar-idle', 'kethtar-run', 'kethtar-attack', 'kethtar-death', 'orunash-idle', 'orunash-run', 'orunash-attack', 'orunash2-hurt', 'orunash2-run', 'orunash2-death']) {
+    for (const key of ['kethtar-idle', 'kethtar-run', 'kethtar-attack', 'kethtar-death']) {
       if (this.anims.exists(key)) continue;
       const once = key.endsWith('attack') || key.endsWith('hurt') || key.endsWith('death');
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: key === 'kethtar-death' ? 7 : key.endsWith('idle') ? 6 : key.endsWith('death') ? 7 : key.endsWith('run') ? 11 : 13, repeat: once ? 0 : -1 });
+    }
+    for (const [key, sheet, start, end, frameRate, repeat] of [
+      ['orunash-idle', 'orunash-idle', 0, 5, 6, -1], ['orunash-run', 'orunash-run', 0, 5, 10, -1],
+      ['orunash-charge', 'orunash-charge', 3, 5, 12, -1], ['orunash-slam', 'orunash-stomp', 4, 7, 9, 0],
+      ['orunash-fire', 'orunash-fire', 3, 7, 8, 0], ['orunash-hurt', 'orunash-fire', 1, 3, 5, 0],
+      ['orunash-death', 'orunash-death', 0, 7, 8, 0],
+    ] as const) {
+      if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(sheet, { start, end }), frameRate, repeat });
     }
     for (const [key, frameRate, repeat] of [['veitar-name', 11, 0], ['veitar-wave', 7, 0], ['veitar-tired', 5, -1], ['veitar-death', 7, 0]] as const) {
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate, repeat });
@@ -1508,7 +1514,7 @@ export class StepAScene extends Phaser.Scene {
     // it must not chase or hit the hero behind the loading screen.
     if (this.transitioning || this.time.now < this.bossIntroUntil) {
       if (enemy.kind === 'shovei') { this.umbrakhFight().hold(enemy, time); enemy.attackAt = Math.max(enemy.attackAt, time + 1200); return; }
-      const idleKey = enemy.kind === 'orunash' && enemy.phase2 ? 'orunash2-run' : `${enemy.kind}-idle`;
+      const idleKey = `${enemy.kind}-idle`;
       if (enemy.sprite.anims.currentAnim?.key !== idleKey) enemy.sprite.play(idleKey, true);
       return;
     }
@@ -1828,10 +1834,10 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private startOrunashMove(enemy: Enemy, move: OrunashMove, time: number, dir: number): void {
-    enemy.bossMode = move === 'gore' ? 'approach' : `${move}-tele`;
+    enemy.bossMode = `${move}-tele`;
     enemy.bossModeAt = time;
     enemy.chargeDir = dir;
-    if (move !== 'gore') { this.bossWindupPose(enemy, dir); this.orunashHint(enemy, move); sfx('bossHit'); }
+    this.bossWindupPose(enemy, dir); this.orunashHint(enemy, move); sfx('bossHit');
   }
 
   private orunashHint(enemy: Enemy, move: OrunashMove): void {
@@ -1936,12 +1942,50 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
+  private clearEmbers(): void {
+    for (const ember of this.embers) ember.node?.destroy();
+    this.embers = [];
+  }
+
+  private updateEmbers(time: number, dt: number): void {
+    const boss = this.enemies.find((enemy) => enemy.kind === 'orunash');
+    if (!boss?.alive || this.bossArena?.kind !== 'orunash' || this.hp <= 0) { this.clearEmbers(); return; }
+    this.embers = this.embers.filter((ember) => {
+      if (time < ember.bornAt) return true;
+      if (!ember.node) {
+        ember.node = this.add.image(0, 0, 'orunash-ball').setDepth(25.5).setFlipX(ember.dir < 0);
+        this.fx.play('firepop', ember.x, ember.y, { scale: 0.6 });
+        sfx('fire');
+      }
+      ember.x += ember.dir * ORUNASH_EMBER_SPEED * dt;
+      ember.node.setPosition(ember.x - this.camX, this.groundScreenY + ember.y).setScale(1 + Math.sin(time / 60) * 0.1);
+      const gap = (this.heroX - ember.x) * ember.dir;
+      if (gap > 0) this.parryCue(boss, ((gap - 22) / ORUNASH_EMBER_SPEED) * 1000);
+      if (Math.abs(this.heroX - ember.x) < 22 && this.heroY > ember.y && this.heroY - 70 < ember.y) {
+        if (parries(time, this.parryAt, this.facing, this.heroX, ember.x)) {
+          this.parryReadyAt = 0;
+          this.floating(this.heroX, this.heroY - 96, 'Atmušta!', '#ffd76a');
+          this.fx.shards(ember.x, ember.y, [0xffd06a, 0xff6a2a], 14, 56, 360);
+        } else {
+          this.hurtHero(ember.damage);
+        }
+      } else if (time - ember.bornAt < 2600) {
+        return true;
+      }
+      ember.node.destroy();
+      return false;
+    });
+  }
+
   private updateOrunash(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, clampArena: () => void): void {
     if (this.bossArena?.kind !== 'orunash') { this.bossLeash(enemy, dt); return; }
     const phase = enemy.phase2 ? 2 : 1;
     const tempo = orunashPace(phase);
-    const runKey = enemy.phase2 ? 'orunash2-run' : 'orunash-run';
-    const restKey = enemy.phase2 ? 'orunash2-run' : 'orunash-idle';
+    const restKey = 'orunash-idle';
+    const pose = (sheet: string, count: number, span: number): void => {
+      enemy.sprite.anims.stop();
+      enemy.sprite.setTexture(sheet, Math.min(count - 1, Math.floor((time - enemy.bossModeAt) / (span / count))));
+    };
     const elapsed = time - enemy.bossModeAt;
     const enter = (mode: string): void => { enemy.bossMode = mode; enemy.bossModeAt = time; };
     const finish = (rest: number): void => { enter('idle'); enemy.chopReady += 1; enemy.attackAt = time + rest * tempo; };
@@ -1960,7 +2004,7 @@ export class StepAScene extends Phaser.Scene {
     }
     if (enemy.bossMode === 'charge-tele') {
       enemy.sprite.setFlipX(enemy.chargeDir < 0);
-      this.bossPlay(enemy, runKey);
+      pose('orunash-charge', 3, ORUNASH_CHARGE_TELEGRAPH_MS * tempo);
       blink();
       if (elapsed < ORUNASH_CHARGE_TELEGRAPH_MS * tempo) return;
       enter('charge'); enemy.chargeHit = false;
@@ -1974,7 +2018,7 @@ export class StepAScene extends Phaser.Scene {
       enemy.x += enemy.chargeDir * orunashChargeSpeed(phase) * dt;
       clampArena();
       if (Math.floor(enemy.x / 46) !== Math.floor(before / 46)) this.fx.play('smoke', enemy.x - enemy.chargeDir * 44, this.floorOf(enemy) + 4, { scale: 0.7, behind: true, tint: 0xd9a2b0 });
-      this.bossPlay(enemy, runKey);
+      this.bossPlay(enemy, 'orunash-charge');
       if (!enemy.chargeHit && Math.abs(this.heroX - enemy.x) < 54 && this.heroY > this.floorOf(enemy) - 126) {
         enemy.chargeHit = true;
         if (time >= this.invulnUntil) this.cameras.main.shake(150, 0.006);
@@ -1983,15 +2027,17 @@ export class StepAScene extends Phaser.Scene {
       if (enemy.x === before || elapsed >= ORUNASH_CHARGE_MS) {
         this.cameras.main.shake(110, 0.004);
         finish(520);
+        enter('skid');
       }
       return;
     }
     if (enemy.bossMode === 'wave-tele') {
-      this.bossPlay(enemy, restKey);
+      enemy.sprite.setFlipX(enemy.chargeDir < 0);
+      pose('orunash-stomp', 4, ORUNASH_WAVE_TELEGRAPH_MS * tempo);
       blink();
       if (elapsed < ORUNASH_WAVE_TELEGRAPH_MS * tempo) return;
       enemy.sprite.clearTint();
-      if (!enemy.phase2) enemy.sprite.play('orunash-attack', true);
+      enemy.sprite.play('orunash-slam', true);
       this.bossStrikePose(enemy, dir);
       const y = this.floorOf(enemy);
       this.fx.play('firepop', enemy.x, y - 26, { scale: 1.2 });
@@ -2002,49 +2048,38 @@ export class StepAScene extends Phaser.Scene {
         this.waves.push({ x: enemy.x + side * 30, dir: side, until: time + 1900, damage: Math.round(enemy.damage * 0.75), hit: false, fire: true });
       }
       finish(enemy.phase2 ? 380 : 1150);
+      enter('slam');
       return;
     }
-    if (enemy.bossMode === 'approach') {
-      enemy.sprite.clearTint();
-      enemy.sprite.setFlipX(dist < 0);
-      if (Math.abs(dist) > 96 && elapsed < ORUNASH_APPROACH_MS) {
-        enemy.x += dir * enemy.speed * 2.7 * pace * dt; clampArena();
-        this.bossPlay(enemy, runKey);
-        return;
-      }
-      enter('gore');
-      enemy.chargeDir = dir;
-      this.bossWindupPose(enemy, dir);
-      this.orunashHint(enemy, 'gore');
-      const centre = enemy.x + dir * (ORUNASH_GORE_REACH / 2);
-      this.fx.groundMark(centre, groundAt(centre), ORUNASH_GORE_REACH / 2, 0xff5a3a, ORUNASH_GORE_TELEGRAPH_MS * tempo);
+    if (enemy.bossMode === 'skid') {
+      pose('orunash-charge', 8, 360 * 8 / 2);
+      enemy.sprite.setFrame(elapsed < 180 ? 6 : 7);
+      if (elapsed >= 360) enter('idle');
       return;
     }
-    if (enemy.bossMode === 'gore') {
-      const side = enemy.chargeDir;
-      enemy.sprite.setFlipX(side < 0);
-      this.bossPlay(enemy, restKey);
+    if (enemy.bossMode === 'slam') {
+      if (elapsed >= 450) enter('idle');
+      return;
+    }
+    if (enemy.bossMode === 'fire-tele') {
+      enemy.sprite.setFlipX(enemy.chargeDir < 0);
+      pose('orunash-fire', 3, ORUNASH_FIRE_TELEGRAPH_MS * tempo);
       blink();
-      this.parryCue(enemy, ORUNASH_GORE_TELEGRAPH_MS * tempo - elapsed);
-      if (elapsed < ORUNASH_GORE_TELEGRAPH_MS * tempo) return;
+      if (elapsed < ORUNASH_FIRE_TELEGRAPH_MS * tempo) return;
       enter('tired');
       enemy.chopReady += 1;
       enemy.sprite.clearTint();
-      if (!enemy.phase2) enemy.sprite.play('orunash-attack', true);
-      this.bossStrikePose(enemy, side);
-      const hitX = enemy.x + side * 74;
-      this.fx.play('slash', hitX, groundAt(hitX) - 46, { facing: side, scale: 1.7 });
-      this.fx.shards(hitX, groundAt(hitX) - 34, [0xffb84d, 0xff5a3a], 18, 66, 420);
-      this.cameras.main.shake(170, 0.007);
-      sfx('hit');
-      const reach = (this.heroX - enemy.x) * side;
-      if (reach > -14 && reach < ORUNASH_GORE_REACH && this.heroY > this.floorOf(enemy) - 100) this.hurtHero(Math.round(enemy.damage * 1.3), enemy);
-      if (this.parried === enemy) return;
+      enemy.sprite.play('orunash-fire', true);
+      this.bossStrikePose(enemy, enemy.chargeDir);
+      const side = enemy.chargeDir < 0 ? -1 : 1;
+      for (let index = 0; index < ORUNASH_EMBER_COUNT; index += 1) {
+        this.embers.push({ x: enemy.x + side * 60, y: this.floorOf(enemy) - 40, dir: side, bornAt: time + index * ORUNASH_EMBER_GAP_MS * tempo, damage: Math.round(enemy.damage * 0.6), node: null });
+      }
       this.floating(Phaser.Math.Clamp(enemy.x, this.camX + 60, this.camX + this.scale.width - 60), this.floorOf(enemy) - 176, 'Pavargęs! Pulk!', '#cfe3a8', 20, 1300);
       return;
     }
     if (enemy.bossMode === 'tired') {
-      if (elapsed > 420) {
+      if (elapsed > 700) {
         this.bossPlay(enemy, restKey);
         enemy.sprite.anims.pause();
         enemy.sprite.setTint(0x8f9ab8);
@@ -2174,6 +2209,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private updateWaves(time: number, dt: number): void {
+    this.updateEmbers(time, dt);
     if (!this.bossArena || this.hp <= 0) this.waves = [];
     for (const wave of this.waves) {
       wave.x += wave.dir * (wave.fire ? ORUNASH_WAVE_SPEED : wave.letters ? VEITAR_WAVE_SPEED : 330) * dt;
@@ -2331,10 +2367,10 @@ export class StepAScene extends Phaser.Scene {
     if (Math.abs(enemy.x - enemy.homeX) > 6) {
       enemy.x += Math.sign(enemy.homeX - enemy.x) * enemy.speed * 0.8 * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, this.time.now, enemy.behaviour === 'boss') * dt;
       enemy.hp = Math.min(enemy.maxHp, enemy.hp + 20 * dt);
-      const runKey = enemy.kind === 'orunash' && enemy.phase2 ? 'orunash2-run' : `${enemy.kind}-run`;
+      const runKey = `${enemy.kind}-run`;
       if (enemy.sprite.anims.currentAnim?.key !== runKey) enemy.sprite.play(runKey, true);
     } else {
-      const idleKey = enemy.kind === 'orunash' && enemy.phase2 ? 'orunash2-run' : `${enemy.kind}-idle`;
+      const idleKey = `${enemy.kind}-idle`;
       if (enemy.sprite.anims.currentAnim?.key !== idleKey) enemy.sprite.play(idleKey, true);
     }
   }
@@ -5209,7 +5245,8 @@ export class StepAScene extends Phaser.Scene {
       enemy.phase2 = true;
       enemy.bossMode = 'hurt'; enemy.bossModeAt = this.time.now;
       this.bossRestPose(enemy);
-      enemy.sprite.play('orunash2-hurt', true);
+      enemy.sprite.play('orunash-hurt', true);
+      this.clearEmbers();
       enemy.chopReady = 0; enemy.chopHit = 2;
       enemy.sprite.clearTint();
       this.waves = [];
@@ -5243,7 +5280,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.sprite.setScale(enemy.scale);
     enemy.strikeAt = 0;
     this.updateIce(enemy, this.time.now);
-    if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
+    if (enemy.kind === 'orunash') { enemy.sprite.play('orunash-death', true); this.bossLine.setVisible(false); this.clearEmbers(); }
     else if (enemy.kind === 'kethtar') { this.dropAxe(); this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('kethtar-death', true); }
     else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
     else if (enemy.kind === 'shovei') { this.tweens.killTweensOf(enemy.sprite); this.umbrakhFight().defeated(enemy); }
@@ -5663,19 +5700,15 @@ export class StepAScene extends Phaser.Scene {
       this.drawFireWaves(this.eyesGfx);
       this.drawVeitar(this.eyesGfx);
       if (dark && orunash) {
-        const headX = Math.round(orunash.x + orunash.sprite.x - this.camX + (orunash.sprite.flipX ? -54 : 54));
-        const headY = Math.round(this.groundScreenY + groundAt(orunash.x) - 71);
+        const headX = Math.round(orunash.x + orunash.sprite.x - this.camX + (orunash.sprite.flipX ? -39 : 39));
+        const lowered = orunash.bossMode === 'charge-tele' || orunash.bossMode === 'charge';
+        const headY = Math.round(this.groundScreenY + groundAt(orunash.x) - (lowered ? 66 : 114));
         const charging = orunash.bossMode === 'charge-tele' || orunash.bossMode === 'charge';
         if (orunash.bossMode !== 'hurt') {
           this.eyesGfx.fillStyle(0xff2a1a, 0.28);
           this.eyesGfx.fillCircle(headX, headY, charging ? 13 : 8);
           this.eyesGfx.fillStyle(charging ? 0xffd0a0 : 0xff4a2a, 1);
           this.eyesGfx.fillRect(headX - 3, headY - 3, 6, 6);
-        }
-        if (orunash.bossMode === 'gore') {
-          const from = orunash.x - this.camX + (orunash.chargeDir > 0 ? 0 : -ORUNASH_GORE_REACH);
-          this.eyesGfx.fillStyle(0xff5a3a, Math.floor(this.time.now / 90) % 2 === 0 ? 0.9 : 0.45);
-          this.eyesGfx.fillRect(from, this.groundScreenY + groundAt(orunash.x) - 2, ORUNASH_GORE_REACH, 3);
         }
         // faint light pool around the hero so controls stay readable
         this.eyesGfx.fillStyle(0xf2bf4c, 0.10);
