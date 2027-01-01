@@ -22,6 +22,9 @@ export const hasPaintedGround = (zone: string): boolean => ZONES.includes(zone);
 
 export class ZoneGround {
   private readonly slices: Phaser.GameObjects.TileSprite[] = [];
+  private hidden = false;
+
+  setHidden(hidden: boolean): void { this.hidden = hidden; }
 
   constructor(private readonly scene: Phaser.Scene, private readonly depth: number, private readonly spans: readonly GroundSpan[]) {}
 
@@ -35,7 +38,7 @@ export class ZoneGround {
   update(frame: ZoneGroundFrame): void {
     let used = 0;
     for (const span of this.spans) {
-      if (!hasPaintedGround(span.zone)) continue;
+      if (this.hidden || !hasPaintedGround(span.zone)) continue;
       const first = Math.floor(Math.max(span.fromX, frame.camX - SLICE) / SLICE);
       const end = Math.min(span.toX, frame.camX + this.scene.scale.width + SLICE);
       for (let column = first; column * SLICE < end; column += 1) {

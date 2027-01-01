@@ -537,6 +537,7 @@ export class StepAScene extends Phaser.Scene {
     this.load.spritesheet('umbrakh-flame', 'assets/stage1/umbrakh_flame.webp', { frameWidth: 72, frameHeight: 59 });
     for (const sheet of MORVENA_SHEETS) this.load.spritesheet(`morvena-${sheet}`, `assets/stage1/morvena_${sheet}.png`, { frameWidth: 192, frameHeight: 208 });
     this.load.image('morvena-needle', 'assets/stage1/morvena_needle.png');
+    for (const [name, file] of [['far', 'far.webp'], ['mid', 'mid.png'], ['front', 'front.png']] as const) this.load.image(`morvena-${name}`, `assets/bg-morvena/${file}`);
     for (const key of ['bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'town-background', 'town-middleground']) {
       if (!this.textures.exists(key)) this.load.image(key, encodeURI(imageByKey(key).file));
     }
@@ -5841,6 +5842,8 @@ export class StepAScene extends Phaser.Scene {
         gfx.fillEllipse(cx, cy, 42, 26);
       }
     }
+    this.zoneGround.setHidden(this.inSky());
+    this.worldGfx.setVisible(!this.inSky());
     this.zoneGround.update({ camX: this.camX, groundY: this.groundScreenY, groundAt });
     this.drawZoneProps(gfx, width);
     this.drawChapterEffects();

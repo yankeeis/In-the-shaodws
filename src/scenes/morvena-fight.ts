@@ -3,6 +3,9 @@ import * as M from '../game/morvena';
 import type { Platform } from '../game/platforms';
 import { sfx } from '../audio/sound';
 
+const MOON_X = 354;
+const FAR_TOP = 70;
+
 export interface MorvenaBody {
   x: number; hp: number; maxHp: number; damage: number; alive: boolean; phase2: boolean;
   node: Phaser.GameObjects.Container; sprite: Phaser.GameObjects.Sprite; hpBar: Phaser.GameObjects.Graphics;
@@ -44,7 +47,10 @@ export class MorvenaFight {
   private secondLineSaid = false;
   private needles: Needle[] = [];
   private waves: Wave[] = [];
-  private readonly sky: Phaser.GameObjects.Graphics;
+  private readonly abyss: Phaser.GameObjects.Rectangle;
+  private readonly far: Phaser.GameObjects.TileSprite;
+  private readonly mid: Phaser.GameObjects.TileSprite;
+  private readonly front: Phaser.GameObjects.TileSprite;
   private readonly floor: Phaser.GameObjects.Image[] = [];
   private readonly portal: Phaser.GameObjects.Graphics;
   private readonly cloud: Phaser.GameObjects.Graphics;
@@ -55,12 +61,12 @@ export class MorvenaFight {
     private readonly body: MorvenaBody,
     private readonly arena: Platform,
   ) {
-    this.sky = scene.add.graphics().setDepth(2.6).setScrollFactor(0).setVisible(false);
-    this.sky.fillGradientStyle(0x0d0a1c, 0x0d0a1c, 0x3a2756, 0x3a2756, 1);
-    this.sky.fillRect(0, 0, 4000, 2000);
-    this.sky.fillStyle(0xf3ecd8, 0.95).fillCircle(290, 190, 34);
-    this.sky.fillStyle(0xf3ecd8, 0.55);
-    for (let i = 0; i < 60; i += 1) this.sky.fillRect((i * 97) % 760, (i * 53) % 620, 2, 2);
+    const layer = (key: string, depth: number): Phaser.GameObjects.TileSprite =>
+      scene.add.tileSprite(0, 0, 640, 250, key).setOrigin(0, 0).setDepth(depth).setScrollFactor(0).setVisible(false);
+    this.abyss = scene.add.rectangle(0, 0, 4000, 4000, 0x0d0a2e).setOrigin(0, 0).setDepth(2.6).setScrollFactor(0).setVisible(false);
+    this.far = layer('morvena-far', 2.61);
+    this.mid = layer('morvena-mid', 2.62).setAlpha(0.85);
+    this.front = layer('morvena-front', 2.64).setTint(0x9a90b8);
     for (let i = 0; i < 5; i += 1) this.floor.push(scene.add.image(0, 0, 'platform-2').setOrigin(0.5, 0).setDepth(5));
     this.portal = scene.add.graphics().setDepth(6);
     this.cloud = scene.add.graphics().setDepth(9);
@@ -96,7 +102,7 @@ export class MorvenaFight {
     const hero = this.host.hero();
     const inSky = this.inSky;
     if (!inSky && this.mode !== 'wait') this.reset();
-    this.sky.setVisible(inSky);
+    this.drawBackdrop(inSky, camX, groundScreenY);
     this.floor.forEach((image, index) => image.setPosition(M.TOWER_X + (index - 2) * 140 - camX, groundScreenY + M.ARENA_Y - 2).setVisible(inSky));
     this.drawPortal(time, camX, groundScreenY);
     this.body.node.setVisible(inSky && (this.body.alive || this.mode === 'dead'));
@@ -356,6 +362,20 @@ export class MorvenaFight {
     sprite.setAlpha(this.mode === 'dead' ? Phaser.Math.Clamp((M.MORVENA_DEATH_MS - elapsed) / 600, 0, 1) : 1);
     hpBar.setPosition(0, -this.altitude);
     label?.setPosition(0, -height - 16 - this.altitude);
+  }
+
+  private drawBackdrop(visible: boolean, camX: number, groundScreenY: number): void {
+    for (const node of [this.abyss, this.far, this.mid, this.front]) node.setVisible(visible);
+    if (!visible) return;
+    const width = this.scene.scale.width;
+    const height = groundScreenY + 40;
+    const scale = height / 250;
+    const drift = camX + width / 2 - M.TOWER_X;
+    for (const node of [this.far, this.mid, this.front]) node.setSize(width, height).setTileScale(scale, scale);
+    this.far.setPosition(0, FAR_TOP);
+    this.far.tilePositionX = MOON_X - width / (2 * scale) + drift * 0.02;
+    this.mid.tilePositionX = drift * 0.25;
+    this.front.tilePositionX = drift * 0.55;
   }
 
   private drawPortal(time: number, camX: number, groundScreenY: number): void {
