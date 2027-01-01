@@ -27,7 +27,7 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 3. Claude puslapis: https://claude.ai/artifact/69mnEXyqX29MTG871R4LEg (pavadinimas „In the Shadows“, viešas, todėl `shared_live: "public"`). Perskaityk `index.html`, įkelk pasikeitusius failus, senus pašalink.
 
 ## Kur sustota (2027-01-01)
-Pabandymui įdėtas samurajus (`samurai_*.png`, 192x128) vietoj asasino. Visi judesiai ir trys įgūdžiai samurajaus. Efektai tamsėja, kai herojus bevardis (`paintHero`, `*_dark.png`). Žodis „durklai“ daiktų pavadinimuose dar senas. Ankstesnis herojus: `assassin_tall_*.png` (jei Mariui nepatiks).
+Pabandymui įdėtas samurajus (`samurai_*.png`, 192x128) vietoj asasino. Visi judesiai ir trys įgūdžiai samurajaus. Efektai tamsėja, kai herojus bevardis (`paintHero`, `*_dark.png`). Daiktai – katanos (`katana-*.png`, `unique-*-samurai.png`); durklų ikonos paliktos būsimam asasinui. Ankstesnis herojus: `assassin_tall_*.png` (jei Mariui nepatiks).
 Aukštas asasinas pilku apsiaustu (2027-01-01): žaidimas krauna `assassin_tall_*.png` (160x104), meniu – `assassin_idle.png` ir `assassin_run.png` (112x72). Durklo švytėjimas: `src/scenes/dagger-glow.ts`, ašmenų vietos `src/game/dagger-blade.ts` (pakeitus piešinį jas atnaujinti). Senesni herojai yra git istorijoje.
 Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game/brother-quest.ts`, be runų).
 Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.

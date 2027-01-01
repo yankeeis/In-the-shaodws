@@ -7,9 +7,9 @@ export const itemIconFile = (slot: GearSlotId, tier: number, heroClass: SkillCla
   const t = Math.min(6, Math.max(1, tier));
   if (slot === 'weapon') {
     const key = uniqueKey(pieceId);
-    if (key) return `unique-${key}-${heroClass}.png`;
+    if (key) return `unique-${key}-${heroClass === 'assassin' ? 'samurai' : heroClass}.png`;
     if (unique) return `boss-weapon-${t}.png`;
-    return `${heroClass === 'assassin' ? 'dagger' : heroClass === 'archer' ? 'bow' : 'staff'}-${t}.png`;
+    return `${heroClass === 'assassin' ? 'katana' : heroClass === 'archer' ? 'bow' : 'staff'}-${t}.png`;
   }
   if (slot === 'ring') return `jewel-${Math.min(3, t)}.png`;
   if (slot === 'amulet') return `jewel-${Math.min(6, t + 3)}.png`;

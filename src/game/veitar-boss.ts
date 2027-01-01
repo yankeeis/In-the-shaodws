@@ -79,7 +79,7 @@ export const AFTER_LINES: Readonly<Record<'truth' | 'silent', readonly string[]>
 
 export const VEITAR_SPEAR_ID = 'veitar-spear';
 const SPEAR_NAMES: Readonly<Record<SkillClass, string>> = {
-  assassin: 'Taroto ieties durklai',
+  assassin: 'Taroto ieties katana',
   archer: 'Taroto ieties lankas',
   mage: 'Taroto ietis',
 };

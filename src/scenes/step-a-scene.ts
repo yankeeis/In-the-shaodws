@@ -2970,7 +2970,7 @@ export class StepAScene extends Phaser.Scene {
     sfx('levelup'); this.save(); this.refreshUi();
   }
   private weaponName(): string {
-    return this.heroKind === 'archer' ? 'Medinis lankas' : this.heroKind === 'mage' ? 'Lazda su liepsna' : 'Du durklai';
+    return this.heroKind === 'archer' ? 'Medinis lankas' : this.heroKind === 'mage' ? 'Lazda su liepsna' : 'Sena katana';
   }
   private weaponIcon(): string {
     const weapon = equippedPiece(this.gear, 'weapon');

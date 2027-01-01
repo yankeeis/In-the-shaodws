@@ -40,7 +40,7 @@ const SLOT_BASE: Record<GearSlotId, SlotBase> = {
 };
 
 const WEAPON_NAMES: Record<SkillClass, readonly string[]> = {
-  assassin: ['Du durklai', 'Plieniniai durklai', 'Šešėlio durklai', 'Keth durklai', 'Nakties durklai', 'Vardo durklai', 'Lempos durklai'],
+  assassin: ['Sena katana', 'Plieninė katana', 'Šešėlio katana', 'Keth katana', 'Nakties katana', 'Vardo katana', 'Lempos katana'],
   archer: ['Medinis lankas', 'Plieno lankas', 'Miško lankas', 'Keth lankas', 'Nakties lankas', 'Vardo lankas', 'Lempos lankas'],
   mage: ['Lazda su liepsna', 'Plieno lazda', 'Žarijos lazda', 'Keth lazda', 'Nakties lazda', 'Vardo lazda', 'Lempos lazda'],
 };
@@ -280,7 +280,7 @@ export const parseGearState = (
           if (seen.has(id)) continue;
           seen.add(id);
           const name = typeof record['name'] === 'string' && record['name'].trim()
-            ? record['name'].trim().slice(0, 60) : undefined;
+            ? record['name'].trim().slice(0, 60).replace(/durklai$/, 'katana') : undefined;
           state.owned.push({
             id,
             slot: slot as GearSlotId,

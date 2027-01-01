@@ -105,7 +105,7 @@ describe('boss class weapon rewards', () => {
       const names = (['assassin', 'archer', 'mage'] as const)
         .map((heroClass) => bossWeaponName(kind, heroClass));
       expect(new Set(names).size).toBe(3);
-      expect(names[0]).toContain('durklai');
+      expect(names[0]).toContain('katana');
       expect(names[1]).toContain('lankas');
       expect(names[2]).toContain('lazda');
       expect(names.every((name) => name.startsWith(def.name))).toBe(true);

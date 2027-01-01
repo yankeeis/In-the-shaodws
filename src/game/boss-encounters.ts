@@ -67,7 +67,7 @@ export const BOSS_REWARDS: Record<EncounterBossKind, BossRewardDef> = {
 };
 
 const CLASS_WEAPON_NOUN: Record<SkillClass, string> = {
-  assassin: 'durklai',
+  assassin: 'katana',
   archer: 'lankas',
   mage: 'lazda',
 };
