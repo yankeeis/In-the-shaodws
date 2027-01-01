@@ -114,7 +114,7 @@ describe('level-up system', () => {
   });
 
   it('unlock notices name skills, jewellery and new smith tiers', () => {
-    expect(unlocksAtLevel(2, 'assassin').join(' ')).toContain('Šešėlio šuolis');
+    expect(unlocksAtLevel(2, 'assassin').join(' ')).toContain('Šešėlio kirtis');
     expect(unlocksAtLevel(3, 'archer').join(' ')).toContain('žiedas');
     expect(unlocksAtLevel(5, 'mage').join(' ')).toContain('amuletas');
     expect(unlocksAtLevel(5, 'mage').join(' ')).toContain('Dulkan');

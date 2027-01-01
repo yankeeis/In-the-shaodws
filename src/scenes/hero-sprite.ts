@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PARRY_ANIM_MS } from '../game/combat';
+import { SKILL_SPRITE_FRAME_H, SKILL_SPRITE_FRAME_W } from '../game/skill-sprites';
 
 export type HeroKind = 'assassin' | 'archer' | 'mage';
 export const HERO_FRAME_W = 112;
@@ -20,16 +21,6 @@ export const CLASS_TINT: Readonly<Record<'assassin' | 'mage' | 'archer', number>
 };
 
 const STRIPS: readonly (readonly [string, string])[] = [
-  ['assassin-idle', 'samurai_idle.png'],
-  ['assassin-run', 'samurai_run.png'],
-  ['assassin-attack', 'samurai_attack.png'],
-  ['assassin-roll', 'samurai_roll.png'],
-  ['assassin-jump', 'samurai_jump.png'],
-  ['assassin-charge', 'samurai_charge.png'],
-  ['assassin-atk2', 'samurai_atk2.png'],
-  ['assassin-atk3', 'samurai_atk3.png'],
-  ['assassin-parry', 'samurai_parry.png'],
-  ['assassin-fin', 'samurai_fin.png'],
   ['archer-idle', 'archer_idle.png'],
   ['archer-run', 'archer_run.png'],
   ['archer-attack', 'archer_attack.png'],
@@ -40,16 +31,71 @@ const STRIPS: readonly (readonly [string, string])[] = [
   ['mage-attack', 'mage_attack.png'],
 ];
 
-export const loadHero = (scene: Phaser.Scene): void => {
-  for (const [key, file] of STRIPS) {
-    if (!scene.textures.exists(key)) {
-      const assassin = key.startsWith('assassin-');
-      scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: assassin ? ASSASSIN_FRAME_W : HERO_FRAME_W, frameHeight: assassin ? ASSASSIN_FRAME_H : HERO_FRAME_H });
+interface PaintedSheet {
+  readonly key: string;
+  readonly light: string;
+  readonly dark: string;
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+}
+
+const samurai = (key: string, file: string): PaintedSheet =>
+  ({ key, light: `assets/heroes/${file}.png`, dark: `assets/heroes/${file}_dark.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
+const cast = (kind: 'shadow-dash' | 'dagger-fan' | 'death-dance'): PaintedSheet =>
+  ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}_dark.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: SKILL_SPRITE_FRAME_H });
+
+const PAINTED: readonly PaintedSheet[] = [
+  samurai('assassin-idle', 'samurai_idle'),
+  samurai('assassin-run', 'samurai_run'),
+  samurai('assassin-attack', 'samurai_attack'),
+  samurai('assassin-roll', 'samurai_roll'),
+  samurai('assassin-jump', 'samurai_jump'),
+  samurai('assassin-charge', 'samurai_charge'),
+  samurai('assassin-atk2', 'samurai_atk2'),
+  samurai('assassin-atk3', 'samurai_atk3'),
+  samurai('assassin-parry', 'samurai_parry'),
+  samurai('assassin-fin', 'samurai_fin'),
+  cast('shadow-dash'),
+  cast('dagger-fan'),
+  cast('death-dance'),
+];
+
+export const isPaintedKey = (key: string): boolean => PAINTED.some((sheet) => sheet.key === key);
+
+let darkEffects = false;
+
+export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects): void => {
+  const changed = dark !== darkEffects;
+  darkEffects = dark;
+  for (const sheet of PAINTED) {
+    const existed = scene.textures.exists(sheet.key);
+    if (existed && !changed) continue;
+    const sourceKey = `${sheet.key}~${dark ? 'dark' : 'light'}`;
+    if (!scene.textures.exists(sourceKey)) continue;
+    const source = scene.textures.get(sourceKey).getSourceImage() as HTMLImageElement;
+    const found = existed ? scene.textures.get(sheet.key) : scene.textures.createCanvas(sheet.key, source.width, source.height);
+    if (!(found instanceof Phaser.Textures.CanvasTexture)) continue;
+    if (!existed) {
+      for (let index = 0; index < source.width / sheet.frameWidth; index += 1) found.add(index, 0, index * sheet.frameWidth, 0, sheet.frameWidth, sheet.frameHeight);
     }
+    found.context.clearRect(0, 0, source.width, source.height);
+    found.context.drawImage(source, 0, 0);
+    found.refresh();
+  }
+};
+
+export const loadHero = (scene: Phaser.Scene): void => {
+  for (const sheet of PAINTED) {
+    if (!scene.textures.exists(`${sheet.key}~light`)) scene.load.image(`${sheet.key}~light`, sheet.light);
+    if (!scene.textures.exists(`${sheet.key}~dark`)) scene.load.image(`${sheet.key}~dark`, sheet.dark);
+  }
+  for (const [key, file] of STRIPS) {
+    if (!scene.textures.exists(key)) scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: HERO_FRAME_W, frameHeight: HERO_FRAME_H });
   }
 };
 
 export const makeHeroAnims = (scene: Phaser.Scene): void => {
+  paintHero(scene);
   const defs: readonly { key: string; sheet: string; frames: number; frameRate: number; repeat: number }[] = [
     { key: 'assassin-idle', sheet: 'assassin-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'assassin-run', sheet: 'assassin-run', frames: 6, frameRate: 12, repeat: -1 },

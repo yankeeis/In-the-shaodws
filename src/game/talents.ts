@@ -54,7 +54,7 @@ export const CLASS_TALENTS: Record<SkillClass, readonly ClassTalent[]> = {
       { critChance: 0.04, critDamagePct: 0.1 }, [['Priešams su mažiau nei 30 % gyvybių +30 % žalos', { executePct: 0.3 }], ['Turint mažiau nei 35 % gyvybių +30 % žalos', { lowHpDamagePct: 0.3 }]]),
     t('vanish', 'Rūkas', 'Išnykimas', 'Gebėjimų atsikrovimas −1,2 % už rangą', 'dance', { skillCooldownPct: 0.012 },
       { skillCooldownPct: 0.05 }, [['8 % šansas išvengti smūgio', { dodgeChance: 0.08 }], ['Nužudžius 3 sek. bėgi 30 % greičiau', { killRushPct: 0.3 }]]),
-    t('thousand-cuts', 'Durklai', 'Tūkstantis pjūvių', '+2,4 % visos žalos už rangą', 'whirl', { damagePct: 0.024 },
+    t('thousand-cuts', 'Durklai', 'Plieno įniršis', '+2,4 % visos žalos už rangą', 'whirl', { damagePct: 0.024 },
       { damagePct: 0.05 }, [['10 % šansas smogti dvigubai', { doubleHitChance: 0.1 }], ['Kritinis smūgis kliudo ir šalia stovinčius (40 %)', { critSplashPct: 0.4 }]]),
   ],
   archer: [

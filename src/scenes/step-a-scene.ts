@@ -13,7 +13,7 @@ import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVE
 import { MorvenaFight } from './morvena-fight';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
-import { heroOrigin, loadHero, makeHeroAnims } from './hero-sprite';
+import { heroOrigin, isPaintedKey, loadHero, makeHeroAnims, paintHero } from './hero-sprite';
 import { DaggerGlow } from './dagger-glow';
 import { bladeGlowColor } from '../game/dagger-glow';
 import type { HeroKind } from './hero-sprite';
@@ -99,6 +99,7 @@ const HOUSE_WINDOWS = {
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
   kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+const NAMELESS_SLASH_TINT = 0x8a1224;
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
 const BOSS_KINDS: ReadonlySet<string> = new Set([...BOSS_LOCATIONS.map((gate) => gate.kind), VEITAR_GATE.kind]);
@@ -457,7 +458,7 @@ export class StepAScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/zones/${name}_${row}.png`, { frameWidth: boss ? 192 : 112, frameHeight: boss ? 160 : 96 });
     }
     for (const spec of availableSkillSprites()) {
-      if (!this.textures.exists(spec.key)) this.load.spritesheet(spec.key, spec.file, { frameWidth: spec.frameWidth, frameHeight: spec.frameHeight });
+      if (!isPaintedKey(spec.key) && !this.textures.exists(spec.key)) this.load.spritesheet(spec.key, spec.file, { frameWidth: spec.frameWidth, frameHeight: spec.frameHeight });
     }
     loadSkillFx(this);
     for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
@@ -1530,7 +1531,7 @@ export class StepAScene extends Phaser.Scene {
       foe.sprite.setTexture('kethtar-stun', 0);
       if (this.kethtarParries % KETHTAR_PARRIES_FOR_LONG_STUN === 0) this.floating(foe.x, groundAt(foe.x) - 130, 'Apsvaigo!', '#cfe3a8', 20, 1400);
     }
-    this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: 0xffe9a8, scale: 1.6 });
+    this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: this.nameless() ? NAMELESS_SLASH_TINT : 0xffe9a8, scale: 1.6 });
     this.animMachine.until = 0;
     requestAnim(this.animMachine, { state: 'attack', until: this.time.now + PARRY_ANIM_MS / 2 }, this.time.now);
     this.heroSprite.play('assassin-parry-hit', false);
@@ -3863,7 +3864,12 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
+  private nameless(): boolean {
+    return letterCost(this.heroName, this.letters).nameless;
+  }
+
   private refreshUi(): void {
+    paintHero(this, this.nameless());
     const stats = heroStats(this.state.level, this.heroKind);
     this.updateHpBar();
     if (this.xpFill) this.xpFill.style.width = `${Phaser.Math.Clamp(this.state.xp / stats.xpNeeded, 0, 1) * 100}%`;
@@ -4330,7 +4336,7 @@ export class StepAScene extends Phaser.Scene {
           if (!this.isFoe(enemy, this.attackRange() + 24)) return;
           const at = this.bodyOf(enemy);
           const glow = this.daggerColor();
-          this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: step === 2 ? 1.25 : 0.75, tint: glow });
+          this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: step === 2 ? 1.25 : 0.75, tint: this.nameless() ? NAMELESS_SLASH_TINT : glow });
           this.fx.play('spark', at.x, at.y, { tint: glow });
           sfx('hit');
           this.hitstop(step === 2);
@@ -4636,7 +4642,7 @@ export class StepAScene extends Phaser.Scene {
         const from = { x: this.heroX + side * 30, y: this.heroY - 44 };
         const spread = (i - 2) * 9;
         sfx('swing');
-        this.fx.fly('dagger', from, () => this.bodyOf(target), {
+        this.fx.fly('crescent', from, () => this.bodyOf(target), {
           durationMs: Math.max(130, Math.abs(target.x - from.x) * 0.95), arc: 10 - spread, trail: [0xd8414f, 0x6e6a80], trailEveryMs: 22,
         }, (at) => {
           if (!target.alive) return;

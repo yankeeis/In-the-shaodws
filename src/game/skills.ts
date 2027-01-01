@@ -19,9 +19,9 @@ export const SKILL_UNLOCK_LEVELS = [2, 5, 10] as const;
 
 export const SKILLS: Record<SkillClass, readonly [SkillDef, SkillDef, SkillDef]> = {
   assassin: [
-    { kind: 'shadow-dash', name: 'Šešėlio šuolis', description: 'Perlekia kiaurai priešus: 200 % žalos ir Kraujo žymė. Nužudžius laukimas dingsta.', unlockLevel: 2, cooldownMs: 4000, damageMultiplier: 2, range: 300, radius: 0, maxTargets: 99, maxHpFraction: 1 },
-    { kind: 'dagger-fan', name: 'Durklų vėduoklė', description: '5 durklai po 80 % žalos. Kraujuojančiam prideda dar vieną žymę.', unlockLevel: 5, cooldownMs: 7000, damageMultiplier: 0.8, range: 330, radius: 330, maxTargets: 5, maxHpFraction: 1 },
-    { kind: 'death-dance', name: 'Mirties šokis', description: 'Dingsta 1 s ir nesužeidžiamas, tada kerta aplink 250 % ir susprogdina Kraują (+50 % už žymę).', unlockLevel: 10, cooldownMs: 14000, damageMultiplier: 2.5, range: 190, radius: 190, maxTargets: 99, maxHpFraction: 1 },
+    { kind: 'shadow-dash', name: 'Šešėlio kirtis', description: 'Perlekia kiaurai priešus: 200 % žalos ir Kraujo žymė. Nužudžius laukimas dingsta.', unlockLevel: 2, cooldownMs: 4000, damageMultiplier: 2, range: 300, radius: 0, maxTargets: 99, maxHpFraction: 1 },
+    { kind: 'dagger-fan', name: 'Kruvinas pusmėnulis', description: '5 kraujo pjūviai po 80 % žalos. Kraujuojančiam prideda dar vieną žymę.', unlockLevel: 5, cooldownMs: 7000, damageMultiplier: 0.8, range: 330, radius: 330, maxTargets: 5, maxHpFraction: 1 },
+    { kind: 'death-dance', name: 'Tūkstantis pjūvių', description: 'Dingsta 1 s ir nesužeidžiamas, tada kerta aplink 250 % ir susprogdina Kraują (+50 % už žymę).', unlockLevel: 10, cooldownMs: 14000, damageMultiplier: 2.5, range: 190, radius: 190, maxTargets: 99, maxHpFraction: 1 },
   ],
   archer: [
     { kind: 'piercing-arrow', name: 'Kiaurai', description: 'Strėlė perveria visus eilėje: 220 % žalos ir Taikinio žymė.', unlockLevel: 2, cooldownMs: 4000, damageMultiplier: 2.2, range: 380, radius: 0, maxTargets: 99, maxHpFraction: 1 },

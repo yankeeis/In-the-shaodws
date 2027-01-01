@@ -3,7 +3,7 @@ import { backstabX, orbDamage, FIRST_SKILLS, explosionHits, pierceHits, shadowLa
 
 describe('first skills', () => {
   it('each class has a distinct first skill', () => {
-    expect(FIRST_SKILLS.assassin).toMatchObject({ kind: 'shadow-dash', name: 'Šešėlio šuolis' });
+    expect(FIRST_SKILLS.assassin).toMatchObject({ kind: 'shadow-dash', name: 'Šešėlio kirtis' });
     expect(FIRST_SKILLS.archer).toMatchObject({ kind: 'piercing-arrow', name: 'Kiaurai' });
     expect(FIRST_SKILLS.mage).toMatchObject({ kind: 'fireball', name: 'Liepsna' });
   });
@@ -36,7 +36,7 @@ import { SKILLS, areaHits, cappedSkillDamage, deathDanceTargets, skillUnlocked, 
 
 describe('all class skills', () => {
   it('9 distinct skills with spec names, unlocks 2/5/10, growing cooldowns', () => {
-    expect(SKILLS.assassin.map((s) => s.name)).toEqual(['Šešėlio šuolis', 'Durklų vėduoklė', 'Mirties šokis']);
+    expect(SKILLS.assassin.map((s) => s.name)).toEqual(['Šešėlio kirtis', 'Kruvinas pusmėnulis', 'Tūkstantis pjūvių']);
     expect(SKILLS.archer.map((s) => s.name)).toEqual(['Kiaurai', 'Strėlių lietus', 'Sprogstanti strėlė']);
     expect(SKILLS.mage.map((s) => s.name)).toEqual(['Liepsna', 'Ledo žiedas', 'Žvaigždės kritimas']);
     const kinds = Object.values(SKILLS).flat().map((s) => s.kind);

@@ -286,6 +286,7 @@ body.game-body { margin: 0; overflow: hidden; position: fixed; inset: 0; backgro
 .pn-skill b { display: block; font-size: 13px; font-weight: 400; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pn-skill small { display: block; font-size: 11px; color: #c9b18a; line-height: 1.05; }
 .hero-card-assassin .skill-icons i { color: #ff9a86; }
+.hero-card-assassin .hero-card-img { transform: scale(150%); }
 .hero-card-mage .skill-icons i { color: #c9a8ff; }
 .hero-card-archer .skill-icons i { color: #9fe8b0; }
 .card-stats { flex: none; width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
@@ -608,6 +609,7 @@ body.reduced-motion .flying-coin { transition: none; }
 .pn-hero-stage { position: relative; min-height: 190px; border: 2px solid #A98547; background: linear-gradient(180deg,#2a1e33,#14100c 78%); overflow: hidden; }
 .pn-hero-sprite { position: absolute; left: 50%; bottom: 14px; width: 112px; height: 72px; margin-left: -56px; background-size: 672px 72px; image-rendering: pixelated; animation: pnIdle 1s steps(6) infinite; transform: scale(2); transform-origin: bottom center; }
 .hero-sprite-assassin { background-image: url("heroes/assassin_idle.png"); }
+.pn-hero-sprite.hero-sprite-assassin { transform: scale(260%); }
 .hero-sprite-archer { background-image: url("heroes/archer_idle.png"); }
 .hero-sprite-mage { background-image: url("heroes/mage_idle.png"); }
 @keyframes pnIdle { from { background-position: 0 0; } to { background-position: -672px 0; } }
@@ -706,6 +708,7 @@ body.reduced-motion .flying-coin { transition: none; }
   .hero-select { flex: 0 1 430px; }
   .hero-card { gap: 7px; padding: 18px 12px 14px; }
   .hero-card-img { transform: scale(155%); }
+  .hero-card-assassin .hero-card-img { transform: scale(210%); }
   .skill-icons i { width: 40px; height: 40px; }
   .card-stats span { font-size: 15px; }
   .hero-card small { font-size: 16px; }

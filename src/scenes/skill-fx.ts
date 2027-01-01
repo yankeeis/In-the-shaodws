@@ -25,6 +25,7 @@ export const FX_STRIPS = {
   blood: once(56, 50, 6, 18),
   smoke: once(74, 60, 6, 16, 'bottom'),
   dagger: loop(19, 7, 1, 1),
+  crescent: loop(37, 66, 1, 1),
   arrow: loop(18, 5, 1, 1),
   'arrow-gold': loop(18, 5, 1, 1),
   'arrow-fall': loop(14, 34, 1, 1),
@@ -62,7 +63,7 @@ const windup = (kind: SkillKind): number => SKILL_FX[kind].windupMs;
 export const CAST_FRAMES: Record<SkillKind, readonly CastFrame[]> = {
   'shadow-dash': [...EVEN([0, 1], windup('shadow-dash')), ...EVEN([2, 3, 5], 260), { frame: 0, ms: 130 }],
   'dagger-fan': [...EVEN([0, 1, 2], windup('dagger-fan')), ...EVEN([3, 4, 3, 4, 3], 450), { frame: 5, ms: 120 }],
-  'death-dance': [{ frame: 0, ms: 90 }, { frame: 1, ms: 90 }, { frame: 2, ms: 820 }, { frame: 4, ms: 160 }, { frame: 5, ms: 160 }],
+  'death-dance': [{ frame: 0, ms: 90 }, { frame: 1, ms: 90 }, { frame: 2, ms: 820 }, { frame: 3, ms: 160 }, { frame: 4, ms: 100 }, { frame: 5, ms: 160 }],
   'piercing-arrow': [...EVEN([0, 1, 2, 3], windup('piercing-arrow'))],
   'arrow-rain': [...EVEN([0, 1, 2, 3, 4], windup('arrow-rain')), { frame: 5, ms: 450 }],
   'explosive-arrow': [...EVEN([0, 1, 2, 4], windup('explosive-arrow'))],

@@ -9,7 +9,7 @@ describe('combat', () => {
   });
   it('plays the finisher from first to last frame', () => {
     expect(finisherFrame(0)).toBe(0);
-    expect(finisherFrame(1200)).toBe(6);
+    expect(finisherFrame(1500)).toBe(7);
     expect(finisherX(0, 100, 0)).toBe(0);
     expect(finisherX(0, 100, 900)).toBe(100);
   });

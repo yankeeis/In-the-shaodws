@@ -3,16 +3,16 @@ export const PARRY_ANIM_MS = 500;
 export const PARRY_COOLDOWN_MS = 500;
 export const PARRY_STUN_MS = 1800;
 export const PARRY_CUE_MS = 420;
-export const FINISHER_MS = 1300;
-export const FINISHER_DASH_FROM_MS = 260;
-export const FINISHER_DASH_TO_MS = 520;
-export const FINISHER_HIT_MS = 820;
+export const FINISHER_MS = 1600;
+export const FINISHER_DASH_FROM_MS = 450;
+export const FINISHER_DASH_TO_MS = 800;
+export const FINISHER_HIT_MS = 960;
 export const FINISHER_DAMAGE = 4;
 export const FINISHER_BEHIND_PX = 90;
 export const AIR_JUMPS = 1;
 export const COMBO_SWING_ANIMS = ['assassin-attack', 'assassin-atk2', 'assassin-atk3'] as const;
 
-const FINISHER_FRAME_ENDS: readonly number[] = [180, 260, 360, 460, 900, 1100];
+const FINISHER_FRAME_ENDS: readonly number[] = [170, 320, 450, 650, 800, 960, 1300];
 
 export const finisherFrame = (elapsedMs: number): number => {
   const frame = FINISHER_FRAME_ENDS.findIndex((end) => elapsedMs < end);

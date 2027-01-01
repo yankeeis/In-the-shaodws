@@ -58,7 +58,7 @@ describe('skill descriptions', () => {
     expect(dash.description).toContain('200 %');
     expect(dash.description).toContain('Kraujo žymė');
     expect(dash.description).toContain('laukimas dingsta');
-    expect(fan.description).toContain('5 durklai po 80 %');
+    expect(fan.description).toContain('5 kraujo pjūviai po 80 %');
     expect(fan.description).toContain('dar vieną žymę');
     expect(dance.description).toContain('250 %');
     expect(dance.description).toContain('susprogdina Kraują');
