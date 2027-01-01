@@ -15,6 +15,7 @@ import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
+import { ShadowWisps } from './shadow-wisps';
 import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
 import type { TownHouse } from '../game/town-lights';
@@ -648,6 +649,7 @@ export class StepAScene extends Phaser.Scene {
   }
   private atmosphere: Atmosphere | null = null;
   private grass: Grass | null = null;
+  private wisps!: ShadowWisps;
 
   private buildWorld(): void {
     this.atmosphere = new Atmosphere(this);
@@ -758,6 +760,7 @@ export class StepAScene extends Phaser.Scene {
     }
     this.buildLocationProps();
     this.fx = new SkillFxLayer(this);
+    this.wisps = new ShadowWisps(this);
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
     this.time.delayedCall(1500, () => this.grantUnreachableShadows());
     const beaten = this.enemies.find((enemy) => enemy.kind === this.guardAlreadyBeaten());
@@ -5231,6 +5234,7 @@ export class StepAScene extends Phaser.Scene {
       this.tweens.killTweensOf(enemy.sprite);
       this.tweens.add({ targets: enemy.sprite, x: away * 16, angle: away * 24, alpha: 0, scaleY: enemy.scale * 0.6, duration: enemy.behaviour === 'boss' ? 900 : 380, ease: 'Quad.easeIn' });
       this.fx.play('smoke', at.x, this.floorOf(enemy) + 4, { scale: enemy.behaviour === 'boss' ? 1.6 : 0.8 });
+      this.wisps.burst(at, this.time.now);
     }
     if (enemy === this.morvenaEnemy) {
       this.tweens.killTweensOf(enemy.sprite);
@@ -5638,6 +5642,7 @@ export class StepAScene extends Phaser.Scene {
     this.hero.setVisible(this.time.now >= this.vanishUntil && !this.shadowFx.transformed);
     this.daggerGlow.update(this.daggerColor(), this.time.now);
     this.heroEmissive.update(this.time.now);
+    this.wisps.update(this.time.now, this.camX, this.groundScreenY, { x: this.hero.x, y: this.hero.y - 60 });
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
