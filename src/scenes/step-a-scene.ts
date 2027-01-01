@@ -17,6 +17,7 @@ import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
 import { HeroDust } from './hero-dust';
 import { HeroScarf } from './hero-scarf';
+import { SwampGround } from './swamp-ground';
 import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
 import type { TownHouse } from '../game/town-lights';
@@ -328,6 +329,7 @@ export class StepAScene extends Phaser.Scene {
   private heroEmissive!: HeroEmissive;
   private heroScarf!: HeroScarf;
   private heroDust!: HeroDust;
+  private swampGround!: SwampGround;
   private fx!: SkillFxLayer;
   private floatLayer!: Phaser.GameObjects.Container;
   private edgeGfx!: Phaser.GameObjects.Graphics;
@@ -448,6 +450,7 @@ export class StepAScene extends Phaser.Scene {
     trackSceneLoading(this);
     loadHero(this);
     HeroScarf.preload(this);
+    SwampGround.preload(this);
     for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       if (this.textures.exists(key)) continue;
       const sheet = sheetByKey(key);
@@ -712,6 +715,7 @@ export class StepAScene extends Phaser.Scene {
       this.propNodes.push({ x, node: this.add.image(0, 0, `veikai-${name}`).setOrigin(0.5, 1).setDepth(4) });
     }
     this.worldGfx = this.add.graphics().setDepth(5);
+    this.swampGround = new SwampGround(this, 5.01);
     this.chapterGfx = this.add.graphics().setDepth(11);
     for (const npc of NPCS) this.makeNpc(npc, DIALOGUES[npc.name]?.[0] ?? '');
     const houseLines = ['Lova dar šilta. Ant stalo dvi lėkštės — viena neliesta.', 'Ant sienos šeimos paveikslas. Figūros lieka, šešėlių po jomis nėra.', 'Vaiko žaislas prie durų. Namuose nieko nėra jau metus.'];
@@ -5507,7 +5511,7 @@ export class StepAScene extends Phaser.Scene {
       const points: Phaser.Math.Vector2[] = [];
       for (let wx = segFrom; wx <= segTo; wx += 18) points.push(new Phaser.Math.Vector2(wx - this.camX, this.groundScreenY + groundAt(wx)));
       points.push(new Phaser.Math.Vector2(segTo - this.camX, this.groundScreenY + groundAt(segTo)));
-      gfx.fillStyle(location.ground, 1);
+      gfx.fillStyle(zoneAt(location.fromX).id === 'nashum' ? 0x000000 : location.ground, 1);
       gfx.fillPoints([...points, new Phaser.Math.Vector2(segTo - this.camX, height), new Phaser.Math.Vector2(segFrom - this.camX, height)], true);
       gfx.lineStyle(3, 0x3d3a33, 1);
       gfx.strokePoints(points, false);
@@ -5515,6 +5519,7 @@ export class StepAScene extends Phaser.Scene {
     const startCol = Math.floor((this.camX - 60) / 46);
     for (let col = startCol; col * 46 < this.camX + width + 60; col += 1) {
       const wx = col * 46;
+      if (zoneAt(wx).id === 'nashum') continue;
       gfx.fillStyle(zoneAt(wx).stone, 1);
       for (let row = 0; row < 7; row += 1) {
         const cx = wx - this.camX + (row % 2) * 23;
@@ -5523,6 +5528,8 @@ export class StepAScene extends Phaser.Scene {
         gfx.fillEllipse(cx, cy, 42, 26);
       }
     }
+    const swamp = LOCATIONS.filter((location) => zoneAt(location.fromX).id === 'nashum');
+    this.swampGround.update({ fromX: Math.min(...swamp.map((location) => location.fromX)), toX: Math.max(...swamp.map((location) => location.toX)), camX: this.camX, groundY: this.groundScreenY, groundAt });
     this.drawZoneProps(gfx, width);
     this.drawChapterEffects();
     if (place.id === 'veikai') this.drawVeikaiWindows(gfx, width);
