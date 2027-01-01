@@ -89,7 +89,7 @@ export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   dulzigra: { epithet: 'Akmens kirminas', motion: 'burrow', spriteFile: 'assets/zones/dulzigra_attack.png', frameWidth: 192, frameHeight: 160 },
   gradul: { epithet: 'Mėlynos širdies milžinas', motion: 'slam', spriteFile: 'assets/stage1/gradul_idle.png', frameWidth: 336, frameHeight: 232 },
   umgra: { epithet: 'Pelkės rijikė', motion: 'swell', spriteFile: 'assets/zones/umgra_attack.png', frameWidth: 192, frameHeight: 160 },
-  nashvei: { epithet: 'Šešėlių žynė', motion: 'drift', spriteFile: 'assets/zones/nashvei_attack.png', frameWidth: 192, frameHeight: 160 },
+  nashvei: { epithet: 'Šešėlių žynė', motion: 'drift', spriteFile: 'assets/stage1/nashvei_idle.png', frameWidth: 336, frameHeight: 232 },
   oruzi: { epithet: 'Šviesos rijikas', motion: 'flicker', spriteFile: 'assets/zones/oruzi_attack.png', frameWidth: 192, frameHeight: 160 },
   shovei: { epithet: 'Šešėlių valdovas', motion: 'shadow', spriteFile: 'assets/stage1/umbrakh_slash.webp', frameWidth: 384, frameHeight: 272 },
   tarren: { epithet: 'Paskutinis signalininkas', motion: 'signal', spriteFile: 'assets/zones/tarren_attack.png', frameWidth: 192, frameHeight: 160 },
