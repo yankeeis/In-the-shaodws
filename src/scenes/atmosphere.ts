@@ -20,6 +20,8 @@ const BEAM = 'atmo-beam';
 const GLOW = 'atmo-glow';
 const MIST = 'atmo-mist';
 const DOT = 'atmo-dot';
+const HAZE = 'atmo-haze';
+const HAZE_LAYERS = [{ depth: 1.1, alpha: 0.42 }, { depth: 1.3, alpha: 0.28 }, { depth: 1.5, alpha: 0.15 }] as const;
 const BEAM_COUNT = 5;
 const BEAM_SPACING = 190;
 const BEAM_PARALLAX = 0.55;
@@ -66,12 +68,26 @@ export class Atmosphere {
   private readonly mist: Phaser.GameObjects.Image[];
   private readonly embers: Phaser.GameObjects.Image[];
   private readonly glows: Phaser.GameObjects.Image[] = [];
+  private readonly haze: Phaser.GameObjects.Image[];
+  private readonly sun: Phaser.GameObjects.Image;
 
   constructor(private readonly scene: Phaser.Scene) {
     canvasTexture(scene, BEAM, 256, 512, beam);
     canvasTexture(scene, GLOW, 128, 128, (context) => radial(context, 128));
     canvasTexture(scene, MIST, 128, 128, (context) => radial(context, 128));
     canvasTexture(scene, DOT, 3, 3, (context) => { context.fillStyle = '#ffffff'; context.fillRect(0, 0, 3, 3); });
+    canvasTexture(scene, HAZE, 4, 256, (context) => {
+      const gradient = context.createLinearGradient(0, 0, 0, 256);
+      gradient.addColorStop(0, 'rgba(255,255,255,0)');
+      gradient.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+      gradient.addColorStop(0.85, 'rgba(255,255,255,1)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0.7)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 4, 256);
+    });
+    this.haze = HAZE_LAYERS.map(({ depth, alpha }, index) => scene.add.image(0, 0, HAZE).setOrigin(0, 1).setDepth(depth).setAlpha(alpha)
+      .setTint(index === 0 ? 0xd99a86 : index === 1 ? 0xb9808a : 0x9a6a80).setScrollFactor(0).setVisible(false));
+    this.sun = scene.add.image(0, 0, GLOW).setDepth(0.9).setTint(0xffb070).setBlendMode(Phaser.BlendModes.ADD).setScrollFactor(0).setVisible(false);
     const make = (count: number, key: string, depth: number, tint: number, blend: Phaser.BlendModes): Phaser.GameObjects.Image[] =>
       Array.from({ length: count }, () => scene.add.image(0, 0, key).setDepth(depth).setTint(tint).setBlendMode(blend).setScrollFactor(0).setVisible(false));
     this.beams = make(BEAM_COUNT, BEAM, 2.4, 0xffd59a, Phaser.BlendModes.ADD);
@@ -82,6 +98,9 @@ export class Atmosphere {
 
   update(frame: AtmosphereFrame): void {
     const { active, time, camX, width, groundY } = frame;
+    this.haze.forEach((image) => image.setVisible(active).setPosition(0, groundY + 6).setDisplaySize(width, groundY * 0.78));
+    this.sun.setVisible(active).setPosition(width * 0.78 - wrap(camX * 0.015, 24), groundY * 0.36)
+      .setDisplaySize(width * 1.25, width * 1.25).setAlpha(0.42 + 0.04 * Math.sin(time / 2600));
     const span = BEAM_COUNT * BEAM_SPACING;
     this.beams.forEach((image, index) => {
       const x = wrap(index * BEAM_SPACING + (index % 2) * 47 - camX * BEAM_PARALLAX, span) - 120;
