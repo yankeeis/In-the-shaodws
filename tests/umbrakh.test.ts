@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import * as U from './umbrakh';
+import * as U from '../src/game/umbrakh';
 
 describe('umbrakh', () => {
   it('uses only existing frames, in time order', () => {

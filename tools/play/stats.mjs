@@ -1,0 +1,16 @@
+import {launch,boot} from './lib.mjs';const b=await launch();let bad=0;
+const ok=(l,v,x='')=>{if(!v)bad++;console.log(v?'OK  ':'FAIL',l,x)};
+const store={'-has-weapon':'1','-dodge-tip':'1','-hold-tip':'1','-shadow-heard':'1','-veitar-seen':'1','-shadows':'{"owned":[],"equipped":null}','-talents2-assassin':'{"ranks":[5,0,0,0,0,0,0,0,0],"paid":[1,0,0,0,0,0,0,0,0],"bonus":0,"spent":45}'};
+const p=await boot(b,5191,{cls:'assassin',level:16,stage:16,store,virtual:true});
+await p.evaluate(()=>{S.closePanel();S.openTab('talents');__step(2)});
+ok('grąžintas auksas už talentus',await p.evaluate(()=>S.state.gold>=45),await p.evaluate(()=>S.state.gold));
+const before=await p.evaluate(()=>[S.heroDamage(),S.heroMaxHp()]);
+for(let i=0;i<20;i++)await p.locator('[data-stat=strength]').click();
+for(let i=0;i<12;i++)await p.locator('[data-stat=endurance]').click();
+const after=await p.evaluate(()=>[S.heroDamage(),S.heroMaxHp()]);
+ok('žala ir gyvybės auga',after[0]>before[0]&&after[1]>before[1],before+' -> '+after);
+ok('taškai baigėsi',await p.locator('[data-stat=mind]').isDisabled());
+ok('išsaugota',await p.evaluate(()=>JSON.parse(localStorage['in-the-shadows-step-a-v1-stats']).strength===20));
+await p.evaluate(()=>__step(2));await p.screenshot({path:'stats.png'});
+ok('be klaidų',p.errs.length===0,p.errs.join(' | '));
+await b.close();process.exit(bad?1:0);

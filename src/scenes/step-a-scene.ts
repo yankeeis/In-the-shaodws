@@ -53,9 +53,10 @@ import { autoQuestAction, canTalkToNpc, nearestTalkNpc } from '../game/dialogue'
 import { GEAR_SETS, SET_HP_BONUS, SET_STUN_CHANCE, SET_STUN_COOLDOWN_MS, SET_STUN_MS, isSetKey, rollSetDrop, setPiecesWorn } from '../game/sets';
 import { itemIconFile, itemIconHtml, namedItemIcon } from '../game/item-icons';
 import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziveth-shop';
-import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankCap, talentRankPrice } from '../game/talents';
-import type { TalentEffects, TalentState } from '../game/talents';
-import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
+import { STATS, STAT_POINTS_PER_LEVEL, addStatPoint, emptyStats, freeStatPoints, loadStats, statEffects, talentGoldRefund } from '../game/stats';
+import type { StatState } from '../game/stats';
+import type { TalentEffects } from '../game/talents';
+import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip } from '../game/skill-sprites';
 import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
 import { KETHTAR_AXE_RANGE, KETHTAR_AXE_SPEED, KETHTAR_LONG_STUN_MS, KETHTAR_MOVES, KETHTAR_MOVES_BEFORE_TIRED, KETHTAR_PARRIES_FOR_LONG_STUN, KETHTAR_SLAM_JUMP_PX, KETHTAR_SLAM_REACH, KETHTAR_TEST_ENDLESS_HP, KETHTAR_TIRED_MS, KETHTAR_PHASE2_MOVES_BEFORE_TIRED, KETHTAR_PHASE2_SPEED, kethtarFeint, kethtarFrame, kethtarHold, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame, type KethtarMove } from '../game/kethtar';
 import { SHOKETH_PLATFORMS, buildPlatforms, floorAt, sameLevel, parseOpenedChests, type Platform } from '../game/platforms';
@@ -364,8 +365,7 @@ export class StepAScene extends Phaser.Scene {
   private readonly keys = new Set<string>();
   private panelTab = '';
   private selectedBag = 'pickaxe';
-  private selectedTalent = 0;
-  private talents: TalentState = emptyTalentState();
+  private stats: StatState = emptyStats();
   private rushUntil = 0;
   private stunReadyAt = 0;
   private setMisses = 0;
@@ -528,8 +528,9 @@ export class StepAScene extends Phaser.Scene {
     loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
-    this.talents = loadTalentState(this.heroKind, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`),
-      window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
+    const statsRaw = window.localStorage.getItem(`${SAVE_KEY}-stats`);
+    this.stats = loadStats(statsRaw);
+    this.state.gold += talentGoldRefund(statsRaw, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`));
     this.stunReadyAt = 0; this.setMisses = Number(window.localStorage.getItem(`${SAVE_KEY}-set-misses`)) || 0;
     this.rushUntil = 0; this.secondWindAt = 0; this.splashing = false;
     this.weaponEquipped = window.localStorage.getItem(`${SAVE_KEY}-weapon`) !== 'off';
@@ -2393,7 +2394,7 @@ export class StepAScene extends Phaser.Scene {
       <nav class="sa-tabs">
         <button type="button" data-tab="hero">${ICONS.shield}<span>Herojus</span></button>
         <button type="button" data-tab="bag">${ICONS.bag}<span>Krepšys</span></button>
-        <button type="button" data-tab="talents">${ICONS.star}<span>Talentai</span></button>
+        <button type="button" data-tab="talents">${ICONS.star}<span>Savybės</span></button>
         <button type="button" data-tab="monsters">${ICONS.book}<span>Monstrai</span></button>
       </nav>
       <div class="sa-sheet hidden"><div class="sa-sheet-card">
@@ -2588,7 +2589,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private effects(): TalentEffects {
-    const talents = talentEffects(this.heroKind, this.talents.ranks);
+    const talents = statEffects(this.stats);
     const powers = powerEffects(this.letters);
     return {
       ...talents,
@@ -2634,7 +2635,7 @@ export class StepAScene extends Phaser.Scene {
       title: `Naujas lygis ${this.state.level}!`,
       lines: [
         `+${gains.maxHp * levels} gyvybės · +${gains.damage * levels} žala`,
-        `+${levels * 2} talento taškai · gyvybės atstatytos`,
+        `+${levels * STAT_POINTS_PER_LEVEL} savybių taškai · gyvybės atstatytos`,
         ...unlocks,
       ],
     };
@@ -3617,7 +3618,7 @@ export class StepAScene extends Phaser.Scene {
         return `<button type="button" class="pn-skill${unlocked ? '' : ' locked'}" data-skill-desc="${i}" title="${skillTooltip(def)}"><span class="skill-icons">${skillIconHtml(this.heroKind, i, def)}</span><span><b>${def.name}</b><small>${unlocked ? 'Atrakinta' : `Nuo lygio ${def.unlockLevel}`}</small></span></button>`;
       }).join('')}</div>
       <p class="pn-skill-desc">Paspausk gebėjimą – parodysiu, ką jis daro.</p>
-      <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, 2 talento taškai</p>
+      <p class="pn-shop-note">Patirtis ${this.state.xp}/${stats.xpNeeded} · kitas lygis: +${levelUpGains(this.heroKind).maxHp} gyvybės, +${levelUpGains(this.heroKind).damage} žala, 2 savybių taškai</p>
       <div class="pn-selected">${detail}</div>`;
     this.bindHeroTabs();
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-skill-desc]').forEach((button) =>
@@ -3718,55 +3719,31 @@ export class StepAScene extends Phaser.Scene {
       this.save(); this.renderBagPanel(); this.refreshUi();
     });
   }
-  private saveTalents(): void {
-    writeSaveEntries(window.localStorage, [[`${SAVE_KEY}-talents2-${this.heroKind}`, JSON.stringify(this.talents)]]);
-  }
   private renderTalentsPanel(): void {
     if (!this.sheetBody) return;
-    const defs = CLASS_TALENTS[this.heroKind];
-    const ranks = this.talents.ranks;
-    const free = freeTalentPoints(this.talents, this.state.level);
-    const header = `<div class="pn-talent-row pn-branch-row">${talentBranches(this.heroKind).map((b) => `<span class="pn-branch">${b}</span>`).join('')}</div>`;
-    const rows = [0, 1, 2].map((row) => `<div class="pn-talent-row">${[0, 1, 2].map((col) => {
-      const index = row * 3 + col;
-      const def = defs[index];
-      return `<button type="button" class="pn-talent${this.selectedTalent === index ? ' selected' : ''}" data-talent="${index}" title="${def?.name ?? ''}">${def ? `<img src="${talentIconFile(this.heroKind, def.id)}" alt="" class="pn-talent-icon" />` : ''}<span class="pn-count">${ranks[index] ?? 0}</span></button>`;
-    }).join('')}</div>`).join('');
-    const sel = defs[this.selectedTalent];
-    const rank = ranks[this.selectedTalent] ?? 0;
-    const cap = talentRankCap(this.state.level);
-    const price = free > 0 ? 0 : talentRankPrice(rank);
-    const label = rank >= TALENT_MAX_RANK ? '<small>Pilna</small>' : rank >= cap ? '<small>Kelk<br>lygį</small>' : price === 0 ? '+1' : `+1<small>${price} ●</small>`;
-    const perks = (sel?.perks ?? []).map(([text], i) => {
-      const at = TALENT_PERK_RANKS[i] ?? TALENT_MAX_RANK;
-      return `<div class="pn-perk${rank >= at ? ' on' : ''}">${rank >= at ? '✓' : ICONS.lock} <b>${at}</b> ${text}</div>`;
-    }).join('');
+    const free = freeStatPoints(this.stats, this.state.level);
     const atFire = this.nearestCampfire() !== null;
+    const spent = STATS.some((stat) => this.stats[stat.id] > 0);
+    const rows = STATS.map((stat) => `<div class="pn-selected"><span class="pn-sel-text pn-stat-text"><b>${stat.name} ${this.stats[stat.id]}</b><small>${stat.desc}</small></span>
+      <button type="button" class="pn-btn" data-stat="${stat.id}" ${free > 0 ? '' : 'disabled'}>+1</button></div>`).join('');
     this.sheetBody.innerHTML = `
-      <div class="pn-title-row"><h2>${ICONS.star} Talentai</h2><span class="pn-count-box">${ICONS.star} ${free} · ${this.state.gold} aukso</span></div>
-      <div class="pn-selected pn-talent-detail">
-        ${sel ? `<img src="${talentIconFile(this.heroKind, sel.id)}" alt="" class="pn-talent-icon pn-talent-icon-big" />` : ''}<span class="pn-sel-text"><b>${sel?.name ?? ''} ${rank}/${TALENT_MAX_RANK}</b><small>${sel?.desc ?? ''}</small></span>
-        <button type="button" class="pn-btn pn-plus" data-act="plus" ${rank >= cap || price > this.state.gold ? 'disabled' : ''}>${label}</button>
-        <div class="pn-perks">${perks}</div>
-      </div>
-      ${header}${rows}
-      <button type="button" class="pn-btn pn-respec" data-act="respec" ${atFire && ranks.some((n) => n > 0) ? '' : 'disabled'}>Permesti talentus${atFire ? '' : ' (prie laužo)'}</button>`;
-    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-talent]').forEach((button) =>
-      button.addEventListener('click', () => { this.selectedTalent = Number(button.dataset['talent']) || 0; this.renderTalentsPanel(); }));
-    this.sheetBody.querySelector('[data-act="plus"]')?.addEventListener('click', () => {
-      const beforeMax = this.heroMaxHp();
-      const paid = buyTalentRank(this.talents, this.selectedTalent, this.state.level, this.state.gold);
-      if (paid === null) return;
-      this.state.gold -= paid;
-      this.saveTalents(); this.save();
-      this.hp += Math.max(0, this.heroMaxHp() - beforeMax);
-      sfx('levelup');
-      this.renderTalentsPanel(); this.refreshUi();
-    });
+      <div class="pn-title-row"><h2>${ICONS.star} Savybės</h2><span class="pn-count-box">${ICONS.star} ${free}</span></div>
+      ${rows}
+      <button type="button" class="pn-btn pn-respec" data-act="respec" ${atFire && spent ? '' : 'disabled'}>Perskirstyti${atFire ? '' : ' (prie laužo)'}</button>`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-stat]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const stat = STATS.find((entry) => entry.id === button.dataset['stat']);
+        const beforeMax = this.heroMaxHp();
+        if (!stat || !addStatPoint(this.stats, stat.id, this.state.level)) return;
+        this.hp += Math.max(0, this.heroMaxHp() - beforeMax);
+        this.save();
+        sfx('levelup');
+        this.renderTalentsPanel(); this.refreshUi();
+      }));
     this.sheetBody.querySelector('[data-act="respec"]')?.addEventListener('click', () => {
-      this.state.gold += resetTalents(this.talents);
-      this.saveTalents(); this.save();
+      this.stats = emptyStats();
       this.hp = Math.min(this.hp, this.heroMaxHp());
+      this.save();
       sfx('click');
       this.renderTalentsPanel(); this.refreshUi();
     });
@@ -3850,7 +3827,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts })],
       [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
       [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
-      [`${SAVE_KEY}-path`, this.path ?? ''],
+      [`${SAVE_KEY}-stats`, JSON.stringify(this.stats)], [`${SAVE_KEY}-path`, this.path ?? ''],
       [`${SAVE_KEY}-trophies`, JSON.stringify(this.trophies)],
       [`${SAVE_KEY}-set-misses`, String(this.setMisses)],
       [`${SAVE_KEY}-boss-rewards`, JSON.stringify(this.claimedBossRewards)],

@@ -517,6 +517,8 @@ body.reduced-motion .flying-coin { transition: none; }
 .pn-perk svg { display: inline-block; width: 12px; height: 12px; }
 .pn-perk.on { color: #9fe0a0; }
 .pn-respec { display: block; width: 100%; margin-top: 10px; font-size: 18px; }
+.step-a-ui .pn-stat-text { flex: 1; min-width: 0; }
+.step-a-ui .pn-stat-text + .pn-btn { flex: none; min-width: 58px; min-height: 48px; }
 .sa-top { position: absolute; z-index: 20; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; align-items: flex-start; gap: 8px; }
 .sa-portrait { position: relative; width: 46px; height: 46px; flex: 0 0 46px; border: 2px solid #A98547; background-color: #241a20; background-image: url("heroes/assassin_idle.png"); background-size: 672px 72px; background-position: -24px -4px; image-rendering: pixelated; }
 .hero-archer .sa-portrait { background-image: url("heroes/archer_idle.png"); }
