@@ -9,6 +9,8 @@ import { GEAR_SLOTS, GEAR_SLOT_UNLOCK, ownsTier, GEAR_MAX_UPGRADE, GEAR_SLOT_NAM
 import type { GearPiece, GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
+import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVENA_GUARD_MULT, MORVENA_OPEN_MULT, MORVENA_TEST_ENDLESS_HP, SKY_LIMIT_Y, TOWER_PLATFORMS, TOWER_X } from '../game/morvena';
+import { MorvenaFight } from './morvena-fight';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
 import { HERO_ORIGIN_X, HERO_ORIGIN_Y, loadHero, makeHeroAnims } from './hero-sprite';
@@ -183,6 +185,8 @@ interface Ore { x: number; hp: number; maxHp: number; respawnAt: number; shakeUn
 interface Npc { x: number; name: string; fromStage: number | undefined; untilStage: number | undefined; line: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; }
 interface InteractPoint { x: number; target: string; node: Phaser.GameObjects.Container; bang: Phaser.GameObjects.Text; img: Phaser.GameObjects.Image | null; done: boolean; line: string; respawnAt?: number | undefined; fadeUntil?: number | undefined }
 
+const MORVENA_SHEETS = ['hover', 'dive', 'needles', 'dust', 'slam', 'tired', 'enrage', 'hurt', 'death'] as const;
+
 // Stone tiers: [fromX, toX, topOffset] — negative is higher. Village flat at left.
 const TIERS: readonly (readonly [number, number, number])[] = [
   [0, 980, 0], [980, 1220, -38], [1220, 1480, -76], [1480, 1760, -38],
@@ -239,6 +243,10 @@ export class StepAScene extends Phaser.Scene {
   private grounded = true;
   private facing = 1;
   private camX = 0;
+  private morvena: MorvenaFight | null = null;
+  private morvenaEnemy: Enemy | null = null;
+  private towerBuilt = false;
+  private mothSaved = false;
   private camLead = CAMERA_LEAD;
   private groundScreenY = 540;
   private auto = false;
@@ -454,6 +462,8 @@ export class StepAScene extends Phaser.Scene {
     for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned', 'brother-house-shade', 'brother-house-home']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
     for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
+    for (const sheet of MORVENA_SHEETS) this.load.spritesheet(`morvena-${sheet}`, `assets/stage1/morvena_${sheet}.png`, { frameWidth: 192, frameHeight: 208 });
+    this.load.image('morvena-needle', 'assets/stage1/morvena_needle.png');
     for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
       if (!this.textures.exists(key)) this.load.image(key, encodeURI(imageByKey(key).file));
     }
@@ -553,6 +563,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private makeStage1Anims(): void {
+    if (!this.anims.exists('morvena-idle')) this.anims.create({ key: 'morvena-idle', frames: this.anims.generateFrameNumbers('morvena-hover', { start: 0, end: 5 }), frameRate: 9, repeat: -1 });
     for (const [key, end, duration] of [['assassin-atk2', 3, 300], ['assassin-atk3', 5, 360], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
@@ -599,7 +610,7 @@ export class StepAScene extends Phaser.Scene {
     const sky = this.add.graphics().setDepth(0).setScrollFactor(0);
     sky.fillGradientStyle(0x4a3555, 0x7a4a4a, 0xf0b95e, 0xe08a3c, 1);
     sky.fillRect(0, 0, 4000, 2000);
-    this.skyBackdrop = this.add.image(0, 0, 'orutar-sky').setOrigin(0, 0).setDepth(0.5).setAlpha(0.38).setTint(0xc9a37a);
+    this.skyBackdrop = this.add.image(0, 0, 'orutar-sky').setOrigin(0, 0).setDepth(0.5).setAlpha(0.38).setTint(0xc9a37a).setScrollFactor(0);
     this.skyDecor = this.add.graphics().setDepth(0.6).setScrollFactor(0);
     const layerDefs = [
       { key: 'bg-sunset-forest-layer3', factor: 0.12, alpha: 0.55, zone: 'shoketh', sourceHeight: 180, fade: true },
@@ -624,7 +635,7 @@ export class StepAScene extends Phaser.Scene {
     layerDefs.forEach((def, index) => {
       const order = layerDefs.slice(0, index).filter((entry) => entry.zone === def.zone).length;
       const sprite = this.add.tileSprite(0, 0, 640, def.sourceHeight, def.fade ? this.fadedLayerKey(def.key) : def.key)
-        .setOrigin(0, 0).setDepth(1 + order * 0.2).setAlpha(0);
+        .setOrigin(0, 0).setDepth(1 + order * 0.2).setAlpha(0).setScrollFactor(0);
       this.layers.push({ sprite, factor: def.factor, zone: def.zone, sourceHeight: def.sourceHeight, baseAlpha: def.alpha });
     });
     this.horizonHaze = this.add.graphics().setDepth(2.2).setScrollFactor(0);
@@ -678,6 +689,7 @@ export class StepAScene extends Phaser.Scene {
     for (const [kind, x] of ALL_MOB_PLACEMENTS) this.makeEnemy(kind, x);
     this.buildRareMobs();
     this.buildPerches();
+    this.buildMorvena();
     // End of Shoketh: mini-boss Kethtar, then boss Orunash in his clearing
     this.makeEnemy('kethtar', BOSS_STATS.kethtar.homeX);
     this.makeEnemy('orunash', BOSS_STATS.orunash.homeX);
@@ -1213,6 +1225,81 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
+  private hasMothHeart(): boolean { return window.localStorage.getItem(`${SAVE_KEY}-moth-heart`) === '1'; }
+
+  private inSky(): boolean { return this.heroY < SKY_LIMIT_Y; }
+
+  private bossFight(): boolean { return this.bossArena !== null || this.inSky(); }
+
+  private buildMorvena(): void {
+    this.towerBuilt = false;
+    this.mothSaved = false;
+    const arena: Platform = { ...ARENA_PLATFORM };
+    this.platforms = [...this.platforms, arena];
+    const enemy = this.makeEnemy('morvena', TOWER_X + 150);
+    enemy.perch = arena;
+    enemy.node.setVisible(false);
+    this.morvenaEnemy = enemy;
+    this.morvena = new MorvenaFight(this, {
+      hero: () => ({ x: this.heroX, y: this.heroY, grounded: this.grounded, down: this.hp <= 0 }),
+      teleport: (x, y) => {
+        this.heroX = x; this.heroY = y; this.vy = 0; this.grounded = true; this.facing = 1;
+        this.auto = false; this.autoHeld = false; this.clearControls();
+        this.cameras.main.fadeIn(420, 12, 6, 20);
+        this.positionWorld();
+      },
+      hurt: (damage) => this.hurtHero(damage),
+      parried: (threatX) => {
+        if (!parries(this.time.now, this.parryAt, this.facing, this.heroX, threatX)) return false;
+        this.parryReadyAt = 0;
+        this.invulnUntil = Math.max(this.invulnUntil, this.time.now + 500);
+        this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: 0xffe9a8, scale: 1.6 });
+        this.cameras.main.shake(120, 0.006);
+        return true;
+      },
+      cue: (msLeft) => { this.parryCue(enemy, msLeft); },
+      say: (x, y, text, color) => this.floating(x, y, text, color, 20, 900),
+      toast: (text) => this.toast(text),
+      shake: (ms, strength) => this.cameras.main.shake(ms, strength),
+      heroDamage: () => this.heroDamage(),
+      heroMaxHp: () => this.heroMaxHp(),
+      unlocked: () => this.defeatedBosses.includes('kethtar'),
+      beaten: () => this.hasMothHeart(),
+    }, enemy, arena);
+    this.morvena.reset();
+  }
+
+  private updateMorvena(time: number, dt: number): void {
+    if (!this.towerBuilt && this.defeatedBosses.includes('kethtar')) {
+      this.towerBuilt = true;
+      for (const platform of TOWER_PLATFORMS) {
+        const image = this.add.image(0, 0, `platform-${platform.image}`).setOrigin(0.5, 0).setDepth(5);
+        this.platforms = [...this.platforms, platform];
+        this.platformNodes.push({ platform, image, chest: null });
+      }
+    }
+    if (this.inSky()) {
+      this.heroX = this.morvena?.clampX(this.heroX) ?? this.heroX;
+      this.auto = false;
+    }
+    if (!this.bossFight()) this.mothSaved = false;
+    this.morvena?.update(time, dt, this.camX, this.groundScreenY);
+    const climbing = this.towerBuilt && Math.abs(this.heroX - TOWER_X) < 280;
+    const wanted = this.inSky() ? ARENA_Y : climbing ? Math.min(0, this.heroY + 190) : 0;
+    const camera = this.cameras.main;
+    camera.scrollY = this.inSky() || camera.scrollY < SKY_LIMIT_Y ? wanted : camera.scrollY + (wanted - camera.scrollY) * Math.min(1, dt * 7);
+  }
+
+  private drawEnemyBar(enemy: Enemy): void {
+    enemy.hpBar.clear();
+    if (!enemy.alive) return;
+    const barW = 110;
+    enemy.hpBar.fillStyle(0x17100c, 0.85);
+    enemy.hpBar.fillRect(-barW / 2, -enemy.height - 10, barW, 6);
+    enemy.hpBar.fillStyle(0xf2bf4c, 1);
+    enemy.hpBar.fillRect(-barW / 2 + 1, -enemy.height - 9, (barW - 2) * Phaser.Math.Clamp(enemy.hp / enemy.maxHp, 0, 1), 4);
+  }
+
   private updatePerches(): void {
     const width = this.scale.width;
     for (const node of this.platformNodes) {
@@ -1244,7 +1331,12 @@ export class StepAScene extends Phaser.Scene {
     const fx = this.effects();
     if (Math.random() < fx.dodgeChance) { this.floating(this.heroX, this.heroY - 84, 'Išvengta', '#bfe6ff'); return; }
     const amount = damageAfterArmor(this.stoneSkin && this.bossArena ? rawAmount * FLASK_DAMAGE_MULTIPLIER : rawAmount, this.heroArmor());
-    if (!(KETHTAR_TEST_ENDLESS_HP && this.bossArena?.kind === 'kethtar')) this.hp -= amount;
+    if (!(KETHTAR_TEST_ENDLESS_HP && this.bossArena?.kind === 'kethtar') && !(MORVENA_TEST_ENDLESS_HP && this.inSky())) this.hp -= amount;
+    if (this.hp <= 0 && this.bossFight() && !this.mothSaved && this.hasMothHeart()) {
+      this.mothSaved = true;
+      this.hp = Math.round(this.heroMaxHp() * MOTH_HEART_SAVE_SHARE); this.invulnUntil = this.time.now + 1500;
+      this.floating(this.heroX, this.heroY - 120, 'Kandies širdis!', '#d8a8ff');
+    }
     if (fx.thornsPct > 0) {
       const foe = this.nearestEnemy(150);
       if (foe) this.splashFoe(foe, this.heroDamage() * fx.thornsPct);
@@ -1392,10 +1484,10 @@ export class StepAScene extends Phaser.Scene {
 
   private parry(): void {
     const now = this.time.now;
-    if (!this.bossArena || this.finisher || this.transitioning || this.animMachine.state === 'death' || now < this.parryReadyAt) return;
+    if (!this.bossFight() || this.finisher || this.transitioning || this.animMachine.state === 'death' || now < this.parryReadyAt) return;
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
     const boss = this.enemies.find((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
-    const threatX = this.axe && !this.axe.parried ? this.axe.x : boss?.x;
+    const threatX = this.inSky() ? this.morvenaEnemy?.x : this.axe && !this.axe.parried ? this.axe.x : boss?.x;
     if (threatX !== undefined) this.facing = threatX >= this.heroX ? 1 : -1;
     this.parryAt = now;
     this.shieldUntil = 0;
@@ -2431,12 +2523,12 @@ export class StepAScene extends Phaser.Scene {
   private heroDamage(): number {
     const fx = this.effects();
     return Math.round((heroStats(this.state.level, this.heroKind).damage + gearTotals(this.gear).damage
-      + fx.damageFlat) * (1 + fx.damagePct));
+      + fx.damageFlat) * (1 + fx.damagePct) * (this.hasMothHeart() ? 1 + MOTH_HEART_BONUS : 1));
   }
   private heroMaxHp(): number {
     const base = heroStats(this.state.level, this.heroKind).maxHp + gearTotals(this.gear).maxHp + this.effects().maxHp
       + (setPiecesWorn(this.gear, 'kethtar') >= 2 ? SET_HP_BONUS : 0);
-    return Math.round(base * (1 + powerEffects(this.letters).maxHpPct));
+    return Math.round(base * (1 + powerEffects(this.letters).maxHpPct) * (this.hasMothHeart() ? 1 + MOTH_HEART_BONUS : 1));
   }
   private heroArmor(): number {
     return gearTotals(this.gear).armor + this.effects().armor;
@@ -3605,7 +3697,7 @@ export class StepAScene extends Phaser.Scene {
         : '<span class="pn-monster-portrait unknown">?</span>';
       return `<div class="pn-monster-row">
         ${avatar}
-        <span class="pn-sel-text"><b>${known ? ENEMIES[kind].name : '???'}</b><small>${!known ? 'Dar nesutiktas' : main ? (kills > 0 ? 'Pagrindinis bosas · nugalėtas, liko kapas' : 'Pagrindinis bosas · kovojama vieną kartą') : `Globali užduotis: ${kills}/${tier}`}</small></span>
+        <span class="pn-sel-text"><b>${known ? ENEMIES[kind].name : '???'}</b><small>${!known ? 'Dar nesutiktas' : kind === 'morvena' ? 'Slaptas bosas' : main ? (kills > 0 ? 'Pagrindinis bosas · nugalėtas, liko kapas' : 'Pagrindinis bosas · kovojama vieną kartą') : `Globali užduotis: ${kills}/${tier}`}</small></span>
         <span class="pn-monster-count">${known ? (main ? `${Math.min(kills, 1)} / 1` : `${kills} / ${tier}`) : (main ? '? / 1' : '? / 500')}</span>
       </div>`;
     }).join('');
@@ -3839,7 +3931,7 @@ export class StepAScene extends Phaser.Scene {
   private contextKind(): 'talk' | 'mine' | 'attack' | 'interact' {
     // Inside a boss location the button is attack — never a talk/mine icon
     // borrowed from the world outside. Exceptions: grave weapon, ending.
-    if (this.bossArena && this.parried?.alive) return 'attack';
+    if (this.inSky() || (this.bossArena && this.parried?.alive)) return 'attack';
     if (bossLocationAtX(this.heroX)) {
       return this.shadowInReach() || this.nearestGraveReward()
         ? 'interact' : 'attack';
@@ -4019,7 +4111,8 @@ export class StepAScene extends Phaser.Scene {
 
   private bodyY(enemy: Enemy): number {
     const hover = HOVERING_KINDS.has(enemy.kind) ? HOVER_OFFSET : 0;
-    return this.floorOf(enemy) + hover - Math.max(14, enemy.height * 0.5);
+    const lift = enemy === this.morvenaEnemy ? this.morvena?.altitude ?? 0 : 0;
+    return this.floorOf(enemy) + hover - lift - Math.max(14, enemy.height * 0.5);
   }
   private bodyOf(enemy: Enemy): FxPoint { return { x: enemy.x, y: this.bodyY(enemy) }; }
 
@@ -4031,6 +4124,7 @@ export class StepAScene extends Phaser.Scene {
   // No shooting into the next location before entering it, and no
   // off-screen shots just because weapon range exceeds the phone screen.
   private isFoe(enemy: Enemy, range?: number): boolean {
+    if (enemy === this.morvenaEnemy && !this.morvena?.hittable) return false;
     if (!sameLevel(this.platforms, this.heroX, this.heroY, this.grounded, enemy.perch)) return false;
     const gate = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
     // Ordinary mobs are never targets inside/behind a boss location, and
@@ -4071,7 +4165,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private pressAttack(source: ChargeSource): boolean {
-    if (this.bossArena && this.time.now < this.shieldUntil) { this.parry(); return false; }
+    if (this.bossFight() && this.time.now < this.shieldUntil) { this.parry(); return false; }
     if (this.charge.source !== null) return false;
     if (this.contextKind() !== 'attack' || (this.sheet && !this.sheet.classList.contains('hidden'))) {
       this.contextAction();
@@ -4879,6 +4973,7 @@ export class StepAScene extends Phaser.Scene {
       }
       amount = Math.max(1, Math.round(amount * (enemy.bossMode === 'tired' ? VEITAR_TIRED_DAMAGE_MULT : VEITAR_GUARD_DAMAGE_MULT)));
     }
+    if (enemy === this.morvenaEnemy) amount = Math.max(1, Math.round(amount * (this.morvena?.open ? MORVENA_OPEN_MULT : MORVENA_GUARD_MULT)));
     if (enemy.kind === 'kethtar' && enemy.bossMode === 'tired') amount = Math.round(amount * KETHTAR_TIRED_DAMAGE_MULT);
     if (enemy.kind === 'orunash') amount = Math.max(1, Math.round(amount * (enemy.bossMode === 'tired' ? ORUNASH_TIRED_DAMAGE_MULT : ORUNASH_GUARD_DAMAGE_MULT)));
     if (enemy.kind === 'tarren' && enemy.bossMode === 'winded') amount = Math.round(amount * 1.5);
@@ -4944,13 +5039,20 @@ export class StepAScene extends Phaser.Scene {
     if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
     else if (enemy.kind === 'kethtar') { this.dropAxe(); this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('kethtar-death', true); }
     else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
-    else {
+    else if (enemy !== this.morvenaEnemy) {
       const at = this.bodyOf(enemy);
       enemy.sprite.anims.stop();
       enemy.sprite.setTint(0x5a4660);
       this.tweens.killTweensOf(enemy.sprite);
       this.tweens.add({ targets: enemy.sprite, x: away * 16, angle: away * 24, alpha: 0, scaleY: enemy.scale * 0.6, duration: enemy.behaviour === 'boss' ? 900 : 380, ease: 'Quad.easeIn' });
       this.fx.play('smoke', at.x, this.floorOf(enemy) + 4, { scale: enemy.behaviour === 'boss' ? 1.6 : 0.8 });
+    }
+    if (enemy === this.morvenaEnemy) {
+      this.tweens.killTweensOf(enemy.sprite);
+      this.morvena?.defeated(this.time.now);
+      window.localStorage.setItem(`${SAVE_KEY}-moth-heart`, '1');
+      this.showRewardBanner('Kandies širdis', ['+10 % žalos ir gyvybių', 'Kartą per kovą išgelbsti nuo mirties']);
+      sfx('levelup');
     }
     if (enemy === this.ownShadow?.enemy) { this.reclaimGold(enemy); return; }
     let killGold = enemy.gold;
@@ -5157,6 +5259,9 @@ export class StepAScene extends Phaser.Scene {
     this.camX = arenaGate
       ? arenaCameraX(arenaGate, this.heroX, width, this.camLead)
       : cameraXForLocation(this.heroX, width, this.camLead);
+    if (this.inSky() && this.morvenaEnemy) {
+      this.camX = Phaser.Math.Clamp((this.heroX + this.morvenaEnemy.x) / 2 - width / 2, this.heroX - width + 60, this.heroX - 60);
+    }
     this.fx.follow(this.camX, this.groundScreenY);
     this.shadowFx.follow(this.camX, this.groundScreenY);
     this.floatLayer.setPosition(-this.camX, this.groundScreenY);
@@ -5246,6 +5351,7 @@ export class StepAScene extends Phaser.Scene {
       ore.crack.setPosition(ox, oy).setVisible(!bossSpan);
     }
     for (const enemy of this.enemies) {
+      if (enemy === this.morvenaEnemy) { this.drawEnemyBar(enemy); continue; }
       if (enemy.behaviour !== 'boss') enemy.x = clampMobOutOfBossLocations(enemy.x, enemy.homeX);
       const hover = enemy.alive && HOVERING_KINDS.has(enemy.kind) ? HOVER_OFFSET + Math.sin(this.time.now / 240 + enemy.homeX) * 5 : 0;
       // Bosses/mini-bosses are never drawn standing in the open world and
@@ -5810,6 +5916,7 @@ export class StepAScene extends Phaser.Scene {
     }
     this.updateFinisher(this.time.now);
     this.updatePerches();
+    this.updateMorvena(time, dt);
     const wide = this.heroSprite.texture.key.startsWith('assassin-atk2') || this.heroSprite.texture.key === 'assassin-atk3' || this.heroSprite.texture.key === 'assassin-parry' || this.heroSprite.texture.key === 'assassin-fin';
     const half = this.heroSprite.frame.width / 2;
     if (wide) this.heroSprite.setOrigin(this.heroSprite.flipX ? (half - 16) / (half * 2) : 0.5, 79 / 82);
@@ -5833,6 +5940,7 @@ export class StepAScene extends Phaser.Scene {
     // returns to run/idle when the timed state expires — never stuck.
     // Enemies: placed, aggro close, leash home, respawn
     for (const enemy of this.enemies) {
+      if (enemy === this.morvenaEnemy) continue;
       if (enemy !== this.ownShadow?.enemy && this.isFoe(enemy) && recordSeen(this.codex, enemy.kind)) this.save();
       if (!enemy.alive) {
         if (enemy.kind === 'veitar') continue;
@@ -5867,6 +5975,7 @@ export class StepAScene extends Phaser.Scene {
       if (place.id !== locationAt(this.heroX).id) continue;
       const dist = this.heroX - enemy.x;
       const homeDist = Math.abs(enemy.x - enemy.homeX);
+      if (enemy === this.morvenaEnemy) continue;
       if (enemy.behaviour === 'boss') { this.updateBoss(enemy, time, dt); continue; }
       if (isFrozenAt(enemy.frozenUntil, time)) {
         if (enemy.sprite.anims.isPlaying) enemy.sprite.anims.pause();
@@ -5959,7 +6068,7 @@ export class StepAScene extends Phaser.Scene {
     }
     // Context action icon + skill cooldowns
     const kind = this.contextKind();
-    const shield = this.bossArena !== null && this.time.now < this.shieldUntil;
+    const shield = this.bossFight() && this.time.now < this.shieldUntil;
     this.actionBtn?.classList.toggle('parry-now', shield);
     const icon = shield ? ICONS.shield : kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
     if (this.actionBtn && this.actionBtn.dataset['icon'] !== icon) {

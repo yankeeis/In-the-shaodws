@@ -10,7 +10,7 @@ export type EnemyKind =
   | 'dulilk' | 'shozi' | 'dulzi' | 'umzi' | 'orudul' | 'dultar' | 'dulzigra' | 'gradul'
   | 'umilk' | 'nashzi' | 'nashilk' | 'umketh' | 'nashoru' | 'umtar' | 'umgra' | 'nashvei'
   | 'shotar' | 'tarnash' | 'veizi' | 'shonash' | 'veigra' | 'nashgra' | 'oruzi' | 'shovei'
-  | 'umrenzi' | 'renilk' | 'saltar' | 'tarren' | 'veitar';
+  | 'umrenzi' | 'renilk' | 'saltar' | 'tarren' | 'veitar' | 'morvena';
 export type MobBehaviour = 'melee' | 'pinecone' | 'explode' | 'split' | 'boss';
 export const ENEMY_BASE = { hp: 75, damage: 9 } as const;
 export const ENEMIES: Record<EnemyKind, {
@@ -18,6 +18,7 @@ export const ENEMIES: Record<EnemyKind, {
   height: number; attackRange: number; attackCooldownMs: number; drop: string; gold: number; behaviour: MobBehaviour;
   fixedLevel?: number; xp?: number;
 }> = {
+  morvena: { name: 'Morvena', hpMult: 1, damageMult: 1, speed: 100, height: 120, attackRange: 80, attackCooldownMs: 1000, drop: 'kandies širdis', gold: 2000, behaviour: 'boss', fixedLevel: 30, xp: 3000 },
   shoilk: { name: 'Shoilk', hpMult: 0.8, damageMult: 0.8, speed: 88, height: 28, attackRange: 46, attackCooldownMs: 1300, drop: 'pelenai', gold: 5, behaviour: 'melee' },
   kethilk: { name: 'Kethilk', hpMult: 0.6, damageMult: 0.8, speed: 58, height: 35, attackRange: 230, attackCooldownMs: 1900, drop: 'kankorėžis', gold: 6, behaviour: 'pinecone' },
   oruilk: { name: 'Oruilk', hpMult: 0.4, damageMult: 1.6, speed: 96, height: 28, attackRange: 44, attackCooldownMs: 700, drop: 'žiežirba', gold: 7, behaviour: 'explode' },
