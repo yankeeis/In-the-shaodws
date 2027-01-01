@@ -21,7 +21,7 @@ const GLOW = 'atmo-glow';
 const MIST = 'atmo-mist';
 const DOT = 'atmo-dot';
 const HAZE = 'atmo-haze';
-const HAZE_LAYERS = [{ depth: 1.1, alpha: 0.42 }, { depth: 1.3, alpha: 0.28 }, { depth: 1.5, alpha: 0.15 }] as const;
+const HAZE_LAYERS = [{ depth: 1.1, alpha: 0.58 }, { depth: 1.3, alpha: 0.44 }, { depth: 1.5, alpha: 0.24 }] as const;
 const BEAM_COUNT = 5;
 const BEAM_SPACING = 190;
 const BEAM_PARALLAX = 0.55;
@@ -86,7 +86,7 @@ export class Atmosphere {
       context.fillRect(0, 0, 4, 256);
     });
     this.haze = HAZE_LAYERS.map(({ depth, alpha }, index) => scene.add.image(0, 0, HAZE).setOrigin(0, 1).setDepth(depth).setAlpha(alpha)
-      .setTint(index === 0 ? 0xd99a86 : index === 1 ? 0xb9808a : 0x9a6a80).setScrollFactor(0).setVisible(false));
+      .setTint(index === 0 ? 0xc3bde0 : index === 1 ? 0xa9a3cc : 0x8c86b4).setScrollFactor(0).setVisible(false));
     this.sun = scene.add.image(0, 0, GLOW).setDepth(0.9).setTint(0xffb070).setBlendMode(Phaser.BlendModes.ADD).setScrollFactor(0).setVisible(false);
     const make = (count: number, key: string, depth: number, tint: number, blend: Phaser.BlendModes): Phaser.GameObjects.Image[] =>
       Array.from({ length: count }, () => scene.add.image(0, 0, key).setDepth(depth).setTint(tint).setBlendMode(blend).setScrollFactor(0).setVisible(false));

@@ -15,6 +15,7 @@ import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
+import { EdgeLight } from './edge-light';
 import { ShadowWisps } from './shadow-wisps';
 import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
@@ -414,6 +415,8 @@ export class StepAScene extends Phaser.Scene {
   private shadowBtn: HTMLButtonElement | null = null;
   private shadowFx!: ShadowFxLayer;
   private guardOutline!: RareOutline;
+  private heroRim!: EdgeLight;
+  private enemyRims = new WeakMap<Enemy, EdgeLight>();
   private lostGold: LostGold | null = null;
   private ownShadow: { readonly enemy: Enemy; readonly double: HeroDouble } | null = null;
   private shadowHeard = false;
@@ -2382,6 +2385,7 @@ export class StepAScene extends Phaser.Scene {
     this.daggerGlow = new DaggerGlow(this, this.hero, this.heroSprite);
     this.heroEmissive = new HeroEmissive(this, this.hero, this.heroSprite);
     this.guardOutline = new RareOutline(this, this.hero, this.heroSprite);
+    this.heroRim = new EdgeLight(this, this.hero, this.heroSprite);
     this.guardOutline.setVisible(false);
   }
 
@@ -5941,6 +5945,13 @@ export class StepAScene extends Phaser.Scene {
 
   private updateShadow(time: number): void {
     for (const enemy of this.enemies) enemy.rare?.sync(time);
+    this.heroRim.sync(true);
+    for (const enemy of this.enemies) {
+      const rim = this.enemyRims.get(enemy);
+      const shown = enemy.alive && enemy.node.visible;
+      if (rim) rim.sync(shown);
+      else if (shown) this.enemyRims.set(enemy, new EdgeLight(this, enemy.node, enemy.sprite));
+    }
     this.ownShadow?.double.sync();
     this.trailDodge(time);
     if (this.shadowDrop && locationAt(this.shadowDrop.x).id !== locationAt(this.heroX).id) this.clearShadowDrop();
