@@ -16,6 +16,7 @@ import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
 import { Reeds } from './reeds';
+import { CaveProps } from './cave-props';
 import { HeroDust } from './hero-dust';
 import { HeroScarf } from './hero-scarf';
 import { ZoneGround, hasPaintedGround } from './zone-ground';
@@ -452,6 +453,7 @@ export class StepAScene extends Phaser.Scene {
     loadHero(this);
     HeroScarf.preload(this);
     Reeds.preload(this);
+    CaveProps.preload(this);
     ZoneGround.preload(this);
     for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       if (this.textures.exists(key)) continue;
@@ -660,11 +662,13 @@ export class StepAScene extends Phaser.Scene {
   private atmosphere: Atmosphere | null = null;
   private grass: Grass | null = null;
   private reeds: Reeds | null = null;
+  private caveProps: CaveProps | null = null;
 
   private buildWorld(): void {
     this.atmosphere = new Atmosphere(this);
     this.grass = new Grass(this, loadSettings().reducedMotion);
     this.reeds = new Reeds(this, loadSettings().reducedMotion, (x) => zoneAt(x).id === 'nashum');
+    this.caveProps = new CaveProps(this, loadSettings().reducedMotion, (x) => zoneAt(x).id === 'umdul');
     const sky = this.add.graphics().setDepth(0).setScrollFactor(0);
     sky.fillGradientStyle(0x4a3555, 0x7a4a4a, 0xf0b95e, 0xe08a3c, 1);
     sky.fillRect(0, 0, 4000, 2000);
@@ -5415,13 +5419,6 @@ export class StepAScene extends Phaser.Scene {
       if (zone === 'umdul') {
         gfx.fillStyle(0x0a1420, 0.9);
         gfx.fillTriangle(x, 92, x + 34, 92, x + 17, 190 + (wx % 3) * 18);
-        gfx.fillStyle(0x67d8e8, 0.75);
-        gfx.fillTriangle(x + 88, y, x + 104, y - 54, x + 120, y);
-        gfx.fillStyle(0xbfefff, 0.8);
-        gfx.fillTriangle(x + 99, y - 18, x + 104, y - 54, x + 110, y - 18);
-        gfx.lineStyle(5, 0x3a2a1c, 0.9);
-        gfx.lineBetween(x + 170, y, x + 170, y - 92);
-        gfx.lineBetween(x + 150, y - 92, x + 196, y - 92);
       } else if (zone === 'renum' && (wx / 260) % 3 === 0) {
         gfx.fillStyle(0x3a2c22, 1);
         gfx.fillRect(x + 6, y - 14, 214, 12);
@@ -5619,6 +5616,7 @@ export class StepAScene extends Phaser.Scene {
     const forest = !arenaGate && (zoneAt(this.heroX).id === 'shoketh' || zoneAt(this.heroX).id === 'orutar');
     this.grass?.update({ active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY, heroX: this.heroX, groundAt });
     this.reeds?.update({ active: !arenaGate, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY, heroX: this.heroX, groundAt });
+    this.caveProps?.update({ active: !arenaGate, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY, heroX: this.heroX, groundAt });
     this.atmosphere?.update({
       active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY,
       fires: forest ? this.campfireNodes.filter(({ node }) => node.visible && node.x > -120 && node.x < width + 120)
