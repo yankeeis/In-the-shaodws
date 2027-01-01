@@ -11,16 +11,16 @@ const q = (id: string, n: number, title: string, label: string, target: string,
   suggestedLevel: number, giver: string, line: string, subStep = false): QuestDef =>
   ({ id, n, title, label, target, kind: 'main', total, reward: { gold, xp, item }, event, suggestedLevel, giver, line, subStep });
 export const QUESTS: readonly QuestDef[] = [
-  q('bevardis-taroth', 1, 'Bevardis', 'Pakalbėk su Taroth prie vartų', 'Taroth', 'talk', 1, 0, 0, '', 1, 'Taroth', 'Vardas? Ne? Tada eik pas Orume, kol tamsa nepaklausė.', true),
-  q('bevardis', 1, 'Bevardis', 'Pakalbėk su Orume', 'Orume', 'talk', 1, 20, 10, '', 1, 'Taroth', 'Vardas? Ne? Tada eik pas Orume, kol tamsa nepaklausė.'),
-  q('pirmas-plienas-dulkan', 2, 'Pirmas plienas', 'Pasiimk ginklą iš kalvio Dulkan', 'Dulkan', 'talk', 1, 0, 0, '', 1, 'Orume', 'Čia buvo kaimynai. Nežiūrėk jiems į akis.', true),
-  q('pirmas-plienas', 2, 'Pirmas plienas', 'Nugalėk Shoilk prie vartų', 'shoilk', 'kill', 3, 30, 20, '', 1, 'Orume', 'Čia buvo kaimynai. Nežiūrėk jiems į akis.'),
-  q('tuscios-lovos', 3, 'Tuščios lovos', 'Apžiūrėk tuščius namus', 'namas', 'interact', 3, 40, 25, '', 1, 'Orume', 'Lovos dar šiltos, o žmonių nebėra metus.'),
-  q('dinge-medkirciai', 4, 'Dingę medkirčiai', 'Rask medkirčių žibintus Shoketh', 'žibintas', 'interact', 3, 60, 40, 'hood', 2, 'Orume', 'Jie išėjo su žibintais. Grįžo tik žibintai.'),
+  q('bevardis-taroth', 1, 'Šešėlis', 'Pakalbėk su Taroth prie vartų', 'Taroth', 'talk', 1, 0, 0, '', 1, 'Taroth', 'Eik pas Dulkan. Liko tik jis ir aš.', true),
+  q('bevardis', 1, 'Šešėlis', 'Pakalbėk su Dulkan', 'Dulkan', 'talk', 1, 20, 10, '', 1, 'Taroth', 'Eik pas Dulkan. Liko tik jis ir aš.'),
+  q('pirmas-plienas-dulkan', 2, 'Pirmas plienas', 'Pasiimk ginklą iš kalvio Dulkan', 'Dulkan', 'talk', 1, 0, 0, '', 1, 'Taroth', 'Prie vartų slankioja Shoilk.', true),
+  q('pirmas-plienas', 2, 'Pirmas plienas', 'Nugalėk Shoilk prie vartų', 'shoilk', 'kill', 3, 30, 20, '', 1, 'Taroth', 'Prie vartų slankioja Shoilk.'),
+  q('tuscios-lovos', 3, 'Tuščios lovos', 'Apžiūrėk tuščius namus', 'namas', 'interact', 3, 40, 25, '', 1, 'Taroth', 'Lovos dar šiltos, o žmonių nebėra metus.'),
+  q('dinge-medkirciai', 4, 'Dingę medkirčiai', 'Rask medkirčių žibintus Shoketh', 'žibintas', 'interact', 3, 60, 40, 'hood', 2, 'Taroth', 'Jie išėjo su žibintais. Grįžo tik žibintai.'),
   q('ragai-tarp-saku', 5, 'Ragai tarp šakų', 'Nugalėk Kethzi', 'kethzi', 'kill', 6, 70, 50, '', 3, 'Taroth', 'Naktį jie stovi prie vartų ir klausosi.'),
-  q('gyvi-sakai', 6, 'Gyvi sakai', 'Surink sakus iš Kethum', 'sakai', 'collect', 5, 90, 60, 'elixir2', 3, 'Ilme', 'Lempai reikia kuro, kuris dar prisimena saulę.'),
-  q('misko-sargas', 7, 'Miško sargas', 'Nugalėk Kethtar', 'kethtar', 'kill', 1, 130, 90, 'key', 4, 'Orume', 'Jis saugojo mišką nuo mūsų. Teisingai darė.'),
-  q('pirma-kibirkstis', 8, 'Pirma kibirkštis', 'Nugalėk Orunash, parnešk kibirkštį', 'orunash', 'kill', 1, 200, 150, 'rare', 5, 'Ilme', 'Lempa kvėpuoja. Tavo balsas man pažįstamas.'),
+  q('gyvi-sakai', 6, 'Gyvi sakai', 'Surink sakus iš Kethum', 'sakai', 'collect', 5, 90, 60, 'elixir2', 3, 'Taroth', 'Lempai reikia kuro, kuris dar prisimena saulę.'),
+  q('misko-sargas', 7, 'Miško sargas', 'Nugalėk Kethtar', 'kethtar', 'kill', 1, 130, 90, 'key', 4, 'Taroth', 'Metus jis nieko neprileidžia. Kažką saugo.'),
+  q('pirma-kibirkstis', 8, 'Pirma kibirkštis', 'Nugalėk Orunash, parnešk kibirkštį', 'orunash', 'kill', 1, 200, 150, 'rare', 5, 'Taroth', 'Kibirkštis dar gyva.'),
   // Quests 9-27 from src/data/flow/quests.ts. Stage 10 (the old
   // 'shoketh-iveiktas' placeholder) is now quest 9, so finished-Shoketh
   // saves land straight on it. Multi-target quests split into a rewardless

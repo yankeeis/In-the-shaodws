@@ -50,10 +50,10 @@ export const orunashMove = (phase: 1 | 2, step: number): OrunashMove => PATTERN[
 export const orunashPace = (phase: 1 | 2): number => (phase === 2 ? 0.82 : 1);
 export const ORUNASH_HINTS: Readonly<Record<OrunashMove, string>> = { charge: 'Išsisuk!', wave: 'Pašok!', gore: 'Atsitrauk!' };
 export const ORUNASH_LINES = {
-  start: '„Grįžai. Tik be vardo.“',
-  dark: '„Kai paskutinį kartą degė šie žibintai, tu dar turėjai vardą.“',
-  low: '„Ne mane reikia žudyti. Paklausk savo šešėlio, kas jį nešioja.“',
-  end: '„Jis... vis dar juo atsiliepia.“',
+  start: '„Grįžai. Tik be šešėlio.“',
+  dark: '„Kai paskutinį kartą degė šie žibintai, tu dar buvai žmogus.“',
+  low: '„Ne mane reikia žudyti. Paklausk savęs, kas atidarė vartus.“',
+  end: '„Senolė... laisva.“',
 } as const;
 
 export function orunashPhase(hp: number, maxHp: number): 1 | 2 {

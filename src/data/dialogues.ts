@@ -1,26 +1,19 @@
-import { CHAPTER_TWO_STAGE, VEIKAI_STAGE } from './quests';
+import { CHAPTER_TWO_STAGE, VEIKAI_STAGE, questStageOf } from './quests';
 
 export const DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   Taroth: [
-    'Sustok, keliaivi. Kas nori įeiti į Orutar, pirmiausia pasako savo vardą.',
-    'Tyli... Vadinasi, vardo nebeturi. Kaip ir pusė mūsų miesto.',
-    'Tavo veidas man kažkur matytas, bet dabar tai nesvarbu.',
-    'Eik į miestą ir susirask senolę Orume. Ji geriausiai žino, kas nutiko mūsų vardams.',
+    'Stok. Žmonės meta šešėlį. O kas meta tave?',
+    'Tyli. Pikti šešėliai leidimo neklausia, o tu sustojai. Eik pas kalvį Dulkan.',
   ],
   Orume: [
-    'Vadinasi, Taroth tave praleido. Prieik arčiau, keliaivi, papasakosiu, kas čia dedasi.',
-    'Prieš metus užgeso Lempa, kuri saugojo visų gyvųjų vardus. Kai žmogus netenka vardo, jis pamažu virsta šešėliu.',
-    'Tau reikės ginklo, jei nori išgyventi už miesto sienų. Eik pas kalvį Dulkan — jo kalvė yra dešinėje, netoli vartų.',
-    'Pasakyk jam, kad siunčia Orume. Jis supras.',
+    'Tą naktį girdėjau vartus. Juos kažkas atidarė iš vidaus.',
   ],
   Dulkan: [
-    'Orume siuntė? Tada imk šį ginklą. Pinigų neprašysiu — mieste ir taip per daug šešėlių.',
-    'Prie vartų, miško pusėje, ėmė slankioti Shoilk. Tai maži šešėliai, puolantys šuoliu.',
-    'Nugalėk tris iš jų, kad žmonės vėl galėtų ramiai praeiti pro vartus. Kai jie šoka, pašok ir smok atgal.',
+    'Šešėlis be šeimininko... Metus kalu tuščiam miestui, tad manęs tuo nenustebinsi.',
   ],
   Ziveth: [
     'Sveikas atvykęs į mano krautuvėlę. Gyvybės eliksyras — 30 aukso, penki — 135. Kelyje jie gydo pusę gyvybių.',
-    'Auksą priimu iš visų, net ir iš tų, kurie nebeturi vardo. Tik į skolą neduodu: šešėliai skolų negrąžina.',
+    'Auksą priimu iš visų, net ir iš šešėlių. Tik į skolą neduodu: šešėliai skolų negrąžina.',
   ],
   Ilme: [
     'Palauk... Tavo balsas man pažįstamas. Ar mes anksčiau nebuvome susitikę?',
@@ -42,10 +35,10 @@ export const npcPresent = (npc: { readonly fromStage?: number | undefined; reado
   stage >= (npc.fromStage ?? 0) && stage < (npc.untilStage ?? Infinity);
 export const NPCS: readonly NpcDef[] = [
   { name: 'Taroth', role: 'vartų sargas', x: 300, sheet: 'taroth' },
-  { name: 'Orume', role: 'senolė', x: 520, sheet: 'orume' },
+  { name: 'Orume', role: 'senolė', x: 520, sheet: 'orume', fromStage: questStageOf('kuo-maitinasi-sviesa') },
   { name: 'Dulkan', role: 'kalvis', x: 740, sheet: 'town-bearded-idle' },
   { name: 'Ziveth', role: 'prekeivė', x: 900, sheet: 'town-woman-idle', untilStage: VEIKAI_STAGE },
-  { name: 'Ilme', role: 'Lempos prižiūrėtoja', x: 1060, sheet: 'ilme' },
+  { name: 'Ilme', role: 'Lempos prižiūrėtoja', x: 1060, sheet: 'ilme', fromStage: questStageOf('taroth-tiesa') },
   { name: 'Bendravardis', role: 'žmogus su tavo vardu', x: 100, sheet: 'town-hat-man-idle', fromStage: CHAPTER_TWO_STAGE, untilStage: VEIKAI_STAGE },
   { name: 'Veitar', role: 'vardų pirkėjas', x: 16730, sheet: 'taroth' },
   { name: 'Tarkai', role: 'vartų sargas', x: 15620, sheet: 'tarkai' },
@@ -57,29 +50,33 @@ export const NPCS: readonly NpcDef[] = [
 ];
 export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '0:Taroth': [
-    'Sustok, keliaivi. Kas nori įeiti į Orutar, pirmiausia pasako savo vardą.',
-    'Tyli... Vadinasi, vardo nebeturi. Kaip ir pusė mūsų miesto.',
-    'Vardas? Ne? Tada eik pas Orume, kol tamsa nepaklausė.',
+    'Stok. Žmonės meta šešėlį. O kas meta tave?',
+    'Tyli. Pikti šešėliai leidimo neklausia, o tu sustojai.',
+    'Eik pas Dulkan. Liko tik jis ir aš.',
   ],
-  '1:Taroth': ['Orume gyvena mieste, netoli vartų. Eik pas ją.'],
-  '1:Orume': [
-    'Vadinasi, Taroth tave praleido. Prieik arčiau, keliaivi.',
-    'Prieš metus užgeso Lempa, kuri saugojo visų gyvųjų vardus. Netekęs vardo žmogus virsta šešėliu.',
-    'Tau reikės ginklo. Eik pas kalvį Dulkan ir pasakyk, kad siunčia Orume.',
+  '1:Taroth': ['Dulkan kalvėje, mieste. Eik pas jį.'],
+  '1:Dulkan': [
+    'Šešėlis be šeimininko... Metus kalu tuščiam miestui, tad manęs tuo nenustebinsi.',
+    'Vieną naktį užgeso Lempa, ir žmonės neteko šešėlių. Paskui dingo patys. Mane išgelbėjo žaizdro ugnis.',
+    'Imk plieną. Jei rankos jį prisimena, vadinasi, kažkada buvai žmogus.',
+    'Prie vartų slankioja Shoilk, šuoliais puolantys padarai. Nugalėk tris.',
   ],
   '2:Dulkan': [
-    'Orume siuntė? Tada imk šį ginklą. Pinigų neprašysiu.',
-    'Prie vartų slankioja Shoilk — maži šešėliai, puolantys šuoliu. Čia buvo kaimynai. Nežiūrėk jiems į akis.',
-    'Nugalėk tris, kad žmonės vėl galėtų praeiti pro vartus.',
+    'Imk plieną. Jei rankos jį prisimena, vadinasi, kažkada buvai žmogus.',
+    'Prie vartų slankioja Shoilk. Nugalėk tris.',
   ],
   '3:Dulkan': ['Shoilk prie vartų, miško pusėje. Nugalėk tris — juosta viršuje rodo pažangą.'],
-  '4:Orume': ['Lovos dar šiltos, o žmonių nebėra metus. Apžiūrėk tris tuščius namus mieste.'],
-  '5:Orume': ['Medkirčiai išėjo į Shoketh su žibintais ir negrįžo. Jie išėjo su žibintais. Grįžo tik žibintai. Rask tris.'],
-  '6:Taroth': ['Kethzi naktį stovi prie vartų ir klausosi. Nugalėk šešis vilkus miške.'],
-  '7:Ilme': ['Lempai reikia kuro, kuris dar prisimena saulę. Atnešk penkis sakus iš Kethum gleivių.'],
-  '8:Orume': ['Kethtar saugojo mišką nuo mūsų. Teisingai darė. Bet dabar jis stovi tavo kelyje į laukymę.'],
-  '9:Ilme': ['Orunash raguose kabo užgesę žibintai. Nugalėk jį ir parnešk kibirkštį Lempai.'],
-  '10:Ilme': ['Lempa kvėpuoja. Tavo balsas man pažįstamas. Miestas po truputį atgyja.'],
+  '4:Taroth': ['Lovos dar šiltos, o žmonių nėra metus. Apžiūrėk tris namus mieste.'],
+  '5:Taroth': ['Medkirčiai išėjo į Shoketh su žibintais. Grįžo tik žibintai. Rask tris.'],
+  '6:Taroth': ['Kethzi naktį stovi prie vartų ir klausosi. Nugalėk šešis miške.'],
+  '7:Taroth': ['Jei kada vėl degsime Lempą, reikės kuro, kuris prisimena saulę. Surink penkis sakus iš Kethum.'],
+  '8:Taroth': ['Kethtar saugojo mišką. Dabar saugo kažką kita ir metus nieko neprileidžia. Nugalėk jį.'],
+  '9:Taroth': ['Orunash raguose kabo užgesę žibintai. Nugalėk jį ir parnešk kibirkštį.'],
+  '10:Orume': [
+    'Kur aš buvau? Tamsu, ir visi tylėjo.',
+    'Tą naktį girdėjau vartus. Juos kažkas atidarė iš vidaus.',
+    'Lempa alkana. Apačioje, Umdul šachtose, auga šviesos kristalai.',
+  ],
   // Stage 16 = quest 15 'Taroth tiesa' (talk). Without this entry the scene
   // fell back to Taroth's first-meeting intro dialogue.
   '16:Taroth': [
@@ -117,7 +114,6 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '38:Bendravardis': ['Girdi? Tarren vėl pučia trimitą. Jis pūsdavo, kai grįždavo laivai.', 'Jis atkartoja viską, ką išgirsta. Ir tavo smūgius. Po aido jam pritrūksta oro.'],
   '39:Bendravardis': ['Trimitas nutilo. Bet pažiūrėk į horizontą.', 'Švyturys... jis stovėjo kairiau.'],
   '0:Dulkan': ['Pirma pasikalbėk su Taroth prie vartų.'],
-  '1:Dulkan': ['Pirma eik pas senolę Orume.'],
 };
 
 /** Quest-specific lines for the current stage, else the NPC's generic lines. */

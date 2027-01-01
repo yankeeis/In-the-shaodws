@@ -43,8 +43,8 @@ describe('quests 1-8 full Shoketh playthrough', () => {
     ev('kill', 'shoilk'); // before quest: does not count
     expect(state.progress).toBe(0);
     ev('talk', 'Orume'); expect(state.stage).toBe(0);
-    ev('talk', 'Taroth'); expect(QUESTS[state.stage]?.label).toBe('Pakalbėk su Orume');
-    ev('talk', 'Orume'); claimTop();
+    ev('talk', 'Taroth'); expect(QUESTS[state.stage]?.label).toBe('Pakalbėk su Dulkan');
+    ev('talk', 'Dulkan'); claimTop();
     ev('talk', 'Dulkan');
     for (let i = 0; i < 3; i += 1) ev('kill', 'shoilk');
     claimTop();

@@ -12,6 +12,8 @@ import type { StepAEnemyKind, StepAState } from '../game/step-a';
 import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVENA_DEATH_MS, MORVENA_GUARD_MULT, MORVENA_LINES, MORVENA_UNLOCK_BOSS, MORVENA_OPEN_MULT, MORVENA_TEST_ENDLESS_HP, SKY_LIMIT_Y, TOWER_PLATFORMS, TOWER_X } from '../game/morvena';
 import { MorvenaFight } from './morvena-fight';
 import { UmbrakhFight } from './umbrakh-fight';
+import { TOWN_HOUSES, houseLit } from '../game/town-lights';
+import type { TownHouse } from '../game/town-lights';
 import { UMBRAKH_DEATH_MS, UMBRAKH_FRAME, UMBRAKH_LINES, UMBRAKH_SHEETS } from '../game/umbrakh';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
@@ -230,6 +232,7 @@ export class StepAScene extends Phaser.Scene {
   private brother: BrotherState = emptyBrother();
   private brotherNodes: { point: BrotherPoint; node: Phaser.GameObjects.Container }[] = [];
   private brotherHouse: Phaser.GameObjects.Image | null = null;
+  private townHouses: { node: Phaser.GameObjects.Image; house: TownHouse }[] = [];
   private stoneSkin = false;
   private airJumps = 0;
   private flipUntil = 0;
@@ -663,11 +666,14 @@ export class StepAScene extends Phaser.Scene {
     });
     this.horizonHaze = this.add.graphics().setDepth(2.2).setScrollFactor(0);
     // Village houses (one strip image, placed twice at different crops via scale/flip)
-    for (const [x, flip] of [[280, false], [620, true], [940, false]] as const) {
-      const node = this.add.image(0, 0, interactiveKey('house')).setOrigin(0.5, 1).setDepth(3)
+    this.townHouses = [];
+    for (const house of TOWN_HOUSES) {
+      const { x, flip } = house;
+      const node = this.add.image(0, 0, interactiveKey('house-dark')).setOrigin(0.5, 1).setDepth(3)
         .setFlipX(flip);
       node.setDisplaySize(Math.round(PROP_HEIGHTS.house * node.width / node.height), PROP_HEIGHTS.house);
       this.houses.push({ node, x });
+      this.townHouses.push({ node, house });
     }
     const brotherHouse = this.add.image(0, 0, 'veikai-brother-house-abandoned').setOrigin(0.5, 1).setDepth(3);
     brotherHouse.setDisplaySize(Math.round(146 * brotherHouse.width / brotherHouse.height), 146);
@@ -683,7 +689,7 @@ export class StepAScene extends Phaser.Scene {
     this.worldGfx = this.add.graphics().setDepth(5);
     this.chapterGfx = this.add.graphics().setDepth(11);
     for (const npc of NPCS) this.makeNpc(npc, DIALOGUES[npc.name]?.[0] ?? '');
-    const houseLines = ['Lova dar šilta. Ant stalo dvi lėkštės — viena neliesta.', 'Ant sienos vardai, pusė jų išblukę kaip dūmai.', 'Vaiko žaislas prie durų. Namuose nieko nėra jau metus.'];
+    const houseLines = ['Lova dar šilta. Ant stalo dvi lėkštės — viena neliesta.', 'Ant sienos šeimos paveikslas. Figūros lieka, šešėlių po jomis nėra.', 'Vaiko žaislas prie durų. Namuose nieko nėra jau metus.'];
     [240, 600, 920].forEach((x, i) => this.makeInteract(x, 'namas', houseLines[i] ?? '', this.inspectedHouses.includes(x), false));
     const lanternLines = ['Medkirčio žibintas. Viduje pelenai, šalia — šešėlio pėdsakai.', 'Antras žibintas kabo ant šakos. Kažkas jį pakabino jau be rankų.', 'Trečias žibintas dar šiltas. Medkirčiai čia buvo. Nebėra.'];
     [1520, 2320, 3180].forEach((x, i) => this.makeInteract(x, 'žibintas', lanternLines[i] ?? '', this.foundLanterns.includes(x), true));
@@ -1428,7 +1434,7 @@ export class StepAScene extends Phaser.Scene {
       this.heroSprite.setAngle(-72);
       const respawnLocation = deathRespawnLocation(this.heroX);
       const respawnX = deathRespawnX(this.heroX);
-      const spared = this.bossArena?.kind === 'veitar';
+      const spared = this.bossArena?.kind === 'veitar' || this.path === null;
       const lost = spared ? 0 : goldLeftBehind(this.state.gold);
       const forgotten = spared ? 0 : this.lostGold?.gold ?? 0;
       this.state.gold -= lost;
@@ -4309,7 +4315,7 @@ export class StepAScene extends Phaser.Scene {
       if (point.target === 'sakai') {
         point.respawnAt = this.time.now + 45000; // regrows, not saved as done
         this.sapCount += 1;
-        this.showRewardBanner('Gyvi sakai', [`Sakai ${Math.min(this.sapCount, 5)}/5 — Ilme laukia prie Lempos`]);
+        this.showRewardBanner('Gyvi sakai', [`Sakai ${Math.min(this.sapCount, 5)}/5 — pravers Lempai`]);
         this.applyQuestEvent('collect', 'sakai', this.sapCount);
         this.refreshUi();
         return;
@@ -4331,6 +4337,7 @@ export class StepAScene extends Phaser.Scene {
       sfx('click');
       this.showDialogue(npc.name, () => {
         if (npc.name === 'Taroth' && this.awaitingName()) { this.openChapterEnd(); return; }
+        if (npc.name === 'Dulkan' && this.questStage === 1) this.applyQuestEvent('talk', npc.name);
         if (npc.name === 'Dulkan' && this.questStage === 2) {
           this.grantItem('weapon');
           this.toast(`Gavai ginklą: ${this.weaponName()}`);
@@ -5417,6 +5424,10 @@ export class StepAScene extends Phaser.Scene {
       node.setPosition(point.x - this.camX, this.groundScreenY + (point.kind === 'house' ? 0 : groundAt(point.x)));
       node.setVisible(!this.bossArena);
     }
+    for (const { node, house } of this.townHouses) {
+      const key = interactiveKey(houseLit(house, this.questStage) ? 'house' : 'house-dark');
+      if (node.texture.key !== key) node.setTexture(key);
+    }
     for (const house of this.houses) {
       house.node.setPosition(house.x - this.camX, this.groundScreenY + 2);
       house.node.setVisible(!bossSpan && house.x - this.camX > -320 && house.x - this.camX < width + 320);
@@ -5590,7 +5601,7 @@ export class StepAScene extends Phaser.Scene {
       old.node.destroy();
     }
     const { lostGold } = this;
-    if (!lostGold) return;
+    if (!lostGold || this.path === null) return;
     const enemy = this.makeEnemy('shoilk', lostGold.x, { hp: this.heroDamage() * 6, level: this.state.level });
     enemy.name = OWN_SHADOW;
     enemy.height = 60;

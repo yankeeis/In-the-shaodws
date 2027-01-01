@@ -17,15 +17,15 @@ const s = (id: string, title: string, giver: string, target: SideQuestDef['targe
 
 export const SIDE_QUESTS: readonly SideQuestDef[] = [
   s('sq-shoilk-10', 'Šešėliai prie vartų', 'Taroth', 'shoilk', 10, 4, 2, 90, 70, 1, 'Shoilk vis grįžta prie vartų. Nugalėk dešimt.'),
-  s('sq-kethilk-10', 'Kankorėžių lietus', 'Orume', 'kethilk', 10, 5, 3, 110, 90, 1, 'Kethilk mėto kankorėžius į praeivius. Nugalėk dešimt.'),
+  s('sq-kethilk-10', 'Kankorėžių lietus', 'Taroth', 'kethilk', 10, 5, 3, 110, 90, 1, 'Kethilk mėto kankorėžius į praeivius. Nugalėk dešimt.'),
   s('sq-kethzi-12', 'Vilku takas', 'Taroth', 'kethzi', 12, 7, 4, 160, 130, 1, 'Kethzi gauja per didelė. Nugalėk dvylika.'),
-  s('sq-kethum-10', 'Sakų atsargos', 'Ilme', 'kethum', 10, 7, 4, 170, 140, 2, 'Lempai vis reikia sakų. Nugalėk dešimt Kethum.'),
+  s('sq-kethum-10', 'Sakų atsargos', 'Taroth', 'kethum', 10, 7, 4, 170, 140, 2, 'Lempai vis reikia sakų. Nugalėk dešimt Kethum.'),
   s('sq-ore-15', 'Įkaitęs priekalas', 'Dulkan', 'ore', 15, 4, 3, 150, 110, 0, 'Atnešk penkiolika rūdos — priekalas neturi aušti.'),
   s('sq-kethgra-6', 'Medžiai, kurie eina', 'Orume', 'kethgra', 6, 8, 5, 240, 200, 2, 'Kethgra užstoja takus. Nugalėk šešis.'),
   s('sq-dulilk-12', 'Krabų sriuba', 'Ziveth', 'dulilk', 12, 11, 6, 320, 260, 2, 'Dulilk kiautai brangūs. Nugalėk dvylika krabų.'),
   s('sq-shozi-15', 'Sparnai šachtoje', 'Dulkan', 'shozi', 15, 11, 6, 340, 280, 1, 'Shozi trukdo kasėjams. Nugalėk penkiolika.'),
   s('sq-dultar-15', 'Suakmenėję kasėjai', 'Dulkan', 'dultar', 15, 12, 7, 450, 380, 2, 'Dultar vis meta kirtiklius. Nugalėk penkiolika.'),
-  s('sq-orudul-10', 'Kristalų akys', 'Ilme', 'orudul', 10, 13, 8, 520, 440, 2, 'Orudul spinduliai ardo šachtą. Nugalėk dešimt.'),
+  s('sq-orudul-10', 'Kristalų akys', 'Dulkan', 'orudul', 10, 13, 8, 520, 440, 2, 'Orudul spinduliai ardo šachtą. Nugalėk dešimt.'),
   s('sq-umilk-15', 'Skenduoliai', 'Orume', 'umilk', 15, 18, 11, 700, 600, 2, 'Umilk tempia žmones į pelkę. Nugalėk penkiolika.'),
   s('sq-nashoru-15', 'Netikros monetos', 'Ziveth', 'nashoru', 15, 20, 12, 850, 720, 3, 'Nashoru gadina mano prekybą. Nugalėk penkiolika.'),
   s('sq-umtar-15', 'Varpų sargai', 'Taroth', 'umtar', 15, 20, 13, 950, 800, 2, 'Umtar vis saugo kapines. Nugalėk penkiolika.'),
@@ -210,12 +210,12 @@ export const NPC_RANDOM_LINES: Readonly<Record<string, readonly string[]>> = {
   Umilka: ['Šitą radau jūroje. Dabar ten galima vaikščioti!', 'Kriauklės kartais šneka. Nesakyk mamai.', 'Du eliksyrai geriau negu vienas.'],
   Bendravardis: ['Ryte pamiršau, kur padėjau batus. Vakare – kam jų reikėjo.', 'Kai tave šaukia, atsisuku aš.', 'Jei pamiršiu jos veidą, primink, kad buvo gražus.'],
   Taroth: [
-    'Vartai ramūs. Kol kas.', 'Tamsa už sienų vis dar klausosi vardų.',
-    'Jei grįši gyvas — praleisiu be klausimų.', 'Lempa rusena. Tai geras ženklas.',
+    'Vartai ramūs. Kol kas.', 'Tamsa už sienų vis dar ieško šešėlių.',
+    'Jei grįši gyvas — praleisiu be klausimų.', 'Fakelas dar dega. Tai geras ženklas.',
   ],
   Orume: [
     'Kaulai jaučia lietų, net kai jo nėra.', 'Miestas prisimena daugiau, nei sako.',
-    'Nežiūrėk šešėliams į akis per ilgai.', 'Arbata atvėso. Kaip ir Lempa kadaise.',
+    'Nežiūrėk šešėliams į akis per ilgai.', 'Arbata atvėso. Metus stovėjo.',
   ],
   Dulkan: [
     'Priekalas karštas, rūdos vis trūksta.', 'Gerą ginklą reikia prižiūrėti.',
@@ -223,11 +223,11 @@ export const NPC_RANDOM_LINES: Readonly<Record<string, readonly string[]>> = {
   ],
   Ziveth: [
     'Eliksyrai visada po ranka, keliaivi.', 'Auksas blizga net tamsoje.',
-    'Šešėliai skolų negrąžina, todėl skolų neduodu.', 'Kelyje gyvybės eliksyras vertas dvigubai.',
+    'Skolų neduodu. Po anos nakties niekuo nebetikiu.', 'Kelyje gyvybės eliksyras vertas dvigubai.',
   ],
   Ilme: [
     'Lempa šiandien šiltesnė. Jauti?', 'Tavo balsas vis dar man pažįstamas.',
-    'Vardai grįžta po vieną, kaip kibirkštys.', 'Būk atsargus už miesto sienų.',
+    'Žmonės grįžta po vieną, kaip kibirkštys.', 'Būk atsargus už miesto sienų.',
   ],
 };
 export function randomNpcLine(name: string, rand: () => number = Math.random): string {
