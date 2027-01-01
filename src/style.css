@@ -871,11 +871,11 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 
 .path-scene { position: absolute; inset: 0; overflow: hidden; container-type: size; background: #0a0b1a; }
 .path-stage { position: absolute; left: 50%; top: 45%; width: max(100cqw, calc(100cqh * 864 / 1872)); aspect-ratio: 864 / 1872; transform: translate(-50%, -48%); background: url('menu/path-bg.webp') center / 100% 100% no-repeat; image-rendering: pixelated; }
-.path-hero { position: absolute; left: calc(104% / 8.64); top: calc(542% / 18.72); width: calc(496% / 8.64); height: calc(774% / 18.72); background-size: 800% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: path-wind 960ms steps(8, jump-none) infinite; }
+.path-hero { position: absolute; left: calc(104% / 8.64); top: calc(542% / 18.72); width: calc(496% / 8.64); height: calc(774% / 18.72); background-size: 2400% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: path-wind 1800ms steps(24, jump-none) infinite; }
 .path-hero-shadow { background-image: url('menu/path-shadow.webp'); }
 .path-hero-samurai { background-image: url('menu/path-samurai.webp'); }
-.path-reveal .path-hero-shadow { animation: path-wind 960ms steps(8, jump-none) infinite, path-out 2s 1s both; }
-.path-reveal .path-hero-samurai { animation: path-wind 960ms steps(8, jump-none) infinite, path-in 2s 1s both; }
+.path-reveal .path-hero-shadow { animation: path-wind 1800ms steps(24, jump-none) infinite, path-out 2s 1s both; }
+.path-reveal .path-hero-samurai { animation: path-wind 1800ms steps(24, jump-none) infinite, path-in 2s 1s both; }
 .path-eye { position: absolute; top: calc(643% / 18.72); width: calc(11% / 8.64); height: calc(7% / 18.72); background: #ff3038; box-shadow: 0 0 8px 3px rgba(255, 48, 56, .75); animation: path-blink 4s ease-in-out infinite; }
 .path-eye-left { left: calc(459% / 8.64); }
 .path-eye-right { left: calc(477% / 8.64); }
