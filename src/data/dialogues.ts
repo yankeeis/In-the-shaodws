@@ -91,6 +91,7 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '16:Taroth': [
     'Grįžai. Gradul nutilo, ir Ilme vėl namie.',
     'Aš tave pažinojau. Veido neprisimenu, bet tavo žingsnius prie vartų pažįstu.',
+    'Toliau kelias į Nashum. Tiltus ten reikės pataisyti.',
   ],
   '17:Taroth': ['Tiltus į Nashum nugriovėm patys, nes iš ten kažkas ėjo. Pataisyk tris.'],
   '18:Orume': ['Pelkėje kažkas dainuoja tai, ką žmonės niūniuodavo namie. Surink keturias giesmės dalis.'],
