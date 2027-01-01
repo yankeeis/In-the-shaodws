@@ -354,6 +354,7 @@ export class StepAScene extends Phaser.Scene {
   private eyesGfx: Phaser.GameObjects.Graphics | null = null;
   private skyDecor: Phaser.GameObjects.Graphics | null = null;
   private horizonHaze: Phaser.GameObjects.Graphics | null = null;
+  private caveRoof: Phaser.GameObjects.Rectangle | null = null;
   private dialogueDone: (() => void) | null = null;
   private dialogueNext: (() => void) | null = null;
   private skillCastUntil = 0;
@@ -706,7 +707,7 @@ export class StepAScene extends Phaser.Scene {
       { key: 'bg-sunset-forest-layer5', factor: 0.52, alpha: 0.9, zone: 'shoketh', sourceHeight: 180, fade: true },
       { key: 'bg-sunset-forest-layer6', factor: 0.78, alpha: 1, zone: 'shoketh', sourceHeight: 180, fade: true },
       { key: 'bg-cave-back', factor: 0.1, alpha: 0.95, zone: 'umdul', sourceHeight: 250, fade: false },
-      { key: 'bg-cave-mid', factor: 0.38, alpha: 0.95, zone: 'umdul', sourceHeight: 250, fade: false },
+      { key: 'bg-cave-mid', factor: 0.4, alpha: 1, zone: 'umdul', sourceHeight: 250, fade: false },
       { key: 'bg-cave-front', factor: 0.68, alpha: 1, zone: 'umdul', sourceHeight: 250, fade: false },
       { key: 'dark-forest-main', factor: 0.1, alpha: 0.9, zone: 'nashum', sourceHeight: 576, fade: false },
       { key: 'dark-forest-trees-3', factor: 0.42, alpha: 0.95, zone: 'nashum', sourceHeight: 288, fade: true },
@@ -727,6 +728,7 @@ export class StepAScene extends Phaser.Scene {
       this.layers.push({ sprite, factor: def.factor, zone: def.zone, sourceHeight: def.sourceHeight, baseAlpha: def.alpha });
     });
     this.horizonHaze = this.add.graphics().setDepth(2.2).setScrollFactor(0);
+    this.caveRoof = this.add.rectangle(0, 0, 4000, 1, 0x03051a).setOrigin(0, 0).setDepth(1.5).setScrollFactor(0).setVisible(false);
     // Village houses (one strip image, placed twice at different crops via scale/flip)
     this.townHouses = [];
     for (const house of TOWN_HOUSES) {
@@ -4141,6 +4143,7 @@ export class StepAScene extends Phaser.Scene {
         decor.beginPath(); decor.arc(bx + 9 * bs, by, 9 * bs, Math.PI * 1.15, Math.PI * 1.85); decor.strokePath();
       }
     }
+    this.caveRoof?.setDisplaySize(4000, Math.max(0, this.groundScreenY + 6 - Math.max(300, this.groundScreenY - 92)));
     for (const layer of this.layers) {
       const displayHeight = Math.max(300, this.groundScreenY - 92);
       const scale = displayHeight / layer.sourceHeight;
@@ -5668,10 +5671,7 @@ export class StepAScene extends Phaser.Scene {
       const y = this.groundScreenY + groundAt(wx);
       const zone = zoneAt(wx).id;
       if (zone !== zoneAt(this.heroX).id) continue;
-      if (zone === 'umdul') {
-        gfx.fillStyle(0x0a1420, 0.9);
-        gfx.fillTriangle(x, 92, x + 34, 92, x + 17, 190 + (wx % 3) * 18);
-      } else if (zone === 'renum' && (wx / 260) % 3 === 0) {
+      if (zone === 'renum' && (wx / 260) % 3 === 0) {
         gfx.fillStyle(0x3a2c22, 1);
         gfx.fillRect(x + 6, y - 14, 214, 12);
         for (let rib = 0; rib < 7; rib += 1) {
@@ -5745,6 +5745,7 @@ export class StepAScene extends Phaser.Scene {
         layer.sprite.setAlpha(active ? layer.baseAlpha : 0);
         if (active) layer.sprite.setTint(zone.tint);
       }
+      this.caveRoof?.setVisible(zone.id === 'umdul');
       this.skyBackdrop?.setAlpha(zone.id === 'orutar' || zone.id === 'shoketh' ? 0.38 : 0).setTint(zone.tint);
       this.horizonHaze?.setAlpha(zone.hazeAlpha);
     }
