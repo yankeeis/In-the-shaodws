@@ -59,6 +59,7 @@ export interface GearPiece {
   upgrade: number; // 0..10
   /** Unique name (boss weapons); absent pieces use the tier/class name. */
   name?: string;
+  stored?: boolean;
 }
 export interface GearState {
   owned: GearPiece[];
@@ -67,6 +68,22 @@ export interface GearState {
 export interface GearStats {
   damage: number; maxHp: number; armor: number; critChance: number; moveSpeedPct: number;
 }
+
+export const MOTH_HEART_ID = 'moth-heart';
+
+export const wearsMothHeart = (state: GearState): boolean => state.equipped.amulet === MOTH_HEART_ID;
+
+export const grantMothHeart = (state: GearState): boolean => {
+  if (state.owned.some((piece) => piece.id === MOTH_HEART_ID)) return false;
+  state.owned.push({ id: MOTH_HEART_ID, slot: 'amulet', tier: 5, upgrade: 0, name: 'Kandies širdis' });
+  state.equipped.amulet ??= MOTH_HEART_ID;
+  return true;
+};
+
+export const gearPieceText = (piece: GearPiece): string =>
+  piece.id === MOTH_HEART_ID
+    ? `${gearStatsText(gearPieceStats(piece))} · +10 % žalos ir gyvybių · išgelbsti nuo mirties`
+    : gearStatsText(gearPieceStats(piece));
 
 export const emptyGearState = (): GearState => ({
   owned: [],
@@ -127,7 +144,7 @@ export const equippedPiece = (state: GearState, slot: GearSlotId): GearPiece | n
 export const pieceById = (state: GearState, id: string): GearPiece | null =>
   state.owned.find((piece) => piece.id === id) ?? null;
 export const ownsTier = (state: GearState, slot: GearSlotId, tier: number): boolean =>
-  state.owned.some((piece) => piece.slot === slot && piece.tier >= tier && !piece.id.startsWith('set-'));
+  state.owned.some((piece) => piece.slot === slot && piece.tier >= tier && !piece.id.startsWith('set-') && piece.id !== MOTH_HEART_ID);
 
 /** Highest tier the hero may buy right now (0 = slot still locked). */
 export const bestTierForLevel = (slot: GearSlotId, level: number): number => {
@@ -183,7 +200,7 @@ export const buyGear = (
 
 export const equipGear = (state: GearState, pieceId: string): boolean => {
   const piece = pieceById(state, pieceId);
-  if (!piece) return false;
+  if (!piece || piece.stored) return false;
   state.equipped[piece.slot] = piece.id;
   return true;
 };
@@ -194,7 +211,7 @@ export const unequipGear = (state: GearState, slot: GearSlotId): boolean => {
 };
 export const sellGear = (state: GearState, pieceId: string): number => {
   const piece = pieceById(state, pieceId);
-  if (!piece || state.equipped[piece.slot] === piece.id) return 0;
+  if (!piece || piece.stored || piece.id === MOTH_HEART_ID || state.equipped[piece.slot] === piece.id) return 0;
   state.owned = state.owned.filter((entry) => entry.id !== piece.id);
   return gearSellValue(piece);
 };
@@ -222,6 +239,24 @@ export const upgradeGear = (
   if (ore < cost.ore) return { ok: false, reason: 'ore' };
   piece.upgrade += 1;
   return { ok: true, cost };
+};
+
+export const STASH_CAPACITY = 40;
+
+export const storedPieces = (state: GearState): readonly GearPiece[] => state.owned.filter((piece) => piece.stored === true);
+
+export const storeGear = (state: GearState, pieceId: string): boolean => {
+  const piece = pieceById(state, pieceId);
+  if (!piece || piece.stored || state.equipped[piece.slot] === piece.id || storedPieces(state).length >= STASH_CAPACITY) return false;
+  piece.stored = true;
+  return true;
+};
+
+export const takeGear = (state: GearState, pieceId: string): boolean => {
+  const piece = pieceById(state, pieceId);
+  if (!piece?.stored) return false;
+  delete piece.stored;
+  return true;
 };
 
 export const gearStatsText = (stats: GearStats): string => {
@@ -287,6 +322,7 @@ export const parseGearState = (
             tier,
             upgrade: Math.min(GEAR_MAX_UPGRADE, Math.max(0, Math.floor(Number(record['upgrade']) || 0))),
             ...(name ? { name } : {}),
+            ...(record['stored'] === true ? { stored: true } : {}),
           });
         }
       }
@@ -295,7 +331,7 @@ export const parseGearState = (
         for (const slot of GEAR_SLOTS) {
           const id = equipped[slot];
           const piece = typeof id === 'string' ? pieceById(state, id) : null;
-          state.equipped[slot] = piece && piece.slot === slot ? piece.id : null;
+          state.equipped[slot] = piece && piece.slot === slot && !piece.stored ? piece.id : null;
         }
       }
       return state;

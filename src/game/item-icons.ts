@@ -4,6 +4,7 @@ const uniqueKey = (pieceId: string): string | undefined =>
   pieceId === 'veitar-spear' ? 'veitar' : /^boss-([a-z]+)-weapon$/.exec(pieceId)?.[1];
 
 export const itemIconFile = (slot: GearSlotId, tier: number, heroClass: SkillClass, unique = false, pieceId = ''): string => {
+  if (pieceId === 'moth-heart') return 'moth-heart.png';
   const t = Math.min(6, Math.max(1, tier));
   if (slot === 'weapon') {
     const key = uniqueKey(pieceId);

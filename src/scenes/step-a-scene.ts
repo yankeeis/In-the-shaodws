@@ -5,7 +5,7 @@ import type { ChargeSource } from '../game/controls';
 import { usesKeyboard } from '../ui/controls-guide';
 import { imageByKey, sheetByKey } from '../assets/manifest';
 import { damageAfterArmor, rawDamageFor, enemyStats, gainStepAXp, heroStats, levelUpGains, parseStepAState } from '../game/step-a';
-import { GEAR_SLOTS, GEAR_SLOT_UNLOCK, ownsTier, GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearStatDiffs, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
+import { GEAR_SLOTS, GEAR_SLOT_UNLOCK, STASH_CAPACITY, storeGear, storedPieces, takeGear, MOTH_HEART_ID, gearPieceText, grantMothHeart, wearsMothHeart, ownsTier, GEAR_MAX_UPGRADE, GEAR_SLOT_NAMES, RARITY_NAMES, buyGear, equipGear, equippedPiece, gearName, gearPieceName, gearPieceStats, gearPower, gearStatDiffs, gearRarity, gearSellValue, gearStatsText, gearTotals, parseGearState, pieceById, sellGear, shopOffers, unequipGear, upgradeCost, upgradeGear } from '../game/gear';
 import type { GearPiece, GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
@@ -111,6 +111,9 @@ const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 19500;
 const FAR_OFFSETS: Readonly<Record<string, number>> = { 'orutar-far': 320, 'nashum-far': 233, 'veinash-far': 320 };
+const STASH_X = 650;
+const STASH_REACH = 44;
+const STASH_HEIGHT = 46;
 const farScroll = (key: string, camX: number, factor: number): number => {
   const offset = FAR_OFFSETS[key];
   if (offset === undefined) return camX * factor;
@@ -454,6 +457,7 @@ export class StepAScene extends Phaser.Scene {
   private forgeTier: TrophyTier = 4;
   private lastSkill = { index: -1, at: -100000 };
   private chapterGfx!: Phaser.GameObjects.Graphics;
+  private stash: { node: Phaser.GameObjects.Container; image: Phaser.GameObjects.Image } | null = null;
   private keeper = { smith: 'Dulkan', elixirs: 'Ziveth' };
   private hazard = { x: 0, until: 0 };
   private heroSlowUntil = 0;
@@ -488,6 +492,7 @@ export class StepAScene extends Phaser.Scene {
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/kethtar_${row}.png`, { frameWidth: 256, frameHeight: 200 });
     }
     for (const index of [1, 2, 3, 4, 5, 6]) if (!this.textures.exists(`platform-${index}`)) this.load.image(`platform-${index}`, `assets/interactives/platform-${index}.png`);
+    for (const state of ['closed', 'open']) if (!this.textures.exists(`stash-${state}`)) this.load.image(`stash-${state}`, `assets/interactives/stash-${state}.png`);
     if (!this.textures.exists('kethtar-axe')) this.load.spritesheet('kethtar-axe', 'assets/stage1/kethtar_axe.png', { frameWidth: 64, frameHeight: 64 });
     for (const row of ['idle', 'run', 'charge', 'stomp', 'fire', 'death']) {
       const key = `orunash-${row}`;
@@ -595,6 +600,7 @@ export class StepAScene extends Phaser.Scene {
       hasHood: (this.questItems['hood'] ?? 0) > 0,
     });
     if (!gearRaw && (this.questItems['hood'] ?? 0) > 0) delete this.questItems['hood']; // now worn as gear
+    if (window.localStorage.getItem(`${SAVE_KEY}-moth-heart`) === '1') grantMothHeart(this.gear);
     this.hp = this.heroMaxHp();
     this.panelTab = '';
     this.makeAnims();
@@ -809,6 +815,7 @@ export class StepAScene extends Phaser.Scene {
       .setOrigin(0.5, 1).setStroke('#17100c', 5).setDepth(26).setVisible(false).setScrollFactor(0);
     this.autoHeld = false;
     this.buildLocationProps();
+    this.buildStash();
     this.fx = new SkillFxLayer(this);
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
     this.time.delayedCall(1500, () => this.grantUnreachableShadows());
@@ -1330,7 +1337,7 @@ export class StepAScene extends Phaser.Scene {
     }
   }
 
-  private hasMothHeart(): boolean { return window.localStorage.getItem(`${SAVE_KEY}-moth-heart`) === '1'; }
+  private hasMothHeart(): boolean { return wearsMothHeart(this.gear); }
 
   private inSky(): boolean { return this.heroY < SKY_LIMIT_Y; }
 
@@ -3942,17 +3949,17 @@ export class StepAScene extends Phaser.Scene {
       return `<button type="button" class="pn-slot ${rarity}${this.selectedSlot === slotId ? ' selected' : ''}" data-slot="${slotId}" title="${GEAR_SLOT_NAMES[slotId]}">${this.slotIcon(slotId, piece?.tier ?? 1, Boolean(piece?.name), piece?.id)}${piece && piece.upgrade > 0 ? `<span class="pn-count">+${piece.upgrade}</span>` : ''}</button>`;
     };
     const selected = equippedPiece(this.gear, this.selectedSlot);
-    const inBag = this.gear.owned.filter((piece) => piece.slot === this.selectedSlot && piece.id !== selected?.id)
+    const inBag = this.gear.owned.filter((piece) => piece.slot === this.selectedSlot && piece.id !== selected?.id && !piece.stored)
       .sort((a, b) => b.tier - a.tier)[0];
     const detail = selected
       ? `<span class="pn-sel-icon ${gearRarity(selected.tier)}">${this.slotIcon(selected.slot, selected.tier, Boolean(selected.name), selected.id)}</span>
          <span class="pn-sel-text"><b class="${gearRarity(selected.tier)}-text">${gearPieceName(selected, this.heroKind)}${selected.upgrade > 0 ? ` +${selected.upgrade}` : ''}</b>
-         <small>${RARITY_NAMES[gearRarity(selected.tier)]} · ${gearStatsText(gearPieceStats(selected))}<br>Tobulinti gali pas Dulkan iki +10</small></span>
+         <small>${RARITY_NAMES[gearRarity(selected.tier)]} · ${gearPieceText(selected)}<br>Tobulinti gali pas Dulkan iki +10</small></span>
          <button type="button" class="pn-btn" data-act="unequip">Nuimti</button>`
       : inBag
         ? `<span class="pn-sel-icon ${gearRarity(inBag.tier)}">${this.slotIcon(inBag.slot, inBag.tier, Boolean(inBag.name), inBag.id)}</span>
            <span class="pn-sel-text"><b>${gearPieceName(inBag, this.heroKind)}</b>
-           <small>Krepšyje · ${gearStatsText(gearPieceStats(inBag))}${this.compareHtml(inBag)}</small></span>
+           <small>Krepšyje · ${gearPieceText(inBag)}${this.compareHtml(inBag)}</small></span>
            <button type="button" class="pn-btn" data-act="equip-bag" data-piece="${inBag.id}">Uždėti</button>`
         : `<span class="pn-sel-text"><b>${GEAR_SLOT_NAMES[this.selectedSlot]}: tuščia</b>
            <small>${this.selectedSlot === 'weapon' && !this.hasWeapon ? 'Užduotis: Pirmas plienas — eik pas Dulkan' : 'Nusipirk pas Dulkan kalvėje'}</small></span>`;
@@ -4022,11 +4029,12 @@ export class StepAScene extends Phaser.Scene {
   private bagItems(): { id: string; name: string; desc: string; rarity: string; icon: string; count: number }[] {
     const items: { id: string; name: string; desc: string; rarity: string; icon: string; count: number }[] = [];
     for (const piece of this.gear.owned) {
+      if (piece.stored) continue;
       const worn = this.gear.equipped[piece.slot] === piece.id;
       items.push({
         id: `gear:${piece.id}`,
         name: `${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}`,
-        desc: `${GEAR_SLOT_NAMES[piece.slot]} · ${RARITY_NAMES[gearRarity(piece.tier)]} · ${gearStatsText(gearPieceStats(piece))}${worn ? ' · Užsidėtas' : ''}`,
+        desc: `${GEAR_SLOT_NAMES[piece.slot]} · ${RARITY_NAMES[gearRarity(piece.tier)]} · ${gearPieceText(piece)}${worn ? ' · Užsidėtas' : ''}`,
         rarity: gearRarity(piece.tier), icon: this.slotIcon(piece.slot, piece.tier, Boolean(piece.name), piece.id), count: 1,
       });
     }
@@ -4055,7 +4063,7 @@ export class StepAScene extends Phaser.Scene {
         ${selected ? `<span class="pn-sel-icon ${selected.rarity}">${selected.icon}<span class="pn-count">${selected.count}</span></span>
           <span class="pn-sel-text"><b>${selected.name}</b><small>${selected.desc}</small></span>
           ${piece && !worn ? `<button type="button" class="pn-btn" data-act="equip">Uždėti</button>
-          <button type="button" class="pn-btn" data-act="sell">Parduoti ${gearSellValue(piece)}</button>` : ''}
+          ${piece.id === MOTH_HEART_ID ? '' : `<button type="button" class="pn-btn" data-act="sell">Parduoti ${gearSellValue(piece)}</button>`}` : ''}
           ${piece && worn ? '<button type="button" class="pn-btn" data-act="unequip">Nuimti</button>' : ''}
           ${selected.id === 'elixir' ? '<button type="button" class="pn-btn" data-act="use-elixir">Naudoti</button>' : ''}`
         : '<span class="pn-sel-text"><b>Tuščia</b><small>Daiktų dar nėra</small></span>'}
@@ -4087,6 +4095,56 @@ export class StepAScene extends Phaser.Scene {
       this.save(); this.renderBagPanel(); this.refreshUi();
     });
   }
+  private stashInReach(): boolean {
+    const distance = Math.abs(this.heroX - STASH_X);
+    const npc = this.nearestNpc();
+    return distance < STASH_REACH && (!npc || Math.abs(npc.x - this.heroX) > distance);
+  }
+
+  private buildStash(): void {
+    const node = this.add.container(0, 0).setDepth(7);
+    const image = this.add.image(0, 0, 'stash-closed').setOrigin(0.5, 1);
+    image.setDisplaySize(Math.round(STASH_HEIGHT * image.width / image.height), STASH_HEIGHT);
+    const label = this.add.text(0, -STASH_HEIGHT - 6, 'Skrynia', { fontFamily: FONT, fontSize: '14px', color: '#F2BF4C' })
+      .setOrigin(0.5, 1).setStroke('#17100c', 4);
+    node.add([image, label]);
+    this.stash = { node, image };
+  }
+
+  private positionStash(width: number): void {
+    if (!this.stash) return;
+    const open = this.panelTab === 'stash' && this.sheet?.classList.contains('hidden') === false;
+    this.stash.image.setTexture(open ? 'stash-open' : 'stash-closed');
+    this.stash.node.setPosition(STASH_X - this.camX, this.groundScreenY + groundAt(STASH_X));
+    this.stash.node.setVisible(!bossLocationAtX(this.heroX) && Math.abs(STASH_X - this.heroX) < width);
+  }
+
+  private renderStashPanel(): void {
+    if (!this.sheetBody) return;
+    const row = (piece: GearPiece, action: 'store' | 'take'): string => `<div class="pn-selected pn-shop-row">
+      <span class="pn-sel-icon ${gearRarity(piece.tier)}">${this.slotIcon(piece.slot, piece.tier, Boolean(piece.name), piece.id)}</span>
+      <span class="pn-sel-text"><b>${gearPieceName(piece, this.heroKind)}${piece.upgrade > 0 ? ` +${piece.upgrade}` : ''}</b><small>${GEAR_SLOT_NAMES[piece.slot]} · ${gearPieceText(piece)}</small></span>
+      <button type="button" class="pn-btn" data-${action}="${piece.id}">${action === 'store' ? 'Įdėti' : 'Pasiimti'}</button></div>`;
+    const stored = storedPieces(this.gear);
+    const carried = this.gear.owned.filter((piece) => !piece.stored && this.gear.equipped[piece.slot] !== piece.id);
+    this.sheetBody.innerHTML = `
+      <div class="pn-title-row"><h2>${ICONS.bag} Skrynia</h2><span class="pn-count-box">${stored.length}/${STASH_CAPACITY}</span></div>
+      ${stored.map((piece) => row(piece, 'take')).join('') || '<p class="pn-shop-note">Skrynia tuščia.</p>'}
+      <h2 class="pn-shop-head">Krepšyje</h2>
+      ${carried.map((piece) => row(piece, 'store')).join('') || '<p class="pn-shop-note">Nėra ką įdėti. Užsidėti daiktai pirma turi būti nuimti.</p>'}`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-store]').forEach((button) =>
+      button.addEventListener('click', () => {
+        if (!storeGear(this.gear, button.dataset['store'] ?? '')) { this.toast('Skrynia pilna'); return; }
+        sfx('click'); this.save(); this.renderStashPanel(); this.refreshUi();
+      }));
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-take]').forEach((button) =>
+      button.addEventListener('click', () => {
+        if (this.bagItems().length >= BAG_CAPACITY) { this.toast('Krepšys pilnas'); return; }
+        if (!takeGear(this.gear, button.dataset['take'] ?? '')) return;
+        sfx('click'); this.save(); this.renderStashPanel(); this.refreshUi();
+      }));
+  }
+
   private renderTalentsPanel(): void {
     if (!this.sheetBody) return;
     const free = freeStatPoints(this.stats, this.state.level);
@@ -4223,12 +4281,12 @@ export class StepAScene extends Phaser.Scene {
   }
 
   // Big centre banner so a reward can never be missed or silently lost.
-  private showRewardBanner(title: string, lines: readonly string[]): void {
+  private showRewardBanner(title: string, lines: readonly string[], ms = 3200): void {
     if (!this.rewardNode) return;
     this.rewardNode.innerHTML = `<b>${title}</b>${lines.map((line) => `<span>${line}</span>`).join('')}`;
     this.rewardNode.classList.remove('hidden');
     window.clearTimeout(this.rewardTimer);
-    this.rewardTimer = window.setTimeout(() => this.rewardNode?.classList.add('hidden'), 3200);
+    this.rewardTimer = window.setTimeout(() => this.rewardNode?.classList.add('hidden'), ms);
   }
 
   private questLabel(): string {
@@ -4386,7 +4444,7 @@ export class StepAScene extends Phaser.Scene {
     const campfire = this.nearestCampfire();
     const npcCloser = npc !== null && campfire !== null
       && (npc.bang.visible || Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX));
-    if (!threatened && this.nearestBrotherPoint()) return 'interact';
+    if (!threatened && (this.nearestBrotherPoint() || this.stashInReach())) return 'interact';
     if (!threatened && (this.shadowInReach() || this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret() || (this.nearestGate() && !npc))) return 'interact';
     if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
@@ -4634,6 +4692,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.time.now < this.swallowedUntil) { this.swallowedUntil = 0; this.heroSlowUntil = 0; }
     const kind = this.contextKind();
     if (kind === 'interact' && this.shadowInReach()) { this.takeShadow(); return; }
+    if (kind === 'interact' && this.stashInReach()) { this.renderStashPanel(); this.showPanel('stash'); sfx('click'); return; }
     const brotherPoint = kind === 'interact' ? this.nearestBrotherPoint() : null;
     if (brotherPoint) { this.useBrotherPoint(brotherPoint); return; }
     const questPoint = kind === 'interact' ? this.nearestInteract() : null;
@@ -5525,7 +5584,9 @@ export class StepAScene extends Phaser.Scene {
       this.tweens.killTweensOf(enemy.sprite);
       this.morvena?.defeated(this.time.now);
       window.localStorage.setItem(`${SAVE_KEY}-moth-heart`, '1');
-      this.time.delayedCall(MORVENA_DEATH_MS, () => this.showRewardBanner('Kandies širdis', ['+10 % žalos ir gyvybių, išgelbsti nuo mirties', 'Joje liko jos saugoti vardai']));
+      grantMothHeart(this.gear);
+      this.save();
+      this.time.delayedCall(MORVENA_DEATH_MS, () => this.showRewardBanner('Kandies širdis', ['Daiktas krepšyje · amuleto vietoje', '+10 % žalos ir gyvybių, išgelbsti nuo mirties', 'Joje liko jos saugoti vardai'], 7000));
       sfx('levelup');
     }
     if (enemy === this.ownShadow?.enemy) { this.reclaimGold(enemy); return; }
@@ -5863,6 +5924,7 @@ export class StepAScene extends Phaser.Scene {
       open.setVisible(unlocked); locked.setVisible(!unlocked);
       node.setPosition(x - this.camX, this.groundScreenY + groundAt(gateEdgeX(gate, side)));
     }
+    this.positionStash(width);
     for (const entry of this.campfireNodes) {
       const x = entry.location.campfireX ?? entry.location.spawnX;
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
