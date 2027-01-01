@@ -42,7 +42,7 @@ import type { LostGold, TapState } from '../game/own-shadow';
 import { HeroDouble, RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
-import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, slowFactorAt } from '../game/skills';
+import { COMBO_WAVE_MULTIPLIER, COMBO_WAVE_RADIUS, BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
 import { ANGRY_LINES, BROTHER_HOUSE_X, BROTHER_NAME, FLASK_DAMAGE_MULTIPLIER, FLASK_MAX, FLASK_PRICE, FORGIVE_LINES, BROTHER_FOUND_X, FOUND_BROTHER_LINES, NOTE_LINES, OFFER_LINES, ORE_BUNDLE, ORE_PRICE, SAVED_LINES, SHADE_LINES, brotherPoints, brotherTrades, curesReady, emptyBrother, oreLeft, parseBrother, smithDiscounted } from '../game/brother-quest';
 import type { BrotherPoint, BrotherState } from '../game/brother-quest';
@@ -133,6 +133,7 @@ const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
 
 const BOW_DRAW_MS = 250;
+const COMBO_FINISH_LOCK_MS = 480;
 const BOW_SHOT_LOCK_MS = 480;
 const BOW_TAP_MS = 150;
 const BOW_LOOSE_LOCK_MS = 230;
@@ -593,7 +594,7 @@ export class StepAScene extends Phaser.Scene {
 
   private makeStage1Anims(): void {
     if (!this.anims.exists('morvena-idle')) this.anims.create({ key: 'morvena-idle', frames: this.anims.generateFrameNumbers('morvena-hover', { start: 0, end: 5 }), frameRate: 9, repeat: -1 });
-    for (const [key, end, duration] of [['assassin-atk2', 5, 300], ['assassin-atk3', 5, 360], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
+    for (const [key, end, duration] of [['assassin-atk2', 5, 300], ['assassin-atk3', 5, COMBO_FINISH_LOCK_MS], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
@@ -4230,13 +4231,13 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private swing(drawnMs = 0, combo = 0): void {
-    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind !== 'archer' ? 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 : drawnMs < BOW_TAP_MS ? BOW_SHOT_LOCK_MS : BOW_LOOSE_LOCK_MS) }, this.time.now);
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind !== 'archer' ? (this.heroKind === 'assassin' && combo === 2 ? COMBO_FINISH_LOCK_MS : 375) - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 : drawnMs < BOW_TAP_MS ? BOW_SHOT_LOCK_MS : BOW_LOOSE_LOCK_MS) }, this.time.now);
     if (this.heroKind === 'archer' && drawnMs >= ARCHER_CHARGE_MS) this.releaseBow();
     else if (this.heroKind === 'archer') { this.heroSprite.play(drawnMs < BOW_TAP_MS ? 'archer-attack' : 'archer-loose', false); this.heroLunge(-4); }
     else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
     else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
-    if (this.heroKind === 'assassin') this.heroLunge(6);
+    if (this.heroKind === 'assassin') this.heroLunge(combo === 2 ? 22 : 6, combo === 2 ? 180 : 60);
   }
 
   private castAnim(def: SkillDef, enemy: Enemy, index: number): void {
@@ -4466,8 +4467,18 @@ export class StepAScene extends Phaser.Scene {
           sfx('hit');
           this.hitstop(step === 2);
           this.damageEnemy(enemy, amount, crit || step === 2);
+          if (step === 2) this.comboFinish(enemy, amount);
         });
       }
+    }
+  }
+
+  private comboFinish(target: Enemy, amount: number): void {
+    this.fx.play('slash-big', this.heroX + 44 * this.facing, this.heroY + 8, { facing: this.facing });
+    this.cameras.main.shake(160, 0.008);
+    this.cameras.main.flash(90, 110, 20, 30);
+    for (const other of this.foes()) {
+      if (other !== target && Math.abs(other.x - target.x) <= COMBO_WAVE_RADIUS) this.damageEnemy(other, Math.round(amount * COMBO_WAVE_MULTIPLIER), false);
     }
   }
 

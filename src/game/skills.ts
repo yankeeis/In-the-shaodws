@@ -174,6 +174,8 @@ export const ASSASSIN_COMBO_WINDOW_MS = 1400;
 export const ASSASSIN_DAGGERS = 5;
 export const DEATH_DANCE_VANISH_MS = 1000;
 export const HITSTOP_MS = 50;
+export const COMBO_WAVE_RADIUS = 100;
+export const COMBO_WAVE_MULTIPLIER = 0.6;
 
 /** Basic attack combo: hits 1-2 are 100%, the third is 150%, then it resets. */
 export const assassinComboMultiplier = (step: number): number => (step % 3 === 2 ? 1.5 : 1);

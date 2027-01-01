@@ -32,6 +32,7 @@ export const FX_STRIPS = {
   'arrow-fire': loop(18, 7, 3, 14),
   pierce: loop(60, 20, 3, 16),
   boom: once(128, 100, 6, 15),
+  'slash-big': once(192, 128, 6, 14, 'bottom'),
   fireball: loop(52, 40, 4, 14),
   bolt: loop(32, 24, 4, 14),
   firepop: once(112, 90, 6, 16),
