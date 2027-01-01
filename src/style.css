@@ -423,6 +423,7 @@ body.game-body { margin: 0; overflow: hidden; position: fixed; inset: 0; backgro
 .intro-overlay[data-mood="hero-walks"] .intro-hero { background-image: url('heroes/assassin_run.png'); animation: intro-sprite-play .5s steps(6) infinite, intro-hero-walk 6.5s linear infinite; }
 @keyframes intro-hero-walk { from { transform: translateX(-230px) scale(2); } to { transform: translateX(310px) scale(2); } }
 .intro-overlay[data-mood="gate"] .intro-hero { left: 87px; }
+.intro-overlay:not(.chapter-end) .intro-hero { filter: brightness(.08) drop-shadow(0 0 2px #b9a4ff) drop-shadow(0 0 7px rgba(150,120,255,.6)); }
 .intro-taroth { --flip: -1; left: 265px; bottom: 288px; z-index: 6; background-image: url('stage1/taroth_idle.png'); animation-delay: -.25s, -1.8s; animation-duration: 1s, 3.2s; }
 /* Each scene is a different picture, not the same lineup standing still:
    1 lamp-lit   — Lamp burning, townsfolk (Orume + Ilme) under it, no hero,
