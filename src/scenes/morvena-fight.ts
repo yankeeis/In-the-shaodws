@@ -17,6 +17,8 @@ export interface MorvenaHost {
   readonly cue: (msLeft: number) => void;
   readonly say: (x: number, y: number, text: string, color: string) => void;
   readonly toast: (text: string) => void;
+  readonly speak: (text: string, ms: number) => void;
+  readonly hush: () => void;
   readonly shake: (ms: number, strength: number) => void;
   readonly heroDamage: () => number;
   readonly heroMaxHp: () => number;
@@ -39,6 +41,7 @@ export class MorvenaFight {
   private toX = 0;
   private facing = -1;
   private tickAt = 0;
+  private secondLineSaid = false;
   private needles: Needle[] = [];
   private waves: Wave[] = [];
   private readonly sky: Phaser.GameObjects.Graphics;
@@ -73,9 +76,11 @@ export class MorvenaFight {
     this.setMode('dead', time);
     this.clearShots();
     this.altitude = 10;
+    this.host.speak(M.MORVENA_LINES.death, 2900);
   }
 
   reset(): void {
+    if (this.mode !== 'wait') this.host.hush();
     this.clearShots();
     this.mode = 'wait';
     this.count = 0;
@@ -105,8 +110,10 @@ export class MorvenaFight {
       this.body.damage = Math.round(this.host.heroMaxHp() * M.MORVENA_DAMAGE_SHARE);
       this.setMode('intro', time);
       this.host.toast('Morvena, Blyškioji Kandis');
+      this.host.speak(M.MORVENA_LINES.intro, 3400);
       sfx('bossHit');
     }
+    this.sayFollowUp(time);
     this.think(time, dt);
     this.updateNeedles(dt, camX, groundScreenY);
     this.updateWaves(dt, camX, groundScreenY);
@@ -122,6 +129,19 @@ export class MorvenaFight {
     this.mode = mode;
     this.modeAt = time;
     this.step = 0;
+    this.secondLineSaid = false;
+  }
+
+  private sayFollowUp(time: number): void {
+    const elapsed = time - this.modeAt;
+    if (this.secondLineSaid) return;
+    if (this.mode === 'intro' && elapsed > 3900) {
+      this.secondLineSaid = true;
+      this.host.speak(M.MORVENA_LINES.introSecond, 2600);
+    } else if (this.mode === 'dead' && elapsed > 3400) {
+      this.secondLineSaid = true;
+      this.host.speak(M.MORVENA_LINES.deathSecond, 2900);
+    }
   }
 
   private think(time: number, dt: number): void {
@@ -134,13 +154,15 @@ export class MorvenaFight {
       this.setMode('enrage', time);
       this.altitude = 70;
       this.host.say(this.body.x, this.arena.y - 190, 'Įsiūtis!', '#ff6a7a');
+      this.clearShots();
+      this.host.speak(M.MORVENA_LINES.half, 3500);
       this.host.shake(500, 0.008);
       sfx('bossHit');
       return;
     }
     switch (this.mode) {
       case 'intro':
-        if (elapsed > 1500) this.setMode('idle', time);
+        if (elapsed > M.MORVENA_INTRO_MS) this.setMode('idle', time);
         return;
       case 'enrage':
         if (elapsed > M.MORVENA_ENRAGE_MS) { this.count = 0; this.setMode('idle', time); }

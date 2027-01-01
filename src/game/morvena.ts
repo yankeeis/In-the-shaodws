@@ -37,8 +37,19 @@ export const MORVENA_HOVER_ALT = 40;
 export const MORVENA_REACH_ALT = 100;
 export const MORVENA_TIRED_MS = 2600;
 export const MORVENA_STUN_MS = 3000;
-export const MORVENA_ENRAGE_MS = 1200;
-export const MORVENA_DEATH_MS = 2400;
+export const MORVENA_INTRO_MS = 7000;
+export const MORVENA_ENRAGE_MS = 4200;
+export const MORVENA_DEATH_MS = 7000;
+export const MORVENA_UNLOCK_BOSS = 'nashvei';
+
+export const MORVENA_LINES = {
+  letter: 'Tu nutildei mano seserį. Ji saugojo mirusiųjų vardus. Ateik į šnabždančią girią. Aš atkeršysiu.\n— Morvena',
+  intro: 'Ji nieko iš tavęs neatėmė. Ji saugojo vardus tų, kurių niekas nebeprisimena.',
+  introSecond: 'Dabar jie šaukia, ir niekas neatsako.',
+  half: 'Tu savo vardą atidavei pats. O jų vardų niekas neklausė.',
+  death: 'Aš jų neišlaikysiu… Dabar juos saugosi tu.',
+  deathSecond: 'Neužmiršk jų taip, kaip užmiršai save.',
+} as const;
 export const MORVENA_PHASE2_SPEED = 1.3;
 export const MORVENA_NEEDLE_SPEED = 430;
 export const MORVENA_DUST_RADIUS = 125;

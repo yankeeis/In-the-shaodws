@@ -9,7 +9,7 @@ import { GEAR_SLOTS, GEAR_SLOT_UNLOCK, ownsTier, GEAR_MAX_UPGRADE, GEAR_SLOT_NAM
 import type { GearPiece, GearSlotId, GearState } from '../game/gear';
 import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
-import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVENA_GUARD_MULT, MORVENA_OPEN_MULT, MORVENA_TEST_ENDLESS_HP, SKY_LIMIT_Y, TOWER_PLATFORMS, TOWER_X } from '../game/morvena';
+import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVENA_DEATH_MS, MORVENA_GUARD_MULT, MORVENA_LINES, MORVENA_UNLOCK_BOSS, MORVENA_OPEN_MULT, MORVENA_TEST_ENDLESS_HP, SKY_LIMIT_Y, TOWER_PLATFORMS, TOWER_X } from '../game/morvena';
 import { MorvenaFight } from './morvena-fight';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
@@ -701,7 +701,7 @@ export class StepAScene extends Phaser.Scene {
     this.darkRect = this.add.rectangle(0, 0, 4000, 2000, 0x020208, 1).setAlpha(0).setOrigin(0, 0).setDepth(24).setScrollFactor(0);
     this.eyesGfx = this.add.graphics().setDepth(25).setScrollFactor(0);
     this.bossLine = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#F3E6C8', align: 'center' })
-      .setOrigin(0.5, 1).setStroke('#17100c', 5).setDepth(26).setVisible(false);
+      .setOrigin(0.5, 1).setStroke('#17100c', 5).setDepth(26).setVisible(false).setScrollFactor(0);
     this.autoHeld = false;
     for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360, 17160, 17700, 18380, 18980]) {
       const node = this.add.image(0, 0, interactiveKey('ore-rock')).setOrigin(0.5, 1).setDepth(6);
@@ -1262,17 +1262,28 @@ export class StepAScene extends Phaser.Scene {
       cue: (msLeft) => { this.parryCue(enemy, msLeft); },
       say: (x, y, text, color) => this.floating(x, y, text, color, 20, 900),
       toast: (text) => this.toast(text),
+      speak: (text, ms) => this.bossSay(text, ms),
+      hush: () => { this.tweens.killTweensOf(this.bossLine); this.bossLine.setVisible(false); },
       shake: (ms, strength) => this.cameras.main.shake(ms, strength),
       heroDamage: () => this.heroDamage(),
       heroMaxHp: () => this.heroMaxHp(),
-      unlocked: () => this.defeatedBosses.includes('kethtar'),
+      unlocked: () => this.defeatedBosses.includes(MORVENA_UNLOCK_BOSS),
       beaten: () => false,
     }, enemy, arena);
     this.morvena.reset();
   }
 
+  private deliverMothLetter(): void {
+    const key = `${SAVE_KEY}-moth-letter`;
+    if (!this.defeatedBosses.includes(MORVENA_UNLOCK_BOSS) || this.bossFight() || this.transitioning || this.hp <= 0) return;
+    if (window.localStorage.getItem(key) === '1') return;
+    window.localStorage.setItem(key, '1');
+    this.bossSay(MORVENA_LINES.letter, 9000);
+  }
+
   private updateMorvena(time: number, dt: number): void {
-    if (!this.towerBuilt && this.defeatedBosses.includes('kethtar')) {
+    this.deliverMothLetter();
+    if (!this.towerBuilt && this.defeatedBosses.includes(MORVENA_UNLOCK_BOSS)) {
       this.towerBuilt = true;
       for (const platform of TOWER_PLATFORMS) {
         const image = this.add.image(0, 0, `platform-${platform.image}`).setOrigin(0.5, 0).setDepth(5);
@@ -5054,7 +5065,7 @@ export class StepAScene extends Phaser.Scene {
       this.tweens.killTweensOf(enemy.sprite);
       this.morvena?.defeated(this.time.now);
       window.localStorage.setItem(`${SAVE_KEY}-moth-heart`, '1');
-      this.showRewardBanner('Kandies širdis', ['+10 % žalos ir gyvybių', 'Kartą per kovą išgelbsti nuo mirties']);
+      this.time.delayedCall(MORVENA_DEATH_MS, () => this.showRewardBanner('Kandies širdis', ['+10 % žalos ir gyvybių, išgelbsti nuo mirties', 'Joje liko jos saugoti vardai']));
       sfx('levelup');
     }
     if (enemy === this.ownShadow?.enemy) { this.reclaimGold(enemy); return; }
