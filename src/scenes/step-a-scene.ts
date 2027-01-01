@@ -92,6 +92,7 @@ import { writeSaveEntries } from '../game/reset';
 import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
 import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
 import type { AnimMachine, HeroAnimState } from '../game/animation-state';
+import { SHIELD_ICON, TALK_ICON } from '../ui/action-icons';
 
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
@@ -6168,7 +6169,7 @@ export class StepAScene extends Phaser.Scene {
     const kind = this.contextKind();
     const shield = this.bossFight() && this.time.now < this.shieldUntil;
     this.actionBtn?.classList.toggle('parry-now', shield);
-    const icon = shield ? ICONS.shield : kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
+    const icon = shield ? SHIELD_ICON : kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? TALK_ICON : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
     if (this.actionBtn && this.actionBtn.dataset['icon'] !== icon) {
       this.actionBtn.dataset['icon'] = icon;
       this.actionBtn.innerHTML = icon;

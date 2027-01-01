@@ -908,3 +908,10 @@ body.reduced-motion .path-ember { display: none; }
   .path-scene { background: radial-gradient(ellipse at 50% 35%, #3a4066, #0a0b1a 75%); }
   .path-stage { top: 0; width: calc(100cqh * 864 / 1872 * 1.15); transform: translate(-50%, -8%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
 }
+
+button .sa-pixel-icon {
+  width: 56px;
+  height: 56px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
