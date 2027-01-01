@@ -14,6 +14,8 @@ import { MorvenaFight } from './morvena-fight';
 import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
+import { Grass } from './grass';
+import { loadSettings } from '../game/settings';
 import type { TownHouse } from '../game/town-lights';
 import { UMBRAKH_DEATH_MS, UMBRAKH_FRAME, UMBRAKH_LINES, UMBRAKH_SHEETS } from '../game/umbrakh';
 import { setMood, sfx, toggleMute } from '../audio/sound';
@@ -643,9 +645,11 @@ export class StepAScene extends Phaser.Scene {
     return fadedKey;
   }
   private atmosphere: Atmosphere | null = null;
+  private grass: Grass | null = null;
 
   private buildWorld(): void {
     this.atmosphere = new Atmosphere(this);
+    this.grass = new Grass(this, loadSettings().reducedMotion);
     const sky = this.add.graphics().setDepth(0).setScrollFactor(0);
     sky.fillGradientStyle(0x4a3555, 0x7a4a4a, 0xf0b95e, 0xe08a3c, 1);
     sky.fillRect(0, 0, 4000, 2000);
@@ -5594,6 +5598,7 @@ export class StepAScene extends Phaser.Scene {
       entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width);
     }
     const forest = !bossSpan && (zoneAt(this.heroX).id === 'shoketh' || zoneAt(this.heroX).id === 'orutar');
+    this.grass?.update({ active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY, heroX: this.heroX, groundAt });
     this.atmosphere?.update({
       active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY,
       fires: forest ? this.campfireNodes.filter(({ node }) => node.visible && node.x > -120 && node.x < width + 120)
