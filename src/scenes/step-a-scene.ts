@@ -245,6 +245,7 @@ export class StepAScene extends Phaser.Scene {
   private camX = 0;
   private morvena: MorvenaFight | null = null;
   private morvenaEnemy: Enemy | null = null;
+  private climbShade: Phaser.GameObjects.Rectangle | null = null;
   private towerBuilt = false;
   private mothSaved = false;
   private camLead = CAMERA_LEAD;
@@ -1234,6 +1235,7 @@ export class StepAScene extends Phaser.Scene {
   private buildMorvena(): void {
     this.towerBuilt = false;
     this.mothSaved = false;
+    this.climbShade = this.add.rectangle(0, 0, 4000, 2000, 0x130a08, 1).setOrigin(0, 0).setDepth(2.3).setScrollFactor(0).setVisible(false);
     const arena: Platform = { ...ARENA_PLATFORM };
     this.platforms = [...this.platforms, arena];
     const enemy = this.makeEnemy('morvena', TOWER_X + 150);
@@ -1264,7 +1266,7 @@ export class StepAScene extends Phaser.Scene {
       heroDamage: () => this.heroDamage(),
       heroMaxHp: () => this.heroMaxHp(),
       unlocked: () => this.defeatedBosses.includes('kethtar'),
-      beaten: () => this.hasMothHeart(),
+      beaten: () => false,
     }, enemy, arena);
     this.morvena.reset();
   }
@@ -1287,6 +1289,7 @@ export class StepAScene extends Phaser.Scene {
     const climbing = this.towerBuilt && Math.abs(this.heroX - TOWER_X) < 280;
     const wanted = this.inSky() ? ARENA_Y : climbing ? Math.min(0, this.heroY + 190) : 0;
     const camera = this.cameras.main;
+    this.climbShade?.setY(this.groundScreenY - 2).setVisible(!this.inSky() && camera.scrollY < -1);
     camera.scrollY = this.inSky() || camera.scrollY < SKY_LIMIT_Y ? wanted : camera.scrollY + (wanted - camera.scrollY) * Math.min(1, dt * 7);
   }
 
@@ -6050,7 +6053,7 @@ export class StepAScene extends Phaser.Scene {
       }
       for (const other of this.enemies) {
         const gap = enemy.x - other.x;
-        if (other !== enemy && other.alive && other.behaviour !== 'boss' && Math.abs(gap) < (enemy.homeX > 16700 ? RENUM_SPACING : MOB_SPACING)) {
+        if (other !== enemy && other.alive && other.behaviour !== 'boss' && other.perch?.id === enemy.perch?.id && Math.abs(gap) < (enemy.homeX > 16700 ? RENUM_SPACING : MOB_SPACING)) {
           enemy.x += (gap === 0 ? (enemy.homeX >= other.homeX ? 1 : -1) : Math.sign(gap)) * 34 * dt;
         }
       }

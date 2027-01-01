@@ -113,7 +113,7 @@ export class MorvenaFight {
     this.draw(time, camX, groundScreenY);
     if (this.mode === 'dead' && time - this.modeAt > M.MORVENA_DEATH_MS) {
       this.body.node.setVisible(false);
-      this.host.teleport(M.TOWER_X, M.PORTAL_Y);
+      this.host.teleport(M.TOWER_X - 60, M.PORTAL_Y);
       this.reset();
     }
   }
