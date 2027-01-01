@@ -15,6 +15,7 @@ import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
+import { HeroDust } from './hero-dust';
 import { HeroScarf } from './hero-scarf';
 import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
@@ -325,6 +326,7 @@ export class StepAScene extends Phaser.Scene {
   private daggerGlow!: DaggerGlow;
   private heroEmissive!: HeroEmissive;
   private heroScarf!: HeroScarf;
+  private heroDust!: HeroDust;
   private fx!: SkillFxLayer;
   private floatLayer!: Phaser.GameObjects.Container;
   private edgeGfx!: Phaser.GameObjects.Graphics;
@@ -2381,6 +2383,7 @@ export class StepAScene extends Phaser.Scene {
     this.daggerGlow = new DaggerGlow(this, this.hero, this.heroSprite);
     this.heroEmissive = new HeroEmissive(this, this.hero, this.heroSprite);
     this.heroScarf = new HeroScarf(this, this.hero, this.heroSprite);
+    this.heroDust = new HeroDust(this, this.hero.depth + 0.01, loadSettings().reducedMotion);
     this.guardOutline = new RareOutline(this, this.hero, this.heroSprite);
     this.guardOutline.setVisible(false);
   }
@@ -5643,6 +5646,7 @@ export class StepAScene extends Phaser.Scene {
     this.daggerGlow.update(this.daggerColor(), this.time.now);
     this.heroEmissive.update(this.time.now);
     this.heroScarf.update(this.time.now);
+    this.heroDust.update({ delta: this.game.loop.delta, camX: this.camX, groundY: this.groundScreenY, heroX: this.heroX, heroY: this.heroY, grounded: this.grounded, facing: this.facing });
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
