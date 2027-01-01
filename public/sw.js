@@ -4,7 +4,7 @@
 // - Game art under /assets/: cache-first, filled at runtime as scenes load
 //   them (the full art folder is ~11 MB, much of it unused reference packs,
 //   so precaching everything would waste phone storage).
-const VERSION = 'its-v127';
+const VERSION = 'its-v128';
 const SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const SHELL = [
