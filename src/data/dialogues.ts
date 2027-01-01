@@ -77,17 +77,43 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Tą naktį girdėjau vartus. Juos kažkas atidarė iš vidaus.',
     'Lempa alkana. Apačioje, Umdul šachtose, auga šviesos kristalai.',
   ],
-  // Stage 16 = quest 15 'Taroth tiesa' (talk). Without this entry the scene
-  // fell back to Taroth's first-meeting intro dialogue.
-  '16:Taroth': [
-    'Grįžai. Gradul nutilo, o Lempa vėl rusena — miestas tai jaučia.',
-    'Aš tave pažinojau. Vardo neprisimena niekas, bet tavo žingsnius prie vartų prisimenu.',
-    'Dabar kelias į Nashum. Tiltus per pelkę nugriovėm patys, nes iš ten kažkas ėjo. Pataisyk tris — ir eik atsargiai.',
+  '11:Dulkan': ['Umdul šachtininkai tą naktį dirbo tamsoje. Dingo visi.', 'Dultar ten dabar šeimininkauja. Nugalėk aštuonis.'],
+  '12:Dulkan': ['Keltuvai stovi, bet iš apačios kažkas vis kviečia. Įjunk tris.'],
+  '13:Dulkan': ['Dulzigra ryja tunelius greičiau, nei mes juos kasėm. Nugalėk ją.'],
+  '14:Taroth': ['Vanduo užliejo šachtą tą naktį, kai užgeso Lempa. Atidaryk sklendes.'],
+  '15:Taroth': ['Giliausiai sėdi Gradul. Jis kažką laiko saujoje ir neatgniaužia.'],
+  '16:Ilme': [
+    'Palauk... Ar Lempa dar šilta?',
+    'Ji neužgeso pati. Ją užpūtė žmogus. Mačiau tik nugarą.',
+    'Man vėl skauda krūtinę. Su šešėliu grįžo ir liga.',
+    'Tavo balsas man pažįstamas. Iš kur?',
   ],
+  '16:Taroth': [
+    'Grįžai. Gradul nutilo, ir Ilme vėl namie.',
+    'Aš tave pažinojau. Veido neprisimenu, bet tavo žingsnius prie vartų pažįstu.',
+  ],
+  '17:Taroth': ['Tiltus į Nashum nugriovėm patys, nes iš ten kažkas ėjo. Pataisyk tris.'],
+  '18:Orume': ['Pelkėje kažkas dainuoja tai, ką žmonės niūniuodavo namie. Surink keturias giesmės dalis.'],
+  '19:Orume': ['Varpas skambėdavo, kai kas nors gimdavo. Umtar jo neprileidžia. Nugalėk dešimt.'],
+  '20:Orume': ['Dabar rask varpo liežuvį.'],
+  '21:Taroth': ['Umgra prarijo prekiautojos vežimą. Gal ir ją pačią. Nugalėk ją.'],
+  '22:Ilme': ['Pelkėje dega netikros šviesos. Ne kiekviena nori, kad grįžtum namo.'],
+  '23:Orume': [
+    'Žynė Nashvei matė, kas atidarė vartus.',
+    'Ji sako, kad tai padarė tas, kuris mylėjo labiausiai. Priversk ją pasakyti daugiau.',
+  ],
+  '24:Ziveth': [
+    'Mano vežimas! Na, bent aš sveika.',
+    'Tą naktį mačiau, kaip žmogus su katana ėjo prie vartų.',
+  ],
+  '24:Taroth': ['...Tu irgi nešiojiesi kataną.', 'Eik pro vartus į apverstą miestą. Ten laikomi visi likusieji.'],
+  '28:Ilme': ['Dabar prisiminiau. Tu mano brolis.', 'Kad ir ką padarei, padarei dėl manęs. Uždek fakelus.'],
+  '29:Ilme': ['Oruzi ryja šviesą. Nugalėk jį, broli.'],
+  '30:Ilme': ['Surink sargų ženklus. Ir pažadėk, kad už mane daugiau nemokėsi.'],
   '32:Taroth': [
-    'Grįžai. Ir šešėlis tau iš paskos nebeseka.',
-    'Kai pirmą kartą stovėjai prie šitų vartų, paklausiau tavo vardo. Tylėjai.',
-    'Umbrakh jo nebeturi. Vadinasi, jis vėl tavo. Klausiu dar kartą.',
+    'Grįžai. Visi langai dega.',
+    'Žinau, kas atidarė vartus. Mačiau tave tą naktį ir tylėjau, nes pats būčiau padaręs tą patį.',
+    'Pirmą kartą negalėjai man atsakyti. Klausiu dar kartą: kas tu?',
   ],
   '33:Taroth': ['Prie vartų stovi žmogus. Paklausiau vardo.', 'Eik pats. Aš nežinau, kaip tau tai pasakyti.'],
   '33:Bendravardis': [

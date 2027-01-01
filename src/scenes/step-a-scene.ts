@@ -698,7 +698,7 @@ export class StepAScene extends Phaser.Scene {
       ...[5600,6400,7200].map((x): readonly [string,number,string] => ['keltuvas', x, 'Keltuvas girgžda ir kyla. Apačioje kažkas šnabžda.']),
       ...[6000,6600,7200,7390].map((x): readonly [string,number,string] => ['sklende', x, 'Sklendė atsidaro. Vanduo traukiasi į tamsą.']),
       ...[8600,9600,10600].map((x): readonly [string,number,string] => ['tiltas', x, 'Tiltas vėl laiko. Pelkė po juo tyli.']),
-      ...[8800,9600,10400,11050].map((x): readonly [string,number,string] => ['giesmės dalis', x, 'Giesmės dalis: vardas, kurio nebegirdi niekas.']),
+      ...[8800,9600,10400,11050].map((x): readonly [string,number,string] => ['giesmės dalis', x, 'Giesmės dalis: lopšinė, kurios niekas nebedainuoja.']),
       ['varpo-liezuvis', 10850, 'Varpo liežuvis sunkus ir šaltas.'],
       ['keliones-plokste', 12960, 'Kelionės plokštė atsiliepia. Veinash atrodo kaip Orutar be žmonių.'],
       ...[12400,13200,14000,14380].map((x): readonly [string,number,string] => ['prisiminimas', x, 'Prisiminimas: Ilme serga, tu stovi prie Lempos, sandoris, tamsa.']),
@@ -3872,7 +3872,7 @@ export class StepAScene extends Phaser.Scene {
 
   private questLabel(): string {
     const top = questQueue(this.questStage, this.questProgress, this.pendingClaims)[0];
-    if (this.awaitingName() && top?.status !== 'completed') return 'Pasakyk Taroth savo vardą';
+    if (this.awaitingName() && top?.status !== 'completed') return 'Atsakyk Taroth, kas tu';
     if (!top) return QUESTS[QUEST_DONE_STAGE]?.label ?? 'Užduotys įvykdytos';
     if (top.status === 'completed') return '✓ Atsiimk atlygį';
     return questBarLabel(top.quest, top.progress, this.state.level);

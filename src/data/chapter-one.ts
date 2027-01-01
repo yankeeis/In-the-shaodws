@@ -4,9 +4,9 @@ export const NAME_QUESTION = 'Tai kuo tu vardu?';
 
 export const chapterOneEnding = (name: string): readonly string[] => [
   `„${name}“, — pakartojo Taroth. — Taip. Dabar prisimenu.`,
-  'Lempa suliepsnojo, ir Orutar žmonės vienas po kito ėmė tarti savo vardus.',
+  'Lempa suliepsnojo, ir po kiekvienu Orutar žmogumi vėl gulėjo šešėlis.',
   'Tą naktį niekas nebijojo tamsos.',
-  `Tik toli už vartų kažkas tyliai ištarė: „${name}“.`,
+  `Tik Ilme naktį vėl ėmė kosėti.`,
 ];
 
 export const namedGreeting = (npc: string, name: string): string | null => {

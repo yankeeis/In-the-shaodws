@@ -48,7 +48,7 @@ export const KETHTAR_SLAM_REACH = 180;
 export const KETHTAR_SLAM_JUMP_PX = 26;
 export const KETHTAR_AXE_SPEED = 360;
 export const KETHTAR_AXE_RANGE = 360;
-export const KETHTAR_TEST_ENDLESS_HP = true;
+export const KETHTAR_TEST_ENDLESS_HP = false;
 
 export const KETHTAR_PHASE2_SPEED = 1.25;
 export const KETHTAR_PHASE2_MOVES_BEFORE_TIRED = 4;

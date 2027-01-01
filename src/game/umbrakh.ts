@@ -122,10 +122,10 @@ export const UMBRAKH_PHASE_NAMES: Readonly<Record<UmbrakhPhase, string>> = {
 };
 
 export const UMBRAKH_LINES = {
-  intro: 'Aš gyniau šį miestą, kol dar turėjau šešėlį. Dabar turiu visų.',
+  intro: 'Tu atidarei man vartus. Atidaryk dar kartą, ir sesuo gyvens.',
   demon: 'Gana, karvedy. Toliau kalbėsiu aš.',
   wraith: 'Kūno nebereikia. Šešėliai liks man.',
-  death: 'Aš prisimenu… savo veidą. Leisk man tai atidirbti.',
+  death: 'Mano kariai... aš tik norėjau juos parsivesti. Leisk man tai atidirbti.',
 } as const;
 
 export const umbrakhMoveAt = (phase: UmbrakhPhase, count: number): UmbrakhMove => {
