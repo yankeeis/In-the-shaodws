@@ -140,6 +140,7 @@ const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'sh
 
 const BOW_DRAW_MS = 250;
 const COMBO_FINISH_LOCK_MS = 480;
+const COMBO_SWING_LOCK_MS: readonly number[] = [375, 300, COMBO_FINISH_LOCK_MS];
 const BOW_SHOT_LOCK_MS = 480;
 const BOW_TAP_MS = 150;
 const BOW_LOOSE_LOCK_MS = 230;
@@ -4250,7 +4251,8 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private swing(drawnMs = 0, combo = 0): void {
-    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind !== 'archer' ? (this.heroKind === 'assassin' && combo === 2 ? COMBO_FINISH_LOCK_MS : 375) - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 : drawnMs < BOW_TAP_MS ? BOW_SHOT_LOCK_MS : BOW_LOOSE_LOCK_MS) }, this.time.now);
+    if (this.animMachine.state === 'hurt') this.animMachine.until = 0;
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind !== 'archer' ? this.heroKind === 'assassin' ? COMBO_SWING_LOCK_MS[combo] ?? 375 : 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 : drawnMs < BOW_TAP_MS ? BOW_SHOT_LOCK_MS : BOW_LOOSE_LOCK_MS) }, this.time.now);
     if (this.heroKind === 'archer' && drawnMs >= ARCHER_CHARGE_MS) this.releaseBow();
     else if (this.heroKind === 'archer') { this.heroSprite.play(drawnMs < BOW_TAP_MS ? 'archer-attack' : 'archer-loose', false); this.heroLunge(-4); }
     else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
