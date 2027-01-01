@@ -87,7 +87,7 @@ import type { BossLoadingOptions } from '../ui/boss-loading';
 import type { BossArenaState } from '../game/boss-arena';
 import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelStatuses, walkStatus, deathRespawnLocation, deathRespawnX, hasCampfire, locationAt, locationById, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, setVeitarGate, VEITAR_GATE, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
 import type { BossLocationDef, LocationDef, ProgressState } from '../game/locations';
-import { DOUBLE_JUMP_FLIP_MS, assassinJumpFrame, createAnimMachine, jumpFrame, rollFrame, requestAnim, resolveAnim } from '../game/animation-state';
+import { DOUBLE_JUMP_FLIP_MS, assassinJumpFrame, createAnimMachine, jumpFrame, rollFrame, requestAnim, isStriking, resolveAnim } from '../game/animation-state';
 import { writeSaveEntries } from '../game/reset';
 import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
 import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
@@ -1431,7 +1431,7 @@ export class StepAScene extends Phaser.Scene {
       this.floating(this.heroX, this.heroY - 112, 'Nutraukta', '#c9b18a');
     }
     if (this.hp > 0) {
-      requestAnim(this.animMachine, { state: 'hurt', until: this.time.now + 260 }, this.time.now);
+      if (!isStriking(this.animMachine, this.time.now)) requestAnim(this.animMachine, { state: 'hurt', until: this.time.now + 260 }, this.time.now);
       this.heroSprite.setTint(0xff8a7a);
       this.time.delayedCall(140, () => this.heroSprite.clearTint());
     }

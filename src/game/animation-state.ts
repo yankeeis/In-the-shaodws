@@ -34,6 +34,9 @@ const isTimed = (state: HeroAnimState): boolean =>
  * A timed state in progress blocks equal/lower priority requests; death and
  * hurt always interrupt. Re-requesting the same skill does not restart it.
  */
+export const isStriking = (machine: AnimMachine, now: number): boolean =>
+  (machine.state === 'attack' || machine.state.startsWith('skill_')) && now < machine.until;
+
 export const requestAnim = (
   machine: AnimMachine, request: AnimRequest, now: number,
 ): { machine: AnimMachine; changed: boolean } => {
