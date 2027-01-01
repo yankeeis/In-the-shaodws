@@ -6,7 +6,7 @@
 2. Šešėlių pardavėjas pavogė žmonių šešėlius. Bosai juos saugo.
 3. Nugali bosą: žmogus grįžta, jo lange užsidega šviesa, jis prisimena dalį tos nakties.
 4. Pabaigoje paaiškėja: **herojus pats atidavė savo šešėlį ir įsileido pardavėją į miestą**.
-5. Finale laukia karvedys **Shovei**, kurį pardavėjas užvaldė. Trys fazės.
+5. Finale laukia karvedys **Umbrakh** (pakeičia Shovei), kurį pardavėjas užvaldė. Trys fazės.
 
 | Nugali | Grįžta | Ką prisimena |
 |---|---|---|
@@ -14,7 +14,7 @@
 | Orunash | Orume (užduotys) | tą naktį kažkas atidarė vartus |
 | Gradul | Ilme (Lempa) | Lempą užpūtė žmogus, ne pabaisa |
 | Nashvei | eliksyrų prekiautojas | tas žmogus turėjo kataną |
-| Shovei | tavo žmogus | viską |
+| Umbrakh | tavo žmogus | viską |
 
 Pardavėjo mieste nėra. Raidžių pardavimas išimamas, seniems išsaugojimams parduotos galios grąžinamos.
 
