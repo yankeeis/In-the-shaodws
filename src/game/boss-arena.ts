@@ -91,7 +91,7 @@ export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   umgra: { epithet: 'Pelkės rijikė', motion: 'swell', spriteFile: 'assets/zones/umgra_attack.png', frameWidth: 192, frameHeight: 160 },
   nashvei: { epithet: 'Mirusių vardų žynė', motion: 'drift', spriteFile: 'assets/zones/nashvei_attack.png', frameWidth: 192, frameHeight: 160 },
   oruzi: { epithet: 'Šviesos rijikas', motion: 'flicker', spriteFile: 'assets/zones/oruzi_attack.png', frameWidth: 192, frameHeight: 160 },
-  shovei: { epithet: 'Tavo vardo šešėlis', motion: 'shadow', spriteFile: 'assets/zones/shovei_attack.png', frameWidth: 192, frameHeight: 160 },
+  shovei: { epithet: 'Šešėlių valdovas', motion: 'shadow', spriteFile: 'assets/stage1/umbrakh_slash.webp', frameWidth: 384, frameHeight: 272 },
   tarren: { epithet: 'Paskutinis signalininkas', motion: 'signal', spriteFile: 'assets/zones/tarren_attack.png', frameWidth: 192, frameHeight: 160 },
 };
 export const bossIntroFor = (kind: string): BossIntro => BOSS_INTROS[kind] ?? BOSS_INTROS['kethtar']!;

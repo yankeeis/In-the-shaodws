@@ -54,7 +54,7 @@ export const MAIN_QUESTS: readonly MainQuestDef[] = [
   q(24, 'sargu-eile', 'Sargų eilė', 'Taroth šešėlis', 'nugalėk 5 Shotar ir 5 Tarnash', [t('kill', 'shotar', 5, 'veinash'), t('kill', 'tarnash', 5, 'veinash')], 1200, 800, null, 'Mes stovėjom iki galo. Tu ne.', 'veinash', 17, 'užduotį 25'),
   q(25, 'sviesos-rijikas', 'Šviesos rijikas', 'Ilme', 'uždek 5 fakelus, nugalėk Oruzi', [t('interact', 'fakelas', 5, 'veinash'), t('kill', 'oruzi', 1, 'veinash')], 1700, 1100, 'legendinis daiktas', 'Aš prisiminiau. Tu mano brolis.', 'veinash', 18, 'užduotį 26'),
   q(26, 'lempos-kambarys', 'Lempos kambarys', 'Ilme', 'surink 3 sargų ženklus', [t('collect', 'sargo ženklas', 3, 'veinash')], 1200, 900, null, 'Nenoriu, kad už mane mokėtum dar kartą.', 'veinash', 19, 'užduotį 27'),
-  q(27, 'tavo-vardas', 'Tavo vardas', 'niekas', 'nugalėk Shovei, pasirink pabaigą', [t('kill', 'shovei', 1, 'veinash')], 1500, 2000, null, 'Pasakyk mano vardą, ir viskas baigsis.', 'veinash', 20, 'pabaigą A arba B', 'Shovei'),
+  q(27, 'tavo-vardas', 'Tavo vardas', 'niekas', 'nugalėk Umbrakh, pasirink pabaigą', [t('kill', 'shovei', 1, 'veinash')], 1500, 2000, null, 'Pasakyk mano vardą, ir viskas baigsis.', 'veinash', 20, 'pabaigą A arba B', 'Umbrakh'),
 ];
 export const ENDINGS = [
   { id: 'A', text: 'Atsiimi vardą, jį įvedi pats, Lempa silpna, Ilme blėsta.' },

@@ -52,7 +52,7 @@ export const FLOW_ENEMIES: readonly EnemyDef[] = [
   n('veigra', 'Veigra', 'veinash', 2.2, 1.7, 'statula, juda tik kai nusisuki', 'marmuras'),
   n('nashgra', 'Nashgra', 'veinash', 3, 1.6, 'žuvęs skyla į du Shoilk', 'siūlas'),
   b('oruzi', 'Oruzi', 'veinash', 'mini-boss', 18, 'gesina fakelus, pažeidžiamas, kol dega bent vienas'),
-  b('shovei', 'Shovei', 'veinash', 'boss', 20, 'tavo šešėlis, 3 fazės: tavo gebėjimai, buvusių bosų šešėliai, greitas puolimas su dialogais'),
+  b('shovei', 'Umbrakh', 'veinash', 'boss', 20, 'tavo šešėlis, 3 fazės: tavo gebėjimai, buvusių bosų šešėliai, greitas puolimas su dialogais'),
 ];
 export const enemyById = (id: string): EnemyDef | undefined => FLOW_ENEMIES.find((e) => e.id === id);
 export function enemyStatsAt(enemy: EnemyDef, level: number): { hp: number; damage: number } {

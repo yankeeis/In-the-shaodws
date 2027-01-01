@@ -33,7 +33,7 @@ export const CHECKPOINTS: readonly Checkpoint[] = [
   at('umdul', 1, 'Umdul kasykla', 'kuo-maitinasi-sviesa', 6, 600, 'umdul-1'),
   at('nashum', 1, 'Nashum pelkė', 'kelias-per-pelke', 11, 1500, 'nashum-1'),
   at('veinash', 1, 'Veinash miestas', 'keturi-prisiminimai', 16, 3000, 'veinash-1'),
-  at('shovei', 1, 'Prieš Shovei', 'tavo-vardas-shovei', 20, 5000, 'veinash-3'),
+  at('shovei', 1, 'Prieš Umbrakh', 'tavo-vardas-shovei', 20, 5000, 'veinash-3'),
   at('veikai', 2, 'Nuo pradžios', 'du-tie-patys', 21, 6000, 'orutar'),
   at('renum', 2, 'Renum jūra', 'jura-kuri-isejo', 21, 6000, 'renum-1'),
   at('tarren', 2, 'Prieš Tarren', 'paskutinis-signalas', 23, 8000, 'renum-2'),

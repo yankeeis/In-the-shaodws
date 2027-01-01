@@ -192,7 +192,7 @@ describe('quests 9-27', () => {
     ev('interact', 'fakelas', 5);
     ev('kill', 'oruzi');
     ev('interact', 'sargo-zenklas', 3);
-    ev('talk', 'Taroth'); // before Shovei: does not count
+    ev('talk', 'Taroth'); // before Umbrakh: does not count
     expect(QUESTS[state.stage]?.id).toBe('tavo-vardas-shovei');
     ev('kill', 'shovei');
     ev('talk', 'Taroth');

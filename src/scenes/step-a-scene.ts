@@ -11,6 +11,8 @@ import { unlocksAtLevel } from '../game/levelup';
 import type { StepAEnemyKind, StepAState } from '../game/step-a';
 import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVENA_DEATH_MS, MORVENA_GUARD_MULT, MORVENA_LINES, MORVENA_UNLOCK_BOSS, MORVENA_OPEN_MULT, MORVENA_TEST_ENDLESS_HP, SKY_LIMIT_Y, TOWER_PLATFORMS, TOWER_X } from '../game/morvena';
 import { MorvenaFight } from './morvena-fight';
+import { UmbrakhFight } from './umbrakh-fight';
+import { UMBRAKH_DEATH_MS, UMBRAKH_FRAME, UMBRAKH_LINES, UMBRAKH_SHEETS } from '../game/umbrakh';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
 import { heroOrigin, isPaintedKey, loadHero, makeHeroAnims, paintHero } from './hero-sprite';
@@ -91,8 +93,8 @@ import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 19500;
-const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','shovei','umrenzi','renilk','saltar','tarren','veitar'] as const;
-const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','shovei','tarren','veitar']);
+const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','umrenzi','renilk','saltar','tarren','veitar'] as const;
+const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','tarren','veitar']);
 const VEIKAI_HOUSES = [['a', 15504], ['b', 15715], ['c', 15952], ['a', 16166], ['b', 16377], ['a', 16588]] as const;
 const HOUSE_WINDOWS = {
   a: { width: 168, height: 183, windows: [[93, 53, 23, 30]] },
@@ -101,7 +103,7 @@ const HOUSE_WINDOWS = {
 } as const;
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
-  kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+  kind === 'shovei' ? [UMBRAKH_FRAME.originX, UMBRAKH_FRAME.originY] : kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const NAMELESS_SLASH_TINT = 0x8a1224;
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
@@ -252,6 +254,7 @@ export class StepAScene extends Phaser.Scene {
   private camX = 0;
   private morvena: MorvenaFight | null = null;
   private morvenaEnemy: Enemy | null = null;
+  private umbrakh: UmbrakhFight | null = null;
   private climbShade: Phaser.GameObjects.Rectangle | null = null;
   private towerBuilt = false;
   private mothSaved = false;
@@ -471,6 +474,10 @@ export class StepAScene extends Phaser.Scene {
     for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned', 'brother-house-shade', 'brother-house-home']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
     for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
+    const umbrakhFrame = { frameWidth: UMBRAKH_FRAME.width, frameHeight: UMBRAKH_FRAME.height };
+    for (const sheet of Object.keys(UMBRAKH_SHEETS)) this.load.spritesheet(`umbrakh-${sheet}`, `assets/stage1/umbrakh_${sheet}.webp`, umbrakhFrame);
+    for (const [row, sheet] of [['idle', 'idle'], ['run', 'walk'], ['attack', 'slash']] as const) this.load.spritesheet(`shovei-${row}`, `assets/stage1/umbrakh_${sheet}.webp`, umbrakhFrame);
+    this.load.spritesheet('umbrakh-flame', 'assets/stage1/umbrakh_flame.webp', { frameWidth: 72, frameHeight: 59 });
     for (const sheet of MORVENA_SHEETS) this.load.spritesheet(`morvena-${sheet}`, `assets/stage1/morvena_${sheet}.png`, { frameWidth: 192, frameHeight: 208 });
     this.load.image('morvena-needle', 'assets/stage1/morvena_needle.png');
     for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
@@ -517,7 +524,7 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.platformNodes = []; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0; this.shieldUntil = 0;
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.platformNodes = []; this.umbrakh = null; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0; this.shieldUntil = 0;
     loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
@@ -581,6 +588,11 @@ export class StepAScene extends Phaser.Scene {
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra', 'taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 12 : 16, repeat: row === 'attack' ? 0 : -1 });
+    }
+    if (!this.anims.exists('umbrakh-death')) this.anims.create({ key: 'umbrakh-death', frames: this.anims.generateFrameNumbers('umbrakh-death3', { start: 0, end: UMBRAKH_SHEETS.death3 - 1 }), frameRate: 2.2, repeat: 0 });
+    for (const [row, end, frameRate] of [['idle', 3, 6], ['run', 5, 9], ['attack', 4, 12]] as const) {
+      const key = `shovei-${row}`;
+      if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), frameRate, repeat: row === 'attack' ? 0 : -1 });
     }
     for (const name of ZONE_KINDS) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
@@ -822,6 +834,7 @@ export class StepAScene extends Phaser.Scene {
       node.add([img, label]);
       node.setVisible(false);
       this.graveNodes.push({ kind: gate.kind, x, node });
+      if (gate.kind === 'shovei') node.removeAll(true);
       if (boss && mainBossGone(gate.kind, this.defeatedBosses)) {
         boss.alive = false; boss.hp = 0; boss.bossMode = 'dead'; boss.node.setVisible(false);
       }
@@ -913,6 +926,7 @@ export class StepAScene extends Phaser.Scene {
     boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
     boss.sprite.anims.resume();
     if (boss.kind === 'kethtar') this.dropAxe();
+    if (boss.kind === 'shovei') this.umbrakh?.reset(boss);
     this.bossLine.setVisible(false);
     boss.phase2 = false; boss.strikeAt = 0; boss.fuseAt = 0;
     this.clearMarks(boss);
@@ -1069,6 +1083,7 @@ export class StepAScene extends Phaser.Scene {
     if (MANUAL_BOSSES.has(gate.kind)) { this.autoHeld = this.auto; this.auto = false; }
     this.veitarReturned = 0;
     this.kethtarParries = 0; this.dropAxe();
+    this.umbrakhFight().reset(boss);
     boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 500;
     boss.lanternAt = boss.attackAt;
     boss.sprite.clearTint();
@@ -1089,6 +1104,7 @@ export class StepAScene extends Phaser.Scene {
       this.vy = 0; this.grounded = true; this.facing = side;
       this.positionWorld();
       this.save(); this.refreshUi();
+      if (gate.kind === 'shovei') this.bossSay(UMBRAKH_LINES.intro, 4200);
     }, {
       kind: gate.kind, name: gate.name, epithet: content.intro.epithet, level: boss.level, mini: gate.mini,
       place: locationAt(bossTriggerX(gate)).name, intro: content.intro,
@@ -1107,7 +1123,7 @@ export class StepAScene extends Phaser.Scene {
       sfx('door');
       const home = kind === 'shovei' ? LOCATIONS[0] : kind === 'tarren' ? locationById('veikai') : undefined;
       const place = home ?? locationAt(arena.returnX);
-      this.beginTransition(place.name, home ? (kind === 'tarren' ? 'Tarren nugalėtas · Bendravardis laukia miesto aikštėje' : 'Shovei nugalėtas · Taroth laukia prie vartų') : kind === 'orunash' ? ORUNASH_LINES.end : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
+      this.beginTransition(place.name, home ? (kind === 'tarren' ? 'Tarren nugalėtas · Bendravardis laukia miesto aikštėje' : 'Umbrakh nugalėtas · Taroth laukia prie vartų') : kind === 'orunash' ? ORUNASH_LINES.end : `${gate?.name ?? ''} nugalėtas · grįžti į lokaciją`, () => {
         this.bossArena = null;
         if (this.autoHeld) { this.auto = true; this.autoHeld = false; }
         if (home) this.auto = false;
@@ -1120,7 +1136,7 @@ export class StepAScene extends Phaser.Scene {
         if (kind === PATH_BOSS && this.path === null) this.openPathChoice();
       });
     };
-    this.time.delayedCall(1700, leave);
+    this.time.delayedCall(kind === 'shovei' ? UMBRAKH_DEATH_MS : 1700, leave);
   }
 
   private showLocationBanner(location: LocationDef): void {
@@ -1241,6 +1257,28 @@ export class StepAScene extends Phaser.Scene {
   private inSky(): boolean { return this.heroY < SKY_LIMIT_Y; }
 
   private bossFight(): boolean { return this.bossArena !== null || this.inSky(); }
+
+  private umbrakhFight(): UmbrakhFight {
+    if (this.umbrakh) return this.umbrakh;
+    const gate = BOSS_LOCATIONS.find((entry) => entry.kind === 'shovei');
+    const boss = (): Enemy | undefined => this.enemies.find((enemy) => enemy.kind === 'shovei');
+    this.umbrakh = new UmbrakhFight(this, {
+      hero: () => ({ x: this.heroX, y: this.heroY }),
+      ground: groundAt,
+      clampX: (x) => (gate ? clampBossArenaX(gate, x) : x),
+      screen: (x) => ({ x: x - this.camX, y: this.groundScreenY + groundAt(x) }),
+      hurt: (damage, parryable) => this.hurtHero(damage, parryable ? boss() : undefined),
+      cue: (msLeft) => { const foe = boss(); if (foe) this.parryCue(foe, msLeft); },
+      speak: (text) => this.bossSay(text),
+      toast: (text) => this.toast(text),
+      shake: (ms, strength) => this.cameras.main.shake(ms, strength),
+      mark: (x, width, ms) => this.fx.groundMark(x, groundAt(x), width, 0x9b5cff, ms),
+      burst: (x) => this.fx.shards(x, groundAt(x) - 10, [0xb06cff, 0x6a2fc0, 0x24103a], 14, 60, 420),
+      clearParry: () => { if (this.parried === boss()) this.parried = null; },
+      finishing: () => this.finisher !== null,
+    });
+    return this.umbrakh;
+  }
 
   private buildMorvena(): void {
     this.towerBuilt = false;
@@ -1429,12 +1467,18 @@ export class StepAScene extends Phaser.Scene {
     // During the intro/loading animation the boss holds its pose at home;
     // it must not chase or hit the hero behind the loading screen.
     if (this.transitioning || this.time.now < this.bossIntroUntil) {
+      if (enemy.kind === 'shovei') { this.umbrakhFight().hold(enemy, time); enemy.attackAt = Math.max(enemy.attackAt, time + 1200); return; }
       const idleKey = enemy.kind === 'orunash' && enemy.phase2 ? 'orunash2-run' : `${enemy.kind}-idle`;
       if (enemy.sprite.anims.currentAnim?.key !== idleKey) enemy.sprite.play(idleKey, true);
       return;
     }
     if (gate && enemy.bossMode !== 'charge' && enemy.bossMode !== 'retreat') {
       enemy.x = bossHeroSeparationX(enemy.x, this.heroX, gate);
+    }
+    if (enemy.kind === 'shovei') {
+      if (this.bossArena?.kind === 'shovei') this.umbrakhFight().update(enemy, time, dt);
+      else this.umbrakhFight().hold(enemy, time);
+      return;
     }
     if (enemy.bossMode === 'parried') {
       const long = enemy.kind === 'kethtar' && this.kethtarParries % KETHTAR_PARRIES_FOR_LONG_STUN === 0;
@@ -1465,7 +1509,7 @@ export class StepAScene extends Phaser.Scene {
           this.bossStrikePose(enemy, Math.sign(dist) || 1);
           this.bossStrikeFx(enemy, enemy.x + (Math.sign(dist) || 1) * (enemy.attackRange + 14));
           if (Math.abs(dist) <= enemy.attackRange + 46 && Math.abs(this.heroY - this.floorOf(enemy)) < 70) this.hurtHero(enemy.damage, enemy);
-          if (enemy.bossMode !== 'parried' && (enemy.kind === 'gradul' || enemy.kind === 'nashvei' || enemy.kind === 'shovei')) {
+          if (enemy.bossMode !== 'parried' && (enemy.kind === 'gradul' || enemy.kind === 'nashvei')) {
             const tx = this.heroX;
             this.hazard = { x: tx, until: time + 640 };
             this.fx.groundMark(tx, groundAt(tx), 70, 0xff5a6a, 620);
@@ -5049,6 +5093,10 @@ export class StepAScene extends Phaser.Scene {
       if (crit && fx.critSplashPct > 0) this.splash(enemy, amount * fx.critSplashPct, 90, 4);
       if (fx.pierceSharePct > 0) this.splash(enemy, amount * fx.pierceSharePct, 120, 1);
     }
+    if (enemy.kind === 'shovei') {
+      amount = this.umbrakhFight().damage(enemy, amount);
+      if (amount <= 0) return;
+    }
     if (KETHTAR_TEST_ENDLESS_HP && enemy.kind === 'kethtar' && amount >= enemy.hp) enemy.hp = enemy.maxHp + amount;
     enemy.hp -= amount;
     const lifesteal = fx.lifestealPct;
@@ -5094,6 +5142,7 @@ export class StepAScene extends Phaser.Scene {
     if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
     else if (enemy.kind === 'kethtar') { this.dropAxe(); this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('kethtar-death', true); }
     else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
+    else if (enemy.kind === 'shovei') { this.tweens.killTweensOf(enemy.sprite); this.umbrakhFight().defeated(enemy); }
     else if (enemy !== this.morvenaEnemy) {
       const at = this.bodyOf(enemy);
       enemy.sprite.anims.stop();
@@ -5141,9 +5190,10 @@ export class StepAScene extends Phaser.Scene {
       const gateDef = BOSS_LOCATIONS.find((entry) => entry.kind === enemy.kind);
       if (reward.type === 'unique') {
         dropLabel = reward.name;
-        this.showRewardBanner('Boso ginklas!', [reward.name,
+        const lines = [reward.name,
           `${gearStatsText(gearPieceStats(reward.piece))} · krepšyje, tobulinamas pas Dulkan`,
-          ...(trophy ? [`${trophyLabel(trophy)} – nukaldink daiktą pas kalvį`] : [])]);
+          ...(trophy ? [`${trophyLabel(trophy)} – nukaldink daiktą pas kalvį`] : [])];
+        this.time.delayedCall(enemy.kind === 'shovei' ? UMBRAKH_DEATH_MS - 1200 : 0, () => this.showRewardBanner('Boso ginklas!', lines));
         this.toast(gateDef && firstDefeat
           ? `${enemy.name} nugalėtas! Atsiveria: ${gateDef.unlocksText}`
           : `${enemy.name} nugalėtas! Ginklas: ${reward.name}`);
@@ -5205,7 +5255,7 @@ export class StepAScene extends Phaser.Scene {
     this.floating(enemy.x, this.floorOf(enemy) - 104, `+${killGold} auksas`, '#F2BF4C');
     this.save();
     this.refreshUi();
-    this.time.delayedCall(enemy.behaviour === 'boss' ? 2400 : 700, () => enemy.node.setVisible(false));
+    this.time.delayedCall(enemy.kind === 'shovei' ? UMBRAKH_DEATH_MS : enemy.behaviour === 'boss' ? 2400 : 700, () => enemy.node.setVisible(false));
   }
 
   // Floating combat text is pooled and pre-created at scene start:
@@ -5414,7 +5464,7 @@ export class StepAScene extends Phaser.Scene {
       // after the intro/loading. Inside an arena, only that boss shows —
       // ordinary world mobs are not part of the separate boss location.
       const dyingBoss = !enemy.alive && enemy.behaviour === 'boss'
-        && this.bossArena?.kind === enemy.kind && this.time.now - enemy.deathAt < 950;
+        && this.bossArena?.kind === enemy.kind && this.time.now - enemy.deathAt < (enemy.kind === 'shovei' ? UMBRAKH_DEATH_MS : 950);
       const screenX = enemy.x - this.camX;
       // Only on-screen enemies in this sub-location draw at all — far
       // enemies' name labels must not stack clamped at the screen edge.

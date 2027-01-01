@@ -176,7 +176,7 @@ describe('boss class weapon rewards', () => {
       { hasWeapon: false, weaponEquipped: false, hasHood: false });
     const piece = parsed.owned.find((entry) => entry.id === granted.piece.id);
     if (!piece) throw new Error('piece lost');
-    expect(gearPieceName(piece, 'assassin')).toBe('Shovei šešėlio lazda');
+    expect(gearPieceName(piece, 'assassin')).toBe('Umbrakh šešėlio lazda');
     expect(piece.upgrade).toBe(1);
     const legacy = parseGearState('{"owned":[{"id":"weapon-t1","slot":"weapon","tier":1,"upgrade":0}],"equipped":{"weapon":"weapon-t1"}}',
       { hasWeapon: false, weaponEquipped: false, hasHood: false });
@@ -210,7 +210,7 @@ describe('boss class weapon rewards', () => {
 });
 
 describe('main bosses killed once, grave remains', () => {
-  it('only Orunash/Gradul/Nashvei/Shovei are main, each with own grave sprite', async () => {
+  it('only Orunash/Gradul/Nashvei/Umbrakh are main, each with own grave sprite', async () => {
     const { MAIN_BOSS_KINDS, isMainBoss, bossGraveFile, mainBossGone } = await import('../src/game/boss-encounters');
     expect(MAIN_BOSS_KINDS).toEqual(['orunash', 'gradul', 'nashvei', 'shovei']);
     expect(isMainBoss('kethtar')).toBe(false);

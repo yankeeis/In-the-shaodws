@@ -90,7 +90,7 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '32:Taroth': [
     'Grįžai. Ir šešėlis tau iš paskos nebeseka.',
     'Kai pirmą kartą stovėjai prie šitų vartų, paklausiau tavo vardo. Tylėjai.',
-    'Shovei jo nebeturi. Vadinasi, jis vėl tavo. Klausiu dar kartą.',
+    'Umbrakh jo nebeturi. Vadinasi, jis vėl tavo. Klausiu dar kartą.',
   ],
   '33:Taroth': ['Prie vartų stovi žmogus. Paklausiau vardo.', 'Eik pats. Aš nežinau, kaip tau tai pasakyti.'],
   '33:Bendravardis': [

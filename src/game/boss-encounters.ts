@@ -4,7 +4,7 @@ import type { SkillClass } from './skills';
 
 // Mini-bosses are repeatable: they come back after the hero leaves their
 // sub-location, or after the 120 s respawn timer while the hero is away
-// from the arena. MAIN bosses (Orunash, Gradul, Nashvei, Shovei) are
+// from the arena. MAIN bosses (Orunash, Gradul, Nashvei, Umbrakh) are
 // killed ONCE only (Marius): afterwards only their skeleton/grave sprite
 // remains in its location and the location stays walkable forever
 // (bossLocationStatus in locations.ts). Quest rewards are claimed once
@@ -62,7 +62,7 @@ export const BOSS_REWARDS: Record<EncounterBossKind, BossRewardDef> = {
   umgra: { kind: 'umgra', name: 'Umgra', mini: true, level: 13, tier: 5, prefix: 'Umgra pelkės' },
   nashvei: { kind: 'nashvei', name: 'Nashvei', mini: false, level: 15, tier: 5, prefix: 'Nashvei varpo' },
   oruzi: { kind: 'oruzi', name: 'Oruzi', mini: true, level: 18, tier: 6, prefix: 'Oruzi fakelo' },
-  shovei: { kind: 'shovei', name: 'Shovei', mini: false, level: 20, tier: 7, prefix: 'Shovei šešėlio' },
+  shovei: { kind: 'shovei', name: 'Umbrakh', mini: false, level: 20, tier: 7, prefix: 'Umbrakh šešėlio' },
   tarren: { kind: 'tarren', name: 'Tarren', mini: true, level: 23, tier: 7, prefix: 'Tarren signalo' },
 };
 
