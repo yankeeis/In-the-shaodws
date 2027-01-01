@@ -1,4 +1,4 @@
-# Kova: parry ir finišavimas (dar neįdėta į žaidimą)
+# Kova: parry ir finišavimas (įdėta 2027-01-01)
 
 Sutarta 2026-12-31.
 

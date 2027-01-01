@@ -29,5 +29,5 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 ## Kur sustota (2027-01-01)
 Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game/brother-quest.ts`, be runų).
 Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.
-Toliau: kova iš `docs/kova.md` (3 smūgių combo, dvigubas šuolis, parry bosams, finišavimas). Marius patvirtino daryti.
+Kova iš `docs/kova.md` įdėta (2027-01-01): combo kadrai, dvigubas šuolis, parry (mygtukas / F), finišavimas; `src/game/combat.ts`. Tarren bangų ir kitų šūvių atmušti negalima. Toliau laukti Mariaus pastabų.
 Netikrinta: ar bosai su naujais talentais ir setu ne per lengvi.

@@ -38,6 +38,7 @@ import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS,
 import type { SkillDef } from '../game/skills';
 import { ANGRY_LINES, BROTHER_HOUSE_X, BROTHER_NAME, FLASK_DAMAGE_MULTIPLIER, FLASK_MAX, FLASK_PRICE, FORGIVE_LINES, BROTHER_FOUND_X, FOUND_BROTHER_LINES, NOTE_LINES, OFFER_LINES, ORE_BUNDLE, ORE_PRICE, SAVED_LINES, SHADE_LINES, brotherPoints, brotherTrades, curesReady, emptyBrother, oreLeft, parseBrother, smithDiscounted } from '../game/brother-quest';
 import type { BrotherPoint, BrotherState } from '../game/brother-quest';
+import { AIR_JUMPS, COMBO_SWING_ANIMS, FINISHER_BEHIND_PX, FINISHER_DAMAGE, FINISHER_HIT_MS, FINISHER_MS, PARRY_ANIM_MS, PARRY_COOLDOWN_MS, PARRY_CUE_MS, PARRY_STUN_MS, finisherFrame, finisherX, parries } from '../game/combat';
 import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
 import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
 import { beginCharge, endCharge, idleCharge, resolveMove } from '../game/controls';
@@ -214,6 +215,14 @@ export class StepAScene extends Phaser.Scene {
   private brotherNodes: { point: BrotherPoint; node: Phaser.GameObjects.Container }[] = [];
   private brotherHouse: Phaser.GameObjects.Image | null = null;
   private stoneSkin = false;
+  private airJumps = 0;
+  private parryAt = -10000;
+  private parryReadyAt = 0;
+  private parried: Enemy | null = null;
+  private parryCued = 0;
+  private finisher: { readonly foe: Enemy; readonly startedAt: number; readonly fromX: number; readonly toX: number; readonly facing: number; hit: boolean } | null = null;
+  private finisherShade: Phaser.GameObjects.Rectangle | null = null;
+  private parryBtn: HTMLButtonElement | null = null;
   private hp = 150;
   private heroX = 430;
   private heroY = 0;
@@ -392,6 +401,7 @@ export class StepAScene extends Phaser.Scene {
       const sheet = sheetByKey(key);
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
     }
+    for (const [name, frameWidth] of [['atk2', 136], ['atk3', 136], ['parry', 136], ['fin', 170]] as const) if (!this.textures.exists(`assassin-${name}`)) this.load.spritesheet(`assassin-${name}`, `assets/heroes/assassin_${name}.png`, { frameWidth, frameHeight: 82 });
     if (!this.textures.exists('brolis')) this.load.spritesheet('brolis', 'assets/stage1/brolis.png', { frameWidth: 112, frameHeight: 72 });
     for (const name of ['taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
@@ -476,7 +486,7 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false;
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0;
     loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
@@ -532,6 +542,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private makeStage1Anims(): void {
+    for (const [key, end, duration] of [['assassin-atk2', 3, 300], ['assassin-atk3', 5, 360], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
@@ -1167,9 +1178,10 @@ export class StepAScene extends Phaser.Scene {
     return enemy;
   }
 
-  private hurtHero(rawAmount: number): void {
+  private hurtHero(rawAmount: number, striker?: Enemy): void {
     if (this.hp <= 0 || this.transitioning || this.time.now < this.invulnUntil) return; // dead heroes take no further hits: one death, one gold loss, one respawn
     this.lastCombatAt = this.time.now;
+    if (striker && this.bossArena && parries(this.time.now, this.parryAt, this.facing, this.heroX, striker.x)) { this.parrySuccess(striker); return; }
     if (this.time.now < this.shadowGuardUntil) { this.absorbHit(); return; }
     const fx = this.effects();
     if (Math.random() < fx.dodgeChance) { this.floating(this.heroX, this.heroY - 84, 'Išvengta', '#bfe6ff'); return; }
@@ -1250,6 +1262,13 @@ export class StepAScene extends Phaser.Scene {
     if (gate && enemy.bossMode !== 'charge' && enemy.bossMode !== 'retreat') {
       enemy.x = bossHeroSeparationX(enemy.x, this.heroX, gate);
     }
+    if (enemy.bossMode === 'parried') {
+      if (time - enemy.bossModeAt < PARRY_STUN_MS || this.finisher) return;
+      enemy.bossMode = 'idle'; enemy.attackAt = time + 500;
+      enemy.sprite.clearTint(); enemy.sprite.anims.resume();
+      if (this.parried === enemy) this.parried = null;
+      this.bossRestPose(enemy);
+    }
     const dist = this.heroX - enemy.x;
     const near = this.isFoe(enemy) && Math.abs(dist) < 340 && Math.abs(this.heroY - groundAt(enemy.x)) < 110;
     const arena = enemy.kind === 'kethtar' ? 240 : 320;
@@ -1262,13 +1281,14 @@ export class StepAScene extends Phaser.Scene {
       if (phase2 && !enemy.phase2) { enemy.phase2 = true; this.toast(`${enemy.name}: antra fazė!`); sfx('bossHit'); }
       if (enemy.bossMode === 'tele') {
         enemy.sprite.setFlipX(dist < 0); enemy.sprite.setTint(Math.floor(time / 110) % 2 === 0 ? 0xffb0a0 : 0xffffff);
+        this.parryCue(enemy, 650 - (time - enemy.bossModeAt));
         if (time - enemy.bossModeAt >= 650) {
           enemy.bossMode = 'idle'; enemy.attackAt = time + (phase2 ? 850 : 1250); enemy.sprite.clearTint();
           enemy.sprite.play(`${enemy.kind}-attack`, true); sfx('hit'); this.cameras.main.shake(130, 0.005);
           this.bossStrikePose(enemy, Math.sign(dist) || 1);
           this.bossStrikeFx(enemy, enemy.x + (Math.sign(dist) || 1) * (enemy.attackRange + 14));
-          if (Math.abs(dist) <= enemy.attackRange + 46 && Math.abs(this.heroY - groundAt(enemy.x)) < 70) this.hurtHero(enemy.damage);
-          if (enemy.kind === 'gradul' || enemy.kind === 'nashvei' || enemy.kind === 'shovei') {
+          if (Math.abs(dist) <= enemy.attackRange + 46 && Math.abs(this.heroY - groundAt(enemy.x)) < 70) this.hurtHero(enemy.damage, enemy);
+          if (enemy.bossMode !== 'parried' && (enemy.kind === 'gradul' || enemy.kind === 'nashvei' || enemy.kind === 'shovei')) {
             const tx = this.heroX;
             this.hazard = { x: tx, until: time + 640 };
             this.fx.groundMark(tx, groundAt(tx), 70, 0xff5a6a, 620);
@@ -1279,7 +1299,7 @@ export class StepAScene extends Phaser.Scene {
               if (Math.abs(this.heroX - tx) < 70 && this.grounded) this.hurtHero(Math.round(enemy.damage * 0.8));
             });
           }
-          if (enemy.kind === 'umgra' && Math.abs(dist) < 90) {
+          if (enemy.bossMode !== 'parried' && enemy.kind === 'umgra' && Math.abs(dist) < 90) {
             this.heroSlowUntil = time + 1600;
             this.swallowedUntil = time + 1600;
             this.toast('Umgra tave prarijo — spausk veiksmą!');
@@ -1300,6 +1320,87 @@ export class StepAScene extends Phaser.Scene {
     const pace = freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true);
     if (enemy.kind === 'kethtar') this.updateKethtar(enemy, time, dt, dist, dir, pace, near, clampArena);
     else this.updateOrunash(enemy, time, dt, dist, dir, pace, clampArena);
+  }
+
+  private parryCue(enemy: Enemy, msLeft: number): void {
+    if (msLeft > PARRY_CUE_MS || msLeft <= 0 || this.time.now < this.parryCued) return;
+    this.parryCued = this.time.now + PARRY_CUE_MS + 120;
+    this.floating(enemy.x, groundAt(enemy.x) - enemy.height - 40, 'DABAR!', '#ffd76a', 10, PARRY_CUE_MS);
+  }
+
+  private parry(): void {
+    const now = this.time.now;
+    if (!this.bossArena || this.finisher || this.transitioning || this.animMachine.state === 'death' || now < this.parryReadyAt) return;
+    if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    const boss = this.enemies.find((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
+    if (boss) this.facing = boss.x >= this.heroX ? 1 : -1;
+    this.parryAt = now;
+    this.parryReadyAt = now + PARRY_COOLDOWN_MS;
+    this.animMachine.until = 0;
+    requestAnim(this.animMachine, { state: 'attack', until: now + PARRY_ANIM_MS }, now);
+    this.heroSprite.play('assassin-parry', false);
+    this.heroSprite.setFlipX(this.facing < 0);
+    sfx('swing');
+  }
+
+  private parrySuccess(foe: Enemy): void {
+    this.parried = foe;
+    this.parryReadyAt = 0;
+    this.invulnUntil = Math.max(this.invulnUntil, this.time.now + 500);
+    foe.bossMode = 'parried'; foe.bossModeAt = this.time.now;
+    this.tweens.killTweensOf(foe.sprite);
+    foe.sprite.setPosition(0, 6).setScale(foe.scale).setTint(0x9db3ff);
+    foe.sprite.anims.pause();
+    this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: 0xffe9a8, scale: 1.6 });
+    this.cameras.main.shake(120, 0.006);
+    sfx('bossHit');
+    this.floating(this.heroX, this.heroY - 100, 'Atmušta! SMŪGIS', '#ffe9a8', 30, 1100);
+  }
+
+  private startFinisher(foe: Enemy): void {
+    const facing = foe.x >= this.heroX ? 1 : -1;
+    const toX = this.safeLandingX(this.heroX, foe.x + facing * FINISHER_BEHIND_PX);
+    const now = this.time.now;
+    this.parried = null;
+    this.finisher = { foe, startedAt: now, fromX: this.heroX, toX, facing, hit: false };
+    this.facing = facing;
+    this.vy = 0; this.heroY = groundAt(this.heroX); this.grounded = true;
+    this.charge = idleCharge();
+    this.invulnUntil = Math.max(this.invulnUntil, now + FINISHER_MS + 300);
+    foe.bossModeAt = now;
+    this.finisherShade = this.add.rectangle(0, 0, 4000, 4000, 0x040008, 0.6).setOrigin(0, 0).setScrollFactor(0).setDepth(7);
+    this.animMachine.until = 0;
+    requestAnim(this.animMachine, { state: 'attack', until: now + FINISHER_MS }, now);
+    this.heroSprite.anims.stop();
+    this.heroSprite.setTexture('assassin-fin', 0).setFlipX(facing < 0);
+    sfx('dodge');
+  }
+
+  private updateFinisher(time: number): void {
+    const move = this.finisher;
+    if (!move) return;
+    const elapsed = time - move.startedAt;
+    if (elapsed >= FINISHER_MS || this.animMachine.state === 'death' || !this.bossArena) {
+      this.finisher = null;
+      this.finisherShade?.destroy(); this.finisherShade = null;
+      this.facing = move.foe.x >= this.heroX ? 1 : -1;
+      return;
+    }
+    const before = this.heroX;
+    this.heroX = finisherX(move.fromX, move.toX, elapsed);
+    this.heroY = groundAt(this.heroX);
+    this.heroSprite.setTexture('assassin-fin', finisherFrame(elapsed)).setFlipX(move.facing < 0);
+    if (this.heroX !== before) this.fx.play('smoke', this.heroX, this.heroY - 20, { scale: 0.6, tint: 0xd0203a, behind: true });
+    if (!move.hit && elapsed >= FINISHER_HIT_MS) {
+      move.hit = true;
+      if (!move.foe.alive) return;
+      const at = this.bodyOf(move.foe);
+      for (const side of [1, -1] as const) this.fx.play('slash', at.x, at.y, { facing: side, scale: 1.2, tint: 0xff2a3a });
+      this.fx.shards(at.x, at.y, [0xff2a3a, 0x8a0f1f], 18, 60, 420);
+      this.cameras.main.shake(180, 0.008);
+      sfx('bossHit');
+      this.damageEnemy(move.foe, Math.round(this.heroDamage() * FINISHER_DAMAGE), true);
+    }
   }
 
   private bossPlay(enemy: Enemy, key: string): void {
@@ -1333,6 +1434,7 @@ export class StepAScene extends Phaser.Scene {
         }
         enemy.sprite.setFlipX(dist < 0);
         const left = KETHTAR_TELEGRAPH_MS - (time - enemy.bossModeAt) % (KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS);
+        this.parryCue(enemy, left);
         if (left < 260) enemy.sprite.setFrame(2).setTint(Math.floor(time / 70) % 2 === 0 ? 0xffb0a0 : 0xffffff);
         else if (Math.abs(dist) > 66) { enemy.x += dir * enemy.speed * 1.8 * pace * dt; clampArena(); }
       } else if (enemy.chopHit < chop) {
@@ -1345,7 +1447,7 @@ export class StepAScene extends Phaser.Scene {
         this.fx.shards(hitX, groundAt(hitX) - 6, [0x8fa33c, 0x6d5a45, 0xd08a35], 16, 58, 420);
         this.cameras.main.shake(130, 0.005);
         sfx('hit');
-        if (Math.abs(dist) <= 96 && Math.abs(this.heroY - groundAt(enemy.x)) < 46) this.hurtHero(enemy.damage);
+        if (Math.abs(dist) <= 96 && Math.abs(this.heroY - groundAt(enemy.x)) < 46) this.hurtHero(enemy.damage, enemy);
       }
       return;
     }
@@ -1416,13 +1518,14 @@ export class StepAScene extends Phaser.Scene {
       sfx('bossHit');
     } else if (enemy.bossMode === 'thrust-tele') {
       enemy.sprite.setTint(Math.floor(time / 90) % 2 === 0 ? 0xd9a8ff : 0xffffff);
+      this.parryCue(enemy, VEITAR_THRUST_TELEGRAPH_MS * powers.tempo - elapsed);
       if (elapsed < VEITAR_THRUST_TELEGRAPH_MS * powers.tempo) return;
       enter('charge');
       enemy.sprite.clearTint();
       enemy.sprite.play('veitar-attack', true);
       sfx('hit'); this.cameras.main.shake(120, 0.004);
       if (thrustHits(enemy.x, enemy.chargeDir, this.heroX) && Math.abs(this.heroY - groundAt(enemy.x)) < 46) {
-        this.hurtHero(Math.round(enemy.damage * powers.damageMult));
+        this.hurtHero(Math.round(enemy.damage * powers.damageMult), enemy);
       }
     } else if (enemy.bossMode === 'charge') {
       if (elapsed < VEITAR_THRUST_MS) { enemy.x += enemy.chargeDir * ((VEITAR_THRUST_LENGTH - 80) / VEITAR_THRUST_MS) * 1000 * dt; clampArena(); }
@@ -1573,6 +1676,7 @@ export class StepAScene extends Phaser.Scene {
       enemy.sprite.setFlipX(side < 0);
       this.bossPlay(enemy, restKey);
       blink();
+      this.parryCue(enemy, ORUNASH_GORE_TELEGRAPH_MS * tempo - elapsed);
       if (elapsed < ORUNASH_GORE_TELEGRAPH_MS * tempo) return;
       enter('tired');
       enemy.chopReady += 1;
@@ -1585,7 +1689,8 @@ export class StepAScene extends Phaser.Scene {
       this.cameras.main.shake(170, 0.007);
       sfx('hit');
       const reach = (this.heroX - enemy.x) * side;
-      if (reach > -14 && reach < ORUNASH_GORE_REACH && this.heroY > groundAt(enemy.x) - 100) this.hurtHero(Math.round(enemy.damage * 1.3));
+      if (reach > -14 && reach < ORUNASH_GORE_REACH && this.heroY > groundAt(enemy.x) - 100) this.hurtHero(Math.round(enemy.damage * 1.3), enemy);
+      if (this.parried === enemy) return;
       this.floating(Phaser.Math.Clamp(enemy.x, this.camX + 60, this.camX + this.scale.width - 60), groundAt(enemy.x) - 176, 'Pavargęs! Pulk!', '#cfe3a8', 20, 1300);
       return;
     }
@@ -1966,6 +2071,7 @@ export class StepAScene extends Phaser.Scene {
           <button type="button" class="sa-move-btn" data-hold="right" aria-label="Dešinėn">${ICONS.right}</button>
         </div>
         <div class="sa-act">
+          <button type="button" class="sa-parry" aria-label="Atmušti" hidden>ATMUŠ</button>
           <button type="button" class="sa-jump" aria-label="Šokti">${ICONS.jump}</button>
           <button type="button" class="sa-action" aria-label="Veiksmas">${ICONS.sword}</button>
         </div>
@@ -2049,6 +2155,8 @@ export class StepAScene extends Phaser.Scene {
       button.addEventListener('pointercancel', off);
       button.addEventListener('lostpointercapture', off);
     });
+    this.parryBtn = overlay.querySelector<HTMLButtonElement>('.sa-parry');
+    this.parryBtn?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.parry(); });
     overlay.querySelector('.sa-jump')?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.jump(); });
     this.actionBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
@@ -2125,6 +2233,7 @@ export class StepAScene extends Phaser.Scene {
       if (attackKey) { event.preventDefault(); if (!event.repeat) this.pressAttack('key'); }
       if (key === 'q' && !event.repeat) this.useElixir();
       if (key === 'e' && !event.repeat) this.useShadow();
+      if (key === 'f' && !event.repeat) this.parry();
       if (!event.repeat && key === '1') this.useSkill(0);
       if (!event.repeat && key === '2') this.useSkill(1);
       if (!event.repeat && key === '3') this.useSkill(2);
@@ -3610,8 +3719,13 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private jump(): void {
-    if (!this.grounded || this.transitioning || this.animMachine.state === 'death') return;
+    if (this.transitioning || this.finisher || this.animMachine.state === 'death') return;
     if (this.time.now < this.skillCastUntil || this.time.now < this.mineUntil) return;
+    if (this.grounded) this.airJumps = AIR_JUMPS;
+    else if (this.airJumps > 0) {
+      this.airJumps -= 1;
+      this.fx.play('smoke', this.heroX, this.heroY + 4, { scale: 0.7, tint: 0xcbb8ff });
+    } else return;
     this.vy = -640;
     this.grounded = false;
     sfx('dodge');
@@ -3727,9 +3841,10 @@ export class StepAScene extends Phaser.Scene {
     return landing;
   }
 
-  private swing(drawnMs = 0): void {
+  private swing(drawnMs = 0, combo = 0): void {
     requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
     if (this.heroKind === 'archer' && drawnMs >= BOW_DRAW_MS) this.releaseBow();
+    else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
     else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
     if (this.heroKind === 'assassin') this.heroLunge(6);
@@ -3829,6 +3944,8 @@ export class StepAScene extends Phaser.Scene {
   private contextAction(heldMs = 0): void {
     if (this.transitioning || this.animMachine.state === 'death') return;
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
+    if (this.finisher) return;
+    if (this.parried && this.bossArena && this.parried.alive) { this.startFinisher(this.parried); return; }
     if (this.time.now < this.swallowedUntil) { this.swallowedUntil = 0; this.heroSlowUntil = 0; }
     const kind = this.contextKind();
     if (kind === 'interact' && this.shadowInReach()) { this.takeShadow(); return; }
@@ -3926,7 +4043,7 @@ export class StepAScene extends Phaser.Scene {
       return;
     }
     this.attackAt = now + Math.round(520 * (1 - this.effects().attackSpeedPct));
-    this.swing(heldMs);
+    this.swing(heldMs, nextComboStep(this.comboStep, this.comboAt, now));
     sfx(this.heroKind === 'mage' ? 'fire' : 'swing');
     const enemy = this.nearestEnemy(this.attackRange());
     if (enemy) {
@@ -5541,6 +5658,12 @@ export class StepAScene extends Phaser.Scene {
       this.heroY += (ground - this.heroY) * Math.min(1, dt * 16);
       if (Math.abs(ground - this.heroY) < 0.5) this.heroY = ground;
     }
+    this.updateFinisher(this.time.now);
+    if (this.parryBtn) this.parryBtn.hidden = !this.enemies.some((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
+    const wide = this.heroSprite.texture.key.startsWith('assassin-atk2') || this.heroSprite.texture.key === 'assassin-atk3' || this.heroSprite.texture.key === 'assassin-parry' || this.heroSprite.texture.key === 'assassin-fin';
+    const half = this.heroSprite.frame.width / 2;
+    if (wide) this.heroSprite.setOrigin(this.heroSprite.flipX ? (half - 16) / (half * 2) : 0.5, 79 / 82);
+    else this.heroSprite.setOrigin(HERO_ORIGIN_X, HERO_ORIGIN_Y);
     const animState = resolveAnim(this.animMachine,
       { moving: move !== 0, grounded: this.grounded, dead: this.animMachine.state === 'death' }, time);
     if (animState === 'jump') {
