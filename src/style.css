@@ -892,6 +892,31 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 @keyframes path-blink { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.6); } }
 @keyframes path-drift { from { transform: translateX(-10%); } to { transform: translateX(10%); } }
 @keyframes path-fall { from { transform: translate(0, 0); } to { transform: translate(-60px, 105dvh); } }
+.path-stage { animation: path-breathe 18s ease-in-out infinite alternate; }
+.path-moon { position: absolute; left: 12%; top: 19%; width: 80%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(220, 232, 255, .32) 24%, rgba(150, 175, 240, .16) 44%, transparent 70%); mix-blend-mode: screen; animation: path-pulse 5s ease-in-out infinite alternate; }
+.path-rays { position: absolute; left: -48%; top: -1%; width: 200%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(from 0deg, transparent 0 11deg, rgba(190, 210, 255, .13) 15deg, transparent 19deg 30deg); -webkit-mask-image: radial-gradient(circle, transparent 12%, #000 20%, transparent 62%); mask-image: radial-gradient(circle, transparent 12%, #000 20%, transparent 62%); mix-blend-mode: screen; animation: path-spin 90s linear infinite; }
+.path-mist { position: absolute; left: -60%; width: 220%; background: radial-gradient(ellipse 22% 48% at 20% 50%, rgba(170, 185, 230, .42), transparent 70%), radial-gradient(ellipse 30% 40% at 55% 60%, rgba(160, 172, 220, .34), transparent 70%), radial-gradient(ellipse 24% 46% at 85% 45%, rgba(175, 188, 232, .38), transparent 70%); pointer-events: none; }
+.path-mist-far { top: 57%; height: 13%; animation: path-drift 19s ease-in-out infinite alternate; }
+.path-mist-near { top: 69%; height: 11%; opacity: .6; animation: path-drift 12s ease-in-out infinite alternate-reverse; }
+.path-bird { position: absolute; left: -8%; top: calc(var(--y) * 1%); width: 5%; aspect-ratio: 2; background: #0c0d1c; clip-path: polygon(0 0, 35% 45%, 50% 30%, 65% 45%, 100% 0, 68% 75%, 50% 100%, 32% 75%); animation: path-fly var(--d) var(--w) linear infinite backwards, path-flap .55s ease-in-out infinite alternate; }
+.path-spark { position: absolute; left: calc(var(--x) * 1%); bottom: -8px; width: 4px; height: 4px; background: #ff5a3c; box-shadow: 0 0 7px 2px rgba(255, 80, 50, .6); animation: path-rise var(--d) var(--w) ease-out infinite backwards; }
+.path-title h1 { animation: path-glow 3.6s ease-in-out infinite alternate, path-appear 1.1s .2s both; }
+.path-title p { animation: path-appear 1.1s .7s both; }
+.start-menu .menu-content > * { animation: path-appear .7s both; }
+.start-menu .menu-content > :nth-child(1) { animation-delay: .9s; }
+.start-menu .menu-content > :nth-child(2) { animation-delay: 1.05s; }
+.start-menu .menu-content > :nth-child(3) { animation-delay: 1.2s; }
+.start-menu .menu-content > :nth-child(4) { animation-delay: 1.35s; }
+@keyframes path-breathe { from { scale: 1; } to { scale: 1.09; } }
+@keyframes path-pulse { from { opacity: .55; scale: .94; } to { opacity: 1; scale: 1.08; } }
+@keyframes path-spin { to { rotate: 360deg; } }
+@keyframes path-fly { 0% { transform: translate(0, 0); } 55% { transform: translate(1400%, -180%); } 100% { transform: translate(2500%, -80%); } }
+@keyframes path-flap { from { scale: 1 1; } to { scale: 1 .35; } }
+@keyframes path-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(38px, -46dvh); opacity: 0; } }
+@keyframes path-glow { from { text-shadow: 0 3px 0 #000, 0 0 12px rgba(0, 0, 0, .8); } to { text-shadow: 0 3px 0 #000, 0 0 22px rgba(170, 195, 255, .95); } }
+@keyframes path-appear { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: 0 0; } }
+body.reduced-motion .path-bird, body.reduced-motion .path-spark, body.reduced-motion .path-rays { display: none; }
+body.reduced-motion .start-menu .menu-content > *, body.reduced-motion .path-title * { animation: none; }
 body.reduced-motion .path-scene * { animation: none; }
 body.reduced-motion .path-reveal .path-hero-shadow { display: none; }
 body.reduced-motion .path-ember { display: none; }
