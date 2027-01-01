@@ -134,6 +134,8 @@ const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'sh
 
 const BOW_DRAW_MS = 250;
 const BOW_SHOT_LOCK_MS = 480;
+const BOW_TAP_MS = 150;
+const BOW_LOOSE_LOCK_MS = 230;
 const HOLD_TIPS = {
   archer: 'Palaikyk puolimo mygtuką – iššausi stiprią strėlę',
   assassin: 'Palaikyk puolimo mygtuką – dingsi ir kirsi priešui iš už nugaros',
@@ -4129,7 +4131,7 @@ export class StepAScene extends Phaser.Scene {
   private showAim(): void {
     const held = performance.now() - this.charge.startedAt;
     const ready = held >= HOLD_MS[this.heroKind];
-    const key = ready ? `${this.heroKind}-ready` : this.heroKind === 'archer' && held >= BOW_DRAW_MS ? 'archer-hold' : `${this.heroKind}-draw`;
+    const key = ready ? `${this.heroKind}-ready` : `${this.heroKind}-draw`;
     if (this.heroSprite.anims.currentAnim?.key !== key) {
       this.heroSprite.play(key, true);
       const { x, y, colors } = this.heroKind === 'mage' ? { x: 40, y: 44, colors: [0x7fdcff, 0xeaf8ff] }
@@ -4228,8 +4230,9 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private swing(drawnMs = 0, combo = 0): void {
-    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind === 'archer' ? BOW_SHOT_LOCK_MS : 375) - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
-    if (this.heroKind === 'archer' && drawnMs >= BOW_DRAW_MS) this.releaseBow();
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind !== 'archer' ? 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 : drawnMs < BOW_TAP_MS ? BOW_SHOT_LOCK_MS : BOW_LOOSE_LOCK_MS) }, this.time.now);
+    if (this.heroKind === 'archer' && drawnMs >= ARCHER_CHARGE_MS) this.releaseBow();
+    else if (this.heroKind === 'archer') { this.heroSprite.play(drawnMs < BOW_TAP_MS ? 'archer-attack' : 'archer-loose', false); this.heroLunge(-4); }
     else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
     else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
@@ -4566,7 +4569,7 @@ export class StepAScene extends Phaser.Scene {
 
   private shootArrow(enemy: Enemy, amount: number, crit: boolean, heldMs = 0): void {
     const charged = heldMs >= ARCHER_CHARGE_MS;
-    this.time.delayedCall(Math.max(0, BOW_DRAW_MS - heldMs), () => {
+    this.time.delayedCall(heldMs < BOW_TAP_MS ? BOW_DRAW_MS - heldMs : 0, () => {
       if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
       const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 62 };
       const dist = Math.abs(enemy.x - from.x);

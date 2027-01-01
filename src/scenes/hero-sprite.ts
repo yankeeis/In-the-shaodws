@@ -152,9 +152,9 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     }
   }
   if (!scene.anims.exists('archer-attack')) scene.anims.create({ key: 'archer-attack', frames: BOW_SHOT_FRAME_MS.map((duration, frame) => ({ key: 'archer-attack', frame, duration })), frameRate: 1000, repeat: 0 });
+  if (!scene.anims.exists('archer-loose')) scene.anims.create({ key: 'archer-loose', frames: BOW_SHOT_FRAME_MS.slice(4).map((duration, index) => ({ key: 'archer-attack', frame: index + 4, duration })), frameRate: 1000, repeat: 0 });
   const held: readonly { key: string; sheet: string; frames: number[]; frameRate: number; repeat: number }[] = [
-    { key: 'archer-draw', sheet: 'archer-charge', frames: [0, 1], frameRate: 10, repeat: 0 },
-    { key: 'archer-hold', sheet: 'archer-charge', frames: [1, 2], frameRate: 9, repeat: -1 },
+    { key: 'archer-draw', sheet: 'archer-attack', frames: [1, 2, 3], frameRate: 14, repeat: 0 },
     { key: 'archer-ready', sheet: 'archer-charge', frames: [3, 4], frameRate: 9, repeat: -1 },
     { key: 'archer-release', sheet: 'archer-charge', frames: [5, 6], frameRate: 10, repeat: 0 },
     { key: 'mage-draw', sheet: 'mage-attack', frames: [0, 1, 2], frameRate: 10, repeat: 0 },
