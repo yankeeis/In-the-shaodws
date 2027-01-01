@@ -15,6 +15,7 @@ import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
+import { GRADUL_HINTS, GRADUL_RECOVER_MS, GRADUL_ROLL_MS, GRADUL_ROLL_SPEED, GRADUL_ROLL_TELEGRAPH_MS, GRADUL_SLAM_TELEGRAPH_MS, GRADUL_SPIKES_TELEGRAPH_MS, gradulMove, gradulPace, type GradulMove } from '../game/gradul';
 import { Reeds } from './reeds';
 import { CaveProps } from './cave-props';
 import { HeroDust } from './hero-dust';
@@ -118,7 +119,7 @@ const HOUSE_WINDOWS = {
 } as const;
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
-  kind === 'shovei' ? [UMBRAKH_FRAME.originX, UMBRAKH_FRAME.originY] : kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [150 / 336, 220 / 232] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+  kind === 'shovei' ? [UMBRAKH_FRAME.originX, UMBRAKH_FRAME.originY] : kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' || kind === 'gradul' ? [150 / 336, 220 / 232] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const NAMELESS_SLASH_TINT = 0x8a1224;
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
@@ -489,7 +490,11 @@ export class StepAScene extends Phaser.Scene {
     for (const name of ZONE_KINDS) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       const boss = ZONE_BOSSES.has(name);
-      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/zones/${name}_${row}.png`, { frameWidth: boss ? 192 : 112, frameHeight: boss ? 160 : 96 });
+      if (name !== 'gradul' && !this.textures.exists(key)) this.load.spritesheet(key, `assets/zones/${name}_${row}.png`, { frameWidth: boss ? 192 : 112, frameHeight: boss ? 160 : 96 });
+    }
+    for (const row of ['idle', 'run', 'slam', 'roll', 'spikes', 'death']) {
+      const key = `gradul-${row}`;
+      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/gradul_${row}.png`, { frameWidth: 336, frameHeight: 232 });
     }
     for (const spec of availableSkillSprites()) {
       if (!isPaintedKey(spec.key) && !this.textures.exists(spec.key)) this.load.spritesheet(spec.key, spec.file, { frameWidth: spec.frameWidth, frameHeight: spec.frameHeight });
@@ -625,7 +630,7 @@ export class StepAScene extends Phaser.Scene {
     }
     for (const name of ZONE_KINDS) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
-      if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 11 : 14, repeat: row === 'attack' ? 0 : -1 });
+      if (name !== 'gradul' && !this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 11 : 14, repeat: row === 'attack' ? 0 : -1 });
     }
     for (const key of ['kethtar-idle', 'kethtar-run', 'kethtar-attack', 'kethtar-death']) {
       if (this.anims.exists(key)) continue;
@@ -633,6 +638,9 @@ export class StepAScene extends Phaser.Scene {
       this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: key === 'kethtar-death' ? 7 : key.endsWith('idle') ? 6 : key.endsWith('death') ? 7 : key.endsWith('run') ? 11 : 13, repeat: once ? 0 : -1 });
     }
     for (const [key, sheet, start, end, frameRate, repeat] of [
+      ['gradul-idle', 'gradul-idle', 0, 5, 6, -1], ['gradul-run', 'gradul-run', 0, 5, 9, -1],
+      ['gradul-attack', 'gradul-slam', 4, 7, 9, 0], ['gradul-roll', 'gradul-roll', 2, 5, 14, -1],
+      ['gradul-death', 'gradul-death', 0, 7, 8, 0],
       ['orunash-idle', 'orunash-idle', 0, 5, 6, -1], ['orunash-run', 'orunash-run', 0, 5, 10, -1],
       ['orunash-charge', 'orunash-charge', 3, 5, 12, -1], ['orunash-slam', 'orunash-stomp', 4, 7, 9, 0],
       ['orunash-fire', 'orunash-fire', 3, 7, 8, 0], ['orunash-hurt', 'orunash-fire', 1, 3, 5, 0],
@@ -1542,6 +1550,7 @@ export class StepAScene extends Phaser.Scene {
     const clampArena = (): void => { enemy.x = gate ? clampBossArenaX(gate, enemy.x) : Phaser.Math.Clamp(enemy.x, enemy.homeX - arena, enemy.homeX + arena); };
     if (enemy.kind === 'tarren') { this.updateTarren(enemy, time, dt, dist, clampArena); return; }
     if (enemy.kind === 'veitar') { this.updateVeitar(enemy, time, dt, dist, clampArena); return; }
+    if (enemy.kind === 'gradul') { this.updateGradul(enemy, time, dt, dist, near, clampArena); return; }
     if (enemy.kind !== 'kethtar' && enemy.kind !== 'orunash') {
       // Generic zone boss: chase, telegraphed slam/charge, phase 2 faster.
       const phase2 = enemy.hp < enemy.maxHp / 2;
@@ -1555,7 +1564,7 @@ export class StepAScene extends Phaser.Scene {
           this.bossStrikePose(enemy, Math.sign(dist) || 1);
           this.bossStrikeFx(enemy, enemy.x + (Math.sign(dist) || 1) * (enemy.attackRange + 14));
           if (Math.abs(dist) <= enemy.attackRange + 46 && Math.abs(this.heroY - this.floorOf(enemy)) < 70) this.hurtHero(enemy.damage, enemy);
-          if (enemy.bossMode !== 'parried' && (enemy.kind === 'gradul' || enemy.kind === 'nashvei')) {
+          if (enemy.bossMode !== 'parried' && enemy.kind === 'nashvei') {
             const tx = this.heroX;
             this.hazard = { x: tx, until: time + 640 };
             this.fx.groundMark(tx, groundAt(tx), 70, 0xff5a6a, 620);
@@ -1977,6 +1986,111 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
+  private updateGradul(enemy: Enemy, time: number, dt: number, dist: number, near: boolean, clampArena: () => void): void {
+    const phase2 = enemy.hp < enemy.maxHp / 2;
+    if (phase2 && !enemy.phase2) { enemy.phase2 = true; this.toast(`${enemy.name}: antra fazė!`); sfx('bossHit'); }
+    const pace = gradulPace(enemy.phase2);
+    const elapsed = time - enemy.bossModeAt;
+    const dir = dist < 0 ? -1 : 1;
+    const enter = (mode: string): void => { enemy.bossMode = mode; enemy.bossModeAt = time; };
+    const pose = (sheet: string, from: number, count: number, span: number): void => {
+      enemy.sprite.anims.stop();
+      enemy.sprite.setTexture(sheet, from + Math.min(count - 1, Math.floor((time - enemy.bossModeAt) / (span / count))));
+    };
+    const blink = (): void => { enemy.sprite.setTint(Math.floor(time / 110) % 2 === 0 ? 0xffb0a0 : 0xffffff); };
+    const rest = (ms: number): void => { enter('recover'); enemy.attackAt = time + ms * pace; enemy.chopReady += 1; };
+
+    if (enemy.bossMode === 'slam-tele') {
+      const span = GRADUL_SLAM_TELEGRAPH_MS * pace;
+      pose('gradul-slam', 0, 4, span); blink();
+      this.parryCue(enemy, span - elapsed);
+      if (elapsed < span) return;
+      const side = enemy.chargeDir;
+      rest(GRADUL_RECOVER_MS);
+      enemy.sprite.clearTint();
+      enemy.sprite.play('gradul-attack', true);
+      this.cameras.main.shake(200, 0.009); sfx('hit');
+      this.bossStrikePose(enemy, side);
+      this.bossStrikeFx(enemy, enemy.x + side * (enemy.attackRange + 14));
+      const reach = (this.heroX - enemy.x) * side;
+      if (reach > -20 && reach <= enemy.attackRange + 46 && Math.abs(this.heroY - this.floorOf(enemy)) < 70) this.hurtHero(enemy.damage, enemy);
+      return;
+    }
+    if (enemy.bossMode === 'spikes-tele') {
+      const span = GRADUL_SPIKES_TELEGRAPH_MS * pace;
+      pose('gradul-spikes', 0, 4, span); blink();
+      if (elapsed < span) return;
+      enemy.sprite.clearTint();
+      enter('spikes');
+      const tx = this.heroX;
+      this.hazard = { x: tx, until: time + 640 };
+      this.fx.groundMark(tx, groundAt(tx), 70, 0x5ac8ff, 620);
+      this.time.delayedCall(620, () => {
+        if (!enemy.alive || this.bossArena?.kind !== enemy.kind) return;
+        this.bossStrikeFx(enemy, tx);
+        this.fx.play('ice-b', tx, groundAt(tx) + 3, { scale: 1.4 });
+        this.cameras.main.shake(140, 0.006);
+        sfx('hit');
+        if (Math.abs(this.heroX - tx) < 70 && this.grounded) this.hurtHero(enemy.damage);
+      });
+      return;
+    }
+    if (enemy.bossMode === 'spikes') {
+      enemy.sprite.setTexture('gradul-spikes', elapsed < 700 ? 4 : elapsed < 1100 ? 5 : 6);
+      if (elapsed >= 1300) rest(GRADUL_RECOVER_MS);
+      return;
+    }
+    if (enemy.bossMode === 'roll-tele') {
+      const span = GRADUL_ROLL_TELEGRAPH_MS * pace;
+      pose('gradul-roll', 0, 2, span); blink();
+      if (elapsed < span) return;
+      enemy.sprite.clearTint();
+      enemy.chargeHit = false;
+      this.bossRestPose(enemy);
+      enter('charge');
+      sfx('bossHit');
+      return;
+    }
+    if (enemy.bossMode === 'charge') {
+      const before = enemy.x;
+      enemy.x += enemy.chargeDir * GRADUL_ROLL_SPEED * (enemy.phase2 ? 1.2 : 1) * dt;
+      clampArena();
+      this.bossPlay(enemy, 'gradul-roll');
+      if (!enemy.chargeHit && Math.abs(this.heroX - enemy.x) < 58 && this.heroY > this.floorOf(enemy) - 80) {
+        enemy.chargeHit = true;
+        if (time >= this.invulnUntil) this.cameras.main.shake(150, 0.007);
+        this.hurtHero(enemy.damage);
+      }
+      if (enemy.x === before || elapsed >= GRADUL_ROLL_MS) { this.cameras.main.shake(130, 0.006); enter('unroll'); }
+      return;
+    }
+    if (enemy.bossMode === 'unroll') {
+      pose('gradul-roll', 6, 2, 500);
+      if (elapsed >= 500) rest(GRADUL_RECOVER_MS);
+      return;
+    }
+    if (enemy.bossMode === 'recover') {
+      if (elapsed < 450) return;
+      enter('idle');
+    }
+    enemy.sprite.clearTint();
+    if (!near) { this.bossLeash(enemy, dt); return; }
+    enemy.sprite.setFlipX(dist < 0);
+    const move: GradulMove = gradulMove(enemy.chopReady);
+    const ready = time >= enemy.attackAt;
+    if (ready && (move !== 'slam' || Math.abs(dist) <= enemy.attackRange)) {
+      enemy.chargeDir = dir;
+      enter(`${move}-tele`);
+      this.bossWindupPose(enemy, dir);
+      if (enemy.chopHit < 8) { enemy.chopHit += 1; this.floating(this.heroX, this.heroY - 96, GRADUL_HINTS[move], '#F2BF4C', 14, 850); }
+      return;
+    }
+    if (Math.abs(dist) > enemy.attackRange) {
+      enemy.x += dir * enemy.speed * (enemy.phase2 ? 1.3 : 1) * freezeSpeedFactor(enemy.frozenUntil, enemy.slowUntil, time, true) * dt; clampArena();
+      this.bossPlay(enemy, 'gradul-run');
+    } else this.bossPlay(enemy, 'gradul-idle');
+  }
+
   private updateOrunash(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, clampArena: () => void): void {
     if (this.bossArena?.kind !== 'orunash') { this.bossLeash(enemy, dt); return; }
     const phase = enemy.phase2 ? 2 : 1;
@@ -2017,7 +2131,6 @@ export class StepAScene extends Phaser.Scene {
       const before = enemy.x;
       enemy.x += enemy.chargeDir * orunashChargeSpeed(phase) * dt;
       clampArena();
-      if (Math.floor(enemy.x / 46) !== Math.floor(before / 46)) this.fx.play('smoke', enemy.x - enemy.chargeDir * 44, this.floorOf(enemy) + 4, { scale: 0.7, behind: true, tint: 0xd9a2b0 });
       this.bossPlay(enemy, 'orunash-charge');
       if (!enemy.chargeHit && Math.abs(this.heroX - enemy.x) < 54 && this.heroY > this.floorOf(enemy) - 126) {
         enemy.chargeHit = true;
@@ -5282,6 +5395,7 @@ export class StepAScene extends Phaser.Scene {
     this.updateIce(enemy, this.time.now);
     if (enemy.kind === 'orunash') { enemy.sprite.play('orunash-death', true); this.bossLine.setVisible(false); this.clearEmbers(); }
     else if (enemy.kind === 'kethtar') { this.dropAxe(); this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('kethtar-death', true); }
+    else if (enemy.kind === 'gradul') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('gradul-death', true); }
     else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
     else if (enemy.kind === 'shovei') { this.tweens.killTweensOf(enemy.sprite); this.umbrakhFight().defeated(enemy); }
     else if (enemy !== this.morvenaEnemy) {
