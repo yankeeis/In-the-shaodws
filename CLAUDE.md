@@ -26,7 +26,8 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 2. `bash tools/embed/build.sh <naujas katalogas /home/claude/playNN> 5197`, turi būti `SMOKE OK`.
 3. Claude puslapis: https://claude.ai/artifact/69mnEXyqX29MTG871R4LEg (pavadinimas „In the Shadows“, viešas, todėl `shared_live: "public"`). Perskaityk `index.html`, įkelk pasikeitusius failus, senus pašalink.
 
-## Kur sustota (2026-12-29)
-Planas: `docs/skyrius-1-planas.md`. 1 ir 2 žingsniai padaryti. Toliau 3 žingsnis, Dulkan brolis: `docs/brolis.md`.
+## Kur sustota (2027-01-01)
+Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game/brother-quest.ts`, be runų).
+Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.
+Toliau: kova iš `docs/kova.md` (3 smūgių combo, dvigubas šuolis, parry bosams, finišavimas). Marius patvirtino daryti.
 Netikrinta: ar bosai su naujais talentais ir setu ne per lengvi.
-Kova (parry tik bosams, finišavimas): `docs/kova.md`, dar neįdėta.

@@ -36,6 +36,8 @@ import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkD
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
 import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
+import { ANGRY_LINES, BROTHER_HOUSE_X, BROTHER_NAME, FLASK_DAMAGE_MULTIPLIER, FLASK_MAX, FLASK_PRICE, FORGIVE_LINES, BROTHER_FOUND_X, FOUND_BROTHER_LINES, NOTE_LINES, OFFER_LINES, ORE_BUNDLE, ORE_PRICE, SAVED_LINES, SHADE_LINES, brotherPoints, brotherTrades, curesReady, emptyBrother, oreLeft, parseBrother, smithDiscounted } from '../game/brother-quest';
+import type { BrotherPoint, BrotherState } from '../game/brother-quest';
 import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
 import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
 import { beginCharge, endCharge, idleCharge, resolveMove } from '../game/controls';
@@ -208,6 +210,10 @@ const groundAt = (x: number): number => {
 export class StepAScene extends Phaser.Scene {
   private state: StepAState = parseStepAState(null);
   private oreCount = 0;
+  private brother: BrotherState = emptyBrother();
+  private brotherNodes: { point: BrotherPoint; node: Phaser.GameObjects.Container }[] = [];
+  private brotherHouse: Phaser.GameObjects.Image | null = null;
+  private stoneSkin = false;
   private hp = 150;
   private heroX = 430;
   private heroY = 0;
@@ -386,6 +392,7 @@ export class StepAScene extends Phaser.Scene {
       const sheet = sheetByKey(key);
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
     }
+    if (!this.textures.exists('brolis')) this.load.spritesheet('brolis', 'assets/stage1/brolis.png', { frameWidth: 112, frameHeight: 72 });
     for (const name of ['taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 72 });
@@ -423,7 +430,7 @@ export class StepAScene extends Phaser.Scene {
     for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
     if (!this.textures.exists('orutar-sky')) this.load.image('orutar-sky', 'assets/orutar-sky-faded.webp');
     for (const name of ['back', 'middle', 'near']) if (!this.textures.exists(`renum-${name}`)) this.load.image(`renum-${name}`, `assets/renum/${name}.png`);
-    for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
+    for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned', 'brother-house-shade', 'brother-house-home']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
     if (!this.textures.exists('pickaxe')) this.load.image('pickaxe', 'assets/pickaxe.png');
     for (const kind of MAIN_BOSS_KINDS) { const key = bossGraveKey(kind); if (!this.textures.exists(key)) this.load.image(key, bossGraveFile(kind)); }
     for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
@@ -469,8 +476,10 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear();
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false;
+    loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
+    this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
     this.talents = loadTalentState(this.heroKind, window.localStorage.getItem(`${SAVE_KEY}-talents2-${this.heroKind}`),
       window.localStorage.getItem(`${SAVE_KEY}-talents-${this.heroKind}`) ?? window.localStorage.getItem(`${SAVE_KEY}-talents`));
     this.stunReadyAt = 0; this.setMisses = Number(window.localStorage.getItem(`${SAVE_KEY}-set-misses`)) || 0;
@@ -523,6 +532,8 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private makeStage1Anims(): void {
+    if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
+    if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra', 'taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
@@ -605,6 +616,8 @@ export class StepAScene extends Phaser.Scene {
     const brotherHouse = this.add.image(0, 0, 'veikai-brother-house-abandoned').setOrigin(0.5, 1).setDepth(3);
     brotherHouse.setDisplaySize(Math.round(146 * brotherHouse.width / brotherHouse.height), 146);
     this.houses.push({ node: brotherHouse, x: 780 });
+    this.brotherHouse = brotherHouse;
+    this.refreshBrother();
     for (const [name, x] of VEIKAI_HOUSES) {
       this.houses.push({ node: this.add.image(0, 0, `veikai-house-${name}`).setOrigin(0.5, 1).setDepth(3), x });
     }
@@ -1018,6 +1031,12 @@ export class StepAScene extends Phaser.Scene {
     const content = bossArenaContent(gate, locationAt(bossTriggerX(gate)).name);
     this.beginTransition(content.title, content.subtitle, () => {
       this.bossArena = { kind: gate.kind, returnX: arenaReturnX(gate, side), returnFacing: side };
+      this.stoneSkin = this.brother.flasks > 0;
+      if (this.stoneSkin) {
+        this.brother = { ...this.brother, flasks: this.brother.flasks - 1 };
+        this.toast('Akmens oda: gauni 30 % mažiau žalos');
+        this.save();
+      }
       this.heroX = arenaEntryX(gate, side);
       this.heroY = groundAt(this.heroX);
       this.vy = 0; this.grounded = true; this.facing = side;
@@ -1154,7 +1173,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.time.now < this.shadowGuardUntil) { this.absorbHit(); return; }
     const fx = this.effects();
     if (Math.random() < fx.dodgeChance) { this.floating(this.heroX, this.heroY - 84, 'Išvengta', '#bfe6ff'); return; }
-    const amount = damageAfterArmor(rawAmount, this.heroArmor());
+    const amount = damageAfterArmor(this.stoneSkin && this.bossArena ? rawAmount * FLASK_DAMAGE_MULTIPLIER : rawAmount, this.heroArmor());
     this.hp -= amount;
     if (fx.thornsPct > 0) {
       const foe = this.nearestEnemy(150);
@@ -2269,6 +2288,7 @@ export class StepAScene extends Phaser.Scene {
     if (name === 'Taroth' && this.veitarStep === 'beaten' && !this.awaitingName()) { this.askVeitarTruth(); return; }
     if (name === 'Taroth' && this.veitarStep === 'silent' && this.letters.kept === null) { this.showKeptPower(); return; }
     if (name === 'Orume' && this.veitarStep === 'tablet') { this.readTablet(); return; }
+    if (name === 'Dulkan' && !QUEST_DIALOGUES[`${this.questStage}:${name}`] && this.dulkanBrotherTalk(onDone)) return;
     const mainQuest = QUESTS[this.questStage];
     const mainRelevant = Boolean(QUEST_DIALOGUES[`${this.questStage}:${name}`])
       || mainQuest?.giver === name || mainQuest?.target === name;
@@ -2849,7 +2869,7 @@ export class StepAScene extends Phaser.Scene {
       .filter((piece) => piece !== null)
       .map((piece) => {
         const cost = upgradeCost(piece);
-        const gold = cost ? markedPrice(cost.gold, this.heroName, this.letters) : 0;
+        const gold = cost ? this.smithPrice(cost.gold) : 0;
         const now = gearStatsText(gearPieceStats(piece));
         const after = cost ? gearStatsText(gearPieceStats({ ...piece, upgrade: piece.upgrade + 1 })) : '';
         const action = !cost
@@ -2900,20 +2920,176 @@ export class StepAScene extends Phaser.Scene {
         const piece = pieceById(this.gear, button.dataset['upgrade'] ?? '');
         if (!piece) return;
         const quote = upgradeCost(piece);
-        if (quote && this.state.gold < markedPrice(quote.gold, this.heroName, this.letters)) { this.toast('Neužtenka aukso'); return; }
+        if (quote && this.state.gold < this.smithPrice(quote.gold)) { this.toast('Neužtenka aukso'); return; }
         const beforePower = this.heroPower();
-        const result = upgradeGear(this.gear, piece.id, this.state.gold, this.oreCount);
+        const result = upgradeGear(this.gear, piece.id, quote?.gold ?? this.state.gold, this.oreCount);
         if (!result.ok) {
           this.toast(result.reason === 'ore' ? 'Neužtenka rūdos — kask Shoketh' : result.reason === 'gold' ? 'Neužtenka aukso' : 'Jau +10');
           return;
         }
-        this.state.gold -= markedPrice(result.cost.gold, this.heroName, this.letters);
+        this.state.gold -= this.smithPrice(result.cost.gold);
         this.oreCount -= result.cost.ore;
         sfx('levelup');
         this.toast(`${gearPieceName(piece, this.heroKind)} +${piece.upgrade} · Kovos galia ${beforePower} → ${this.heroPower()}`);
         this.save(); this.renderSmithPanel(); this.refreshUi();
       }));
   }
+  private smithPrice(gold: number): number {
+    const price = markedPrice(gold, this.heroName, this.letters);
+    return this.keeper.smith === 'Dulkan' ? smithDiscounted(this.brother.step, price) : price;
+  }
+
+  private dulkanHasBrotherNews(): boolean {
+    const step = this.brother.step;
+    return (step === 'none' && this.defeatedBosses.includes('kethtar')) || curesReady(this.brother) || step === 'shade';
+  }
+
+  private dulkanBrotherTalk(onDone?: () => void): boolean {
+    const step = this.brother.step;
+    const talk = step === 'none' && this.defeatedBosses.includes('kethtar') ? { lines: OFFER_LINES, next: 'search' as const }
+      : curesReady(this.brother) ? { lines: SAVED_LINES, next: 'saved' as const }
+      : step === 'shade' ? { lines: FORGIVE_LINES, next: 'shade-told' as const }
+      : step === 'left' ? { lines: ANGRY_LINES, next: 'left' as const } : null;
+    if (!talk) return false;
+    this.dialogueDone = () => {
+      this.setBrother({ ...this.brother, step: talk.next });
+      if (talk.next === 'search') this.showRewardBanner('Dulkan brolis', ['Ieškok raštelių Umdul šachtose.']);
+      if (talk.next === 'saved') this.showRewardBanner('Borkan išgelbėtas', ['Jo namas Orutare vėl šviečia.']);
+      onDone?.();
+    };
+    this.playLines(talk.lines, 'Dulkan');
+    return true;
+  }
+
+  private setBrother(next: BrotherState): void {
+    this.brother = next;
+    this.refreshBrother();
+    this.save();
+    this.refreshUi();
+  }
+
+  private refreshBrother(): void {
+    const step = this.brother.step;
+    const look = step === 'saved' ? 'home' : step === 'shade' || step === 'shade-told' ? 'shade' : 'abandoned';
+    this.brotherHouse?.setTexture(`veikai-brother-house-${look}`).setDisplaySize(Math.round(146 * 168 / 183), 146);
+    for (const entry of this.brotherNodes) entry.node.destroy();
+    this.brotherNodes = brotherPoints(this.brother).map((point) => ({ point, node: this.makeBrotherNode(point) }));
+  }
+
+  private makeBrotherNode(point: BrotherPoint): Phaser.GameObjects.Container {
+    const node = this.add.container(0, 0).setDepth(7);
+    const step = this.brother.step;
+    let top = -40;
+    if (point.kind === 'note') {
+      node.add([this.add.rectangle(0, -10, 18, 14, 0xe8d8b0).setStrokeStyle(2, 0x17100c).setAngle(-8),
+        this.add.rectangle(-1, -12, 10, 2, 0x6a5138), this.add.rectangle(-1, -8, 10, 2, 0x6a5138)]);
+    } else if (point.kind === 'cure') {
+      const glow = this.add.ellipse(0, -12, 30, 30, 0x8fe8c0, 0.35);
+      this.tweens.add({ targets: glow, alpha: 0.1, duration: 800, yoyo: true, repeat: -1 });
+      node.add([glow, this.add.rectangle(0, -12, 12, 12, 0xbfffe0).setStrokeStyle(2, 0x17100c).setAngle(45)]);
+    } else if (point.kind === 'brother' || step === 'saved' || step === 'shade' || step === 'shade-told') {
+      const row = point.kind === 'brother' ? 'stone' : 'healed';
+      const shade = this.add.ellipse(0, 2, 34, 8, 0x000000, 0.4);
+      const sprite = this.add.sprite(0, 0, 'brolis', row === 'stone' ? 0 : 6).setOrigin(48 / 112, 66 / 72);
+      sprite.play(`brolis-${row}`);
+      if (step === 'shade' || step === 'shade-told') sprite.setTint(0x0b1a14).setTintMode(Phaser.TintModes.FILL).setAlpha(0.85);
+      node.add([shade, sprite, this.add.text(0, -66, BROTHER_NAME, { fontFamily: FONT, fontSize: '15px', color: '#F3E6C8' })
+        .setOrigin(0.5, 1).setStroke('#17100c', 4)]);
+      top = -86;
+    } else {
+      top = -158;
+    }
+    if (point.kind !== 'house' || step === 'left') {
+      const bang = this.add.text(0, top, '!', { fontFamily: FONT, fontSize: '22px', color: '#F2BF4C' })
+        .setOrigin(0.5, 1).setStroke('#17100c', 4);
+      this.tweens.add({ targets: bang, y: top - 6, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      node.add(bang);
+    }
+    return node;
+  }
+
+  private nearestBrotherPoint(): BrotherPoint | null {
+    const npc = this.nearestNpc();
+    return brotherPoints(this.brother).find((point) => {
+      const distance = Math.abs(point.x - this.heroX);
+      return distance < 60 && sameBossSide(this.heroX, point.x) && (!npc || distance < Math.abs(npc.x - this.heroX));
+    }) ?? null;
+  }
+
+  private useBrotherPoint(point: BrotherPoint): void {
+    sfx('click');
+    this.clearControls();
+    if (point.kind === 'note') {
+      this.dialogueDone = () => this.setBrother({ ...this.brother, notes: this.brother.notes + 1 });
+      this.playLines(NOTE_LINES[this.brother.notes] ?? [], 'Raštelis');
+    } else if (point.kind === 'brother') {
+      this.dialogueDone = () => this.showBrotherChoice();
+      this.playLines(FOUND_BROTHER_LINES, BROTHER_NAME);
+    } else if (point.kind === 'cure') {
+      const cures = [...this.brother.cures, point.x];
+      this.setBrother({ ...this.brother, cures });
+      this.showRewardBanner('Gijimo akmuo', [cures.length < 3 ? `${cures.length}/3` : 'Turi visus. Nešk Dulkanui.']);
+    } else if (this.brother.step === 'left') {
+      this.dialogueDone = () => this.setBrother({ ...this.brother, step: 'shade' });
+      this.playLines(SHADE_LINES, BROTHER_NAME);
+    } else if (brotherTrades(this.brother.step)) {
+      this.renderBrotherShop();
+      this.showPanel('brother');
+    }
+  }
+
+  private showBrotherChoice(): void {
+    if (!this.sheetBody) return;
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${BROTHER_NAME}</h2></div>
+      <p class="pn-shop-note">Pasirinkimo pakeisti nebegalėsi.</p>
+      <button type="button" class="pn-btn brother-choice" data-brother="cure">Gelbėti: rasti 3 gijimo akmenis</button>
+      <button type="button" class="pn-btn brother-choice" data-brother="left">Leisti užmigti akmenyje</button>`;
+    this.showPanel('brother');
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-brother]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const save = button.dataset['brother'] === 'cure';
+        this.closePanel();
+        if (!save) {
+          const statue = this.add.sprite(BROTHER_FOUND_X - this.camX, this.groundScreenY + groundAt(BROTHER_FOUND_X), 'brolis', 1)
+            .setOrigin(48 / 112, 66 / 72).setDepth(8);
+          this.tweens.add({ targets: statue, alpha: 0, delay: 1400, duration: 900, onComplete: () => statue.destroy() });
+        }
+        this.setBrother({ ...this.brother, step: save ? 'cure' : 'left' });
+        this.showRewardBanner('Dulkan brolis', [save ? '3 akmenys: Shoketh, Užlieta šachta, Kristalų urvas.' : 'Borkan užmigo. Grįžk į Orutar.']);
+      }));
+  }
+
+  private renderBrotherShop(): void {
+    if (!this.sheetBody) return;
+    const today = new Date().toDateString();
+    const left = oreLeft(this.brother, today);
+    const amount = Math.min(ORE_BUNDLE, left);
+    const orePrice = markedPrice(ORE_PRICE * Math.max(1, amount), this.heroName, this.letters);
+    const flaskPrice = markedPrice(FLASK_PRICE, this.heroName, this.letters);
+    this.sheetBody.innerHTML = `<div class="pn-title-row"><h2>${BROTHER_NAME}</h2><span class="pn-count-box">${ICONS.coin} ${this.state.gold}</span></div>
+      <div class="pn-selected pn-shop-row"><span class="pn-sel-icon common">${namedItemIcon('ore')}</span>
+        <span class="pn-sel-text"><b>Rūda ×${amount}</b><small>${left > 0 ? `Šiandien liko ${left} · turi ${this.oreCount}` : 'Šiandien daugiau nėra'}</small></span>
+        <button type="button" class="pn-btn" data-buy="ore" ${amount === 0 || this.state.gold < orePrice ? 'disabled' : ''}>${ICONS.coin} ${orePrice}</button></div>
+      <div class="pn-selected pn-shop-row"><span class="pn-sel-icon rare">${namedItemIcon('elixir-red')}</span>
+        <span class="pn-sel-text"><b>Akmens eliksyras</b><small>Kitoje boso kovoje 30 % mažiau žalos · turi ${this.brother.flasks}/${FLASK_MAX}</small></span>
+        <button type="button" class="pn-btn" data-buy="flask" ${this.brother.flasks >= FLASK_MAX || this.state.gold < flaskPrice ? 'disabled' : ''}>${ICONS.coin} ${flaskPrice}</button></div>`;
+    this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((button) =>
+      button.addEventListener('click', () => {
+        if (button.dataset['buy'] === 'ore') {
+          if (amount === 0 || this.state.gold < orePrice) return;
+          this.state.gold -= orePrice;
+          this.oreCount += amount;
+          this.brother = { ...this.brother, oreDay: today, oreBought: (this.brother.oreDay === today ? this.brother.oreBought : 0) + amount };
+        } else {
+          if (this.brother.flasks >= FLASK_MAX || this.state.gold < flaskPrice) return;
+          this.state.gold -= flaskPrice;
+          this.brother = { ...this.brother, flasks: this.brother.flasks + 1 };
+        }
+        sfx('coin');
+        this.save(); this.renderBrotherShop(); this.refreshUi();
+      }));
+  }
+
   /** Ziveth's shop: HP elixirs for gold (same elixirCount save/inventory/use button). */
   private renderZivethPanel(): void {
     if (!this.sheetBody) return;
@@ -3230,6 +3406,7 @@ export class StepAScene extends Phaser.Scene {
     writeSaveEntries(window.localStorage, [
       [SAVE_KEY, JSON.stringify(this.state)],
       [`${SAVE_KEY}-ore`, String(this.oreCount)],
+      [`${SAVE_KEY}-brother`, JSON.stringify(this.brother)],
       [`${SAVE_KEY}-quest`, String(this.questStage)],
       [`${SAVE_KEY}-qkills`, String(this.questProgress)],
       [`${SAVE_KEY}-qprogress`, String(this.questProgress)],
@@ -3330,7 +3507,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.questBadge) { this.questBadge.textContent = String(queue.length); this.questBadge.classList.toggle('hidden', queue.length < 2); }
     const quest = QUESTS[this.questStage];
     const target = this.awaitingName() ? 'Taroth' : quest?.event === 'talk' ? quest.target : '';
-    for (const npc of this.npcs) npc.bang.setVisible(npc.name === target || (npc.name === 'Orume' && this.veitarStep === 'tablet') || (npc.name === 'Taroth' && this.veitarStep === 'beaten'));
+    for (const npc of this.npcs) npc.bang.setVisible(npc.name === target || (npc.name === 'Orume' && this.veitarStep === 'tablet') || (npc.name === 'Dulkan' && this.dulkanHasBrotherNews()) || (npc.name === 'Taroth' && this.veitarStep === 'beaten'));
     this.refreshInteractVisibility();
     this.autoBtn?.classList.toggle('active', this.auto);
     this.skillBtns.forEach((button, index) => {
@@ -3421,6 +3598,7 @@ export class StepAScene extends Phaser.Scene {
     const campfire = this.nearestCampfire();
     const npcCloser = npc !== null && campfire !== null
       && (npc.bang.visible || Math.abs(npc.x - this.heroX) <= Math.abs((campfire.campfireX ?? campfire.spawnX) - this.heroX));
+    if (!threatened && this.nearestBrotherPoint()) return 'interact';
     if (!threatened && (this.shadowInReach() || this.nearestGraveReward() || (campfire && !npcCloser) || this.nearestSecret() || (this.nearestGate() && !npc))) return 'interact';
     if (this.nearestInteract() && (enemyDist === null || enemyDist > this.attackRange())) return 'interact';
     return resolveContextAction(
@@ -3654,6 +3832,8 @@ export class StepAScene extends Phaser.Scene {
     if (this.time.now < this.swallowedUntil) { this.swallowedUntil = 0; this.heroSlowUntil = 0; }
     const kind = this.contextKind();
     if (kind === 'interact' && this.shadowInReach()) { this.takeShadow(); return; }
+    const brotherPoint = kind === 'interact' ? this.nearestBrotherPoint() : null;
+    if (brotherPoint) { this.useBrotherPoint(brotherPoint); return; }
     const questPoint = kind === 'interact' ? this.nearestInteract() : null;
     const graveKind = !questPoint && kind === 'interact' ? this.nearestGraveReward() : null;
     if (graveKind) {
@@ -4781,6 +4961,10 @@ export class StepAScene extends Phaser.Scene {
     this.drawZoneProps(gfx, width);
     this.drawChapterEffects();
     if (place.id === 'veikai') this.drawVeikaiWindows(gfx, width);
+    for (const { point, node } of this.brotherNodes) {
+      node.setPosition(point.x - this.camX, this.groundScreenY + (point.kind === 'house' ? 0 : groundAt(point.x)));
+      node.setVisible(!this.bossArena);
+    }
     for (const house of this.houses) {
       house.node.setPosition(house.x - this.camX, this.groundScreenY + 2);
       house.node.setVisible(!bossSpan && house.x - this.camX > -320 && house.x - this.camX < width + 320);

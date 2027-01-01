@@ -108,10 +108,9 @@ export class TitleScene extends Phaser.Scene {
       seeded.lastSeenAt = Date.now() - (Number.isFinite(offlineHours) ? offlineHours : 0) * 3600000;
       replacePlayer(seeded, seeded.lastSeenAt);
     }
-    const classParam = params.get('class');
-    if (classParam === 'archer' || classParam === 'mage' || classParam === 'assassin') {
+    if (params.get('class') === 'assassin') {
       const sessionPlayer = loadSession(240).player;
-      sessionPlayer.heroClass = classParam;
+      sessionPlayer.heroClass = 'assassin';
       ensureClassWeapon(sessionPlayer);
       saveSession();
     }
@@ -141,11 +140,13 @@ export class TitleScene extends Phaser.Scene {
     if (!parent) throw new Error('Missing #app');
     const session = loadSession(240);
     const player = session.player;
+    player.heroClass = 'assassin';
+    ensureClassWeapon(player);
     const hasSave = gameSaveKeys(window.localStorage).length > 0;
     const overlay = document.createElement('div');
     overlay.className = 'start-menu';
     const card = (heroClass: HeroClass, name: string, desc: string, stats: readonly number[]): string => `
-      <button type="button" class="hero-card hero-card-${heroClass}${player.heroClass === heroClass ? ' selected' : ''}" data-class="${heroClass}">
+      <button type="button" class="hero-card hero-card-${heroClass}${player.heroClass === heroClass ? ' selected' : ''}" data-class="${heroClass}" ${heroClass === 'assassin' ? '' : 'disabled'}>
         <span class="card-diamond"></span>
         <b>${name}</b>
         <span class="pedestal"><span class="pedestal-glow"></span><span class="hero-card-img" role="img" aria-label="${name}" style="background-image:url(assets/heroes/${heroClass}_idle.png)"></span></span>
@@ -155,7 +156,7 @@ export class TitleScene extends Phaser.Scene {
           <span>${lt.statSpeed}<i><em style="width:${stats[1]}%"></em></i></span>
           <span>${lt.statHealth}<i><em style="width:${stats[2]}%"></em></i></span>
         </span>
-        <small>${desc}</small>
+        <small>${heroClass === 'assassin' ? desc : 'Netrukus'}</small>
       </button>`;
     overlay.innerHTML = `
       <div class="menu-scene" aria-hidden="true"></div>

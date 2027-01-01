@@ -855,3 +855,7 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .pn-forge-tab { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; }
 .pn-forge-tab .item-icon { width: 34px; height: 34px; }
 .pn-forge-tab.active { border-color: #F2BF4C; background: #4a3413; }
+
+.hero-card:disabled { opacity: 0.4; filter: grayscale(1); cursor: default; }
+.hero-card:disabled .skill-icons { pointer-events: none; }
+.step-a-ui .brother-choice { display: block; width: 100%; margin-bottom: 8px; }
