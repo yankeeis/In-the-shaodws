@@ -85,9 +85,9 @@ export const packs: readonly PackDef[] = [
 ];
 
 export const sheets: readonly SheetDef[] = [
-  { key: 'assassin-idle', pack: 'heroes', title: 'assassin idle', file: 'assets/heroes/assassin_tall_idle.png', frameWidth: 160, frameHeight: 104, sheetWidth: 960, sheetHeight: 104, placeholder: false, animations: [anim('idle', 0, 6, 6)] },
-  { key: 'assassin-run', pack: 'heroes', title: 'assassin run', file: 'assets/heroes/assassin_tall_run.png', frameWidth: 160, frameHeight: 104, sheetWidth: 960, sheetHeight: 104, placeholder: false, animations: [anim('run', 0, 6, 12)] },
-  { key: 'assassin-attack', pack: 'heroes', title: 'assassin attack', file: 'assets/heroes/assassin_tall_attack.png', frameWidth: 160, frameHeight: 104, sheetWidth: 960, sheetHeight: 104, placeholder: false, animations: [anim('attack', 0, 6, 16)] },
+  { key: 'assassin-idle', pack: 'heroes', title: 'assassin idle', file: 'assets/heroes/samurai_idle.png', frameWidth: 192, frameHeight: 128, sheetWidth: 1152, sheetHeight: 128, placeholder: false, animations: [anim('idle', 0, 6, 6)] },
+  { key: 'assassin-run', pack: 'heroes', title: 'assassin run', file: 'assets/heroes/samurai_run.png', frameWidth: 192, frameHeight: 128, sheetWidth: 1152, sheetHeight: 128, placeholder: false, animations: [anim('run', 0, 6, 12)] },
+  { key: 'assassin-attack', pack: 'heroes', title: 'assassin attack', file: 'assets/heroes/samurai_attack.png', frameWidth: 192, frameHeight: 128, sheetWidth: 1152, sheetHeight: 128, placeholder: false, animations: [anim('attack', 0, 6, 16)] },
   { key: 'archer-idle', pack: 'heroes', title: 'archer idle', file: 'assets/heroes/archer_idle.png', frameWidth: 112, frameHeight: 72, sheetWidth: 672, sheetHeight: 72, placeholder: false, animations: [anim('idle', 0, 6, 6)] },
   { key: 'archer-run', pack: 'heroes', title: 'archer run', file: 'assets/heroes/archer_run.png', frameWidth: 112, frameHeight: 72, sheetWidth: 672, sheetHeight: 72, placeholder: false, animations: [anim('run', 0, 6, 12)] },
   { key: 'archer-attack', pack: 'heroes', title: 'archer attack', file: 'assets/heroes/archer_attack.png', frameWidth: 112, frameHeight: 72, sheetWidth: 672, sheetHeight: 72, placeholder: false, animations: [anim('attack', 0, 6, 16)] },

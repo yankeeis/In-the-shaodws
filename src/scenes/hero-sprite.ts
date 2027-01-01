@@ -1,14 +1,15 @@
 import Phaser from 'phaser';
+import { PARRY_ANIM_MS } from '../game/combat';
 
 export type HeroKind = 'assassin' | 'archer' | 'mage';
 export const HERO_FRAME_W = 112;
 export const HERO_FRAME_H = 72;
 export const HERO_ORIGIN_X = 48 / 112;
 export const HERO_ORIGIN_Y = 66 / 72;
-export const ASSASSIN_FRAME_W = 160;
-export const ASSASSIN_FRAME_H = 104;
+export const ASSASSIN_FRAME_W = 192;
+export const ASSASSIN_FRAME_H = 128;
 export const heroOrigin = (kind: HeroKind): readonly [number, number] =>
-  kind === 'assassin' ? [0.5, 96 / ASSASSIN_FRAME_H] : [HERO_ORIGIN_X, HERO_ORIGIN_Y];
+  kind === 'assassin' ? [0.5, 120 / ASSASSIN_FRAME_H] : [HERO_ORIGIN_X, HERO_ORIGIN_Y];
 export const HERO_KEY = 'assassin-idle';
 export const HERO_SCALE = 2;
 export const HERO_TINT = 0xffffff;
@@ -19,16 +20,16 @@ export const CLASS_TINT: Readonly<Record<'assassin' | 'mage' | 'archer', number>
 };
 
 const STRIPS: readonly (readonly [string, string])[] = [
-  ['assassin-idle', 'assassin_tall_idle.png'],
-  ['assassin-run', 'assassin_tall_run.png'],
-  ['assassin-attack', 'assassin_tall_attack.png'],
-  ['assassin-roll', 'assassin_tall_roll.png'],
-  ['assassin-jump', 'assassin_tall_jump.png'],
-  ['assassin-charge', 'assassin_tall_charge.png'],
-  ['assassin-atk2', 'assassin_tall_atk2.png'],
-  ['assassin-atk3', 'assassin_tall_atk3.png'],
-  ['assassin-parry', 'assassin_tall_parry.png'],
-  ['assassin-fin', 'assassin_tall_fin.png'],
+  ['assassin-idle', 'samurai_idle.png'],
+  ['assassin-run', 'samurai_run.png'],
+  ['assassin-attack', 'samurai_attack.png'],
+  ['assassin-roll', 'samurai_roll.png'],
+  ['assassin-jump', 'samurai_jump.png'],
+  ['assassin-charge', 'samurai_charge.png'],
+  ['assassin-atk2', 'samurai_atk2.png'],
+  ['assassin-atk3', 'samurai_atk3.png'],
+  ['assassin-parry', 'samurai_parry.png'],
+  ['assassin-fin', 'samurai_fin.png'],
   ['archer-idle', 'archer_idle.png'],
   ['archer-run', 'archer_run.png'],
   ['archer-attack', 'archer_attack.png'],
@@ -94,6 +95,7 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
       });
     }
   }
+  if (!scene.anims.exists('assassin-parry-hit')) scene.anims.create({ key: 'assassin-parry-hit', frames: scene.anims.generateFrameNumbers('assassin-parry', { start: 3, end: 4 }), duration: PARRY_ANIM_MS / 2, repeat: 0 });
   for (const kind of ['assassin', 'archer', 'mage'] as const) {
     const key = `${kind}-jump`;
     if (!scene.anims.exists(key)) {

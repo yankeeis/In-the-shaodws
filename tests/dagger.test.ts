@@ -14,8 +14,8 @@ describe('durklo švytėjimas', () => {
     for (const blade of Object.values(DAGGER_BLADES).flat()) {
       if (!blade) continue;
       const [x1, y1, x2, y2] = blade;
-      for (const x of [x1, x2]) expect(x >= 0 && x <= 160).toBe(true);
-      for (const y of [y1, y2]) expect(y >= 0 && y <= 104).toBe(true);
+      for (const x of [x1, x2]) expect(x >= 0 && x <= 192).toBe(true);
+      for (const y of [y1, y2]) expect(y >= 0 && y <= 128).toBe(true);
     }
   });
 });

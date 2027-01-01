@@ -1531,7 +1531,10 @@ export class StepAScene extends Phaser.Scene {
       if (this.kethtarParries % KETHTAR_PARRIES_FOR_LONG_STUN === 0) this.floating(foe.x, groundAt(foe.x) - 130, 'Apsvaigo!', '#cfe3a8', 20, 1400);
     }
     this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: 0xffe9a8, scale: 1.6 });
-    this.cameras.main.shake(120, 0.006);
+    this.animMachine.until = 0;
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + PARRY_ANIM_MS / 2 }, this.time.now);
+    this.heroSprite.play('assassin-parry-hit', false);
+    this.hitstop(true);
     sfx('bossHit');
     this.floating(this.heroX, this.heroY - 100, 'Atmušta! SMŪGIS', '#ffe9a8', 30, 1100);
   }
