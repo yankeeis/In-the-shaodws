@@ -15,6 +15,7 @@ import { UmbrakhFight } from './umbrakh-fight';
 import { TOWN_HOUSES, houseLit } from '../game/town-lights';
 import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
+import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
 import type { TownHouse } from '../game/town-lights';
 import { UMBRAKH_DEATH_MS, UMBRAKH_FRAME, UMBRAKH_LINES, UMBRAKH_SHEETS } from '../game/umbrakh';
@@ -242,7 +243,7 @@ export class StepAScene extends Phaser.Scene {
   private brother: BrotherState = emptyBrother();
   private brotherNodes: { point: BrotherPoint; node: Phaser.GameObjects.Container }[] = [];
   private brotherHouse: Phaser.GameObjects.Image | null = null;
-  private townHouses: { node: Phaser.GameObjects.Image; house: TownHouse }[] = [];
+  private townHouses: { node: Phaser.GameObjects.Image; house: TownHouse; glow: HouseEmissive }[] = [];
   private stoneSkin = false;
   private airJumps = 0;
   private flipUntil = 0;
@@ -321,6 +322,7 @@ export class StepAScene extends Phaser.Scene {
   private hero!: Phaser.GameObjects.Container;
   private heroSprite!: Phaser.GameObjects.Sprite;
   private daggerGlow!: DaggerGlow;
+  private heroEmissive!: HeroEmissive;
   private fx!: SkillFxLayer;
   private floatLayer!: Phaser.GameObjects.Container;
   private edgeGfx!: Phaser.GameObjects.Graphics;
@@ -690,7 +692,7 @@ export class StepAScene extends Phaser.Scene {
         .setFlipX(flip);
       node.setDisplaySize(Math.round(PROP_HEIGHTS.house * node.width / node.height), PROP_HEIGHTS.house);
       this.houses.push({ node, x });
-      this.townHouses.push({ node, house });
+      this.townHouses.push({ node, house, glow: new HouseEmissive(this, node) });
     }
     const brotherHouse = this.add.image(0, 0, 'veikai-brother-house-abandoned').setOrigin(0.5, 1).setDepth(3);
     brotherHouse.setDisplaySize(Math.round(146 * brotherHouse.width / brotherHouse.height), 146);
@@ -2374,6 +2376,7 @@ export class StepAScene extends Phaser.Scene {
     this.hero = this.add.container(0, 0).setDepth(10);
     this.hero.add([shadow, this.heroSprite, this.pickaxe]);
     this.daggerGlow = new DaggerGlow(this, this.hero, this.heroSprite);
+    this.heroEmissive = new HeroEmissive(this, this.hero, this.heroSprite);
     this.guardOutline = new RareOutline(this, this.hero, this.heroSprite);
     this.guardOutline.setVisible(false);
   }
@@ -5526,6 +5529,7 @@ export class StepAScene extends Phaser.Scene {
       house.node.setPosition(house.x - this.camX, this.groundScreenY + 2);
       house.node.setVisible(!bossSpan && house.x - this.camX > -320 && house.x - this.camX < width + 320);
     }
+    for (const { house, glow } of this.townHouses) glow.update(houseLit(house, this.questStage), this.time.now);
     for (const npc of this.npcs) { npc.node.setPosition(npc.x - this.camX, this.groundScreenY + groundAt(npc.x)); npc.node.setVisible(!bossSpan && this.npcHere(npc) && locationAt(npc.x).id === place.id && npc.x - this.camX > -90 && npc.x - this.camX < width + 90); }
     this.refreshInteractVisibility();
     for (const point of this.interacts) { point.node.setPosition(point.x - this.camX, this.groundScreenY + groundAt(point.x)); if (bossSpan) point.node.setVisible(false); }
@@ -5633,6 +5637,7 @@ export class StepAScene extends Phaser.Scene {
     this.heroSprite.setFlipX(this.facing < 0);
     this.hero.setVisible(this.time.now >= this.vanishUntil && !this.shadowFx.transformed);
     this.daggerGlow.update(this.daggerColor(), this.time.now);
+    this.heroEmissive.update(this.time.now);
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);

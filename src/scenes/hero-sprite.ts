@@ -91,6 +91,7 @@ export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects, shad
   const changed = dark !== darkEffects || shadow !== shadowBody;
   darkEffects = dark;
   shadowBody = shadow;
+  if (changed) scene.textures.getTextureKeys().filter((key) => key.startsWith('emissive~')).forEach((key) => scene.textures.remove(key));
   for (const sheet of PAINTED) {
     const existed = scene.textures.exists(sheet.key);
     if (existed && !changed) continue;
