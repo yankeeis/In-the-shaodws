@@ -4571,7 +4571,7 @@ export class StepAScene extends Phaser.Scene {
     const charged = heldMs >= ARCHER_CHARGE_MS;
     this.time.delayedCall(heldMs < BOW_TAP_MS ? BOW_DRAW_MS - heldMs : 0, () => {
       if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
-      const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 62 };
+      const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 69 };
       const dist = Math.abs(enemy.x - from.x);
       this.fx.fly(charged ? 'arrow-gold' : 'arrow', from, () => this.bodyOf(enemy), {
         durationMs: Math.max(110, dist * 1.1), arc: Math.min(16, dist * 0.05),
