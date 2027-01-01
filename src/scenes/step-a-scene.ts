@@ -42,7 +42,7 @@ import type { LostGold, TapState } from '../game/own-shadow';
 import { HeroDouble, RareOutline, SHADOW_FORM_MS, SHADOW_VIOLET, ShadowFxLayer } from './shadow-fx';
 import { ALL_MOB_PLACEMENTS, ORUILK_FUSE_MS, kethilkAction, kethumSplit, dulilkDamage, mobStats, oruilkBlastHits, oruilkShouldFuse, pineconeHits, xpForKill } from '../data/enemies';
 import type { EnemyKind, MobBehaviour } from '../data/enemies';
-import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, skillsUnlockedAt, slowFactorAt } from '../game/skills';
+import { BACKSTAB_MULTIPLIER, BACKSTAB_RANGE, BACKSTAB_VANISH_MS, HOLD_BREAK_MS, HOLD_MS, ORB_RADIUS, backstabX, orbDamage, ARCHER_CHARGE_MS, ARCHER_RAIN_ARROWS, ARCHER_RAIN_MS, ARCHER_RAIN_SLOW_MS, ASSASSIN_DAGGERS, MARK_MAX, DEATH_DANCE_VANISH_MS, EXPLOSIVE_FUSE_MS, FIRST_SKILLS, FROST_FREEZE_MS, FROST_SLOW_MS, HITSTOP_MS, SKILLS, SKILL_FX, STARFALL_DELAY_MS, addMark, areaHits, arrowRainZones, archerAutoSkill, assassinAutoSkill, assassinComboMultiplier, chargedShotMultiplier, cappedSkillDamage, cooldownTotalAfterSteal, dashPathTargets, detonationMultiplier, explosionHits, flameMultiplier, freezeSpeedFactor, impactDelayMs, isFrozenAt, mageAutoSkill, marksAt, nextComboStep, pierceHits, skillUnlocked, slowFactorAt } from '../game/skills';
 import type { SkillDef } from '../game/skills';
 import { ANGRY_LINES, BROTHER_HOUSE_X, BROTHER_NAME, FLASK_DAMAGE_MULTIPLIER, FLASK_MAX, FLASK_PRICE, FORGIVE_LINES, BROTHER_FOUND_X, FOUND_BROTHER_LINES, NOTE_LINES, OFFER_LINES, ORE_BUNDLE, ORE_PRICE, SAVED_LINES, SHADE_LINES, brotherPoints, brotherTrades, curesReady, emptyBrother, oreLeft, parseBrother, smithDiscounted } from '../game/brother-quest';
 import type { BrotherPoint, BrotherState } from '../game/brother-quest';
@@ -2384,8 +2384,7 @@ export class StepAScene extends Phaser.Scene {
           <button type="button" class="sa-small sa-map">${ICONS.map}<span>Žemėlapis</span></button>
         </div>
       </div>
-      <div class="sa-toast"></div><div class="sa-loc-banner"></div><div class="sa-transition" aria-hidden="true" role="status"><div class="sa-transition-card"><svg class="sa-transition-lamp" viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2v8" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M14 18l10-8 10 8z" fill="#3d2c1c" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path d="M16 18h16l-2 22H18z" fill="rgba(242,191,76,.16)" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path class="sa-transition-flame" d="M24 24c3.5 4.5 5 7.5 5 10.5a5 5 0 1 1-10 0C19 31.5 20.5 28.5 24 24z" fill="#F2BF4C"/><path d="M15 44h18" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M24 44v10M17 58h14" stroke="#a98547" stroke-width="3" stroke-linecap="round"/></svg><div class="sa-transition-name"></div><div class="sa-transition-sub"></div><div class="sa-transition-loading"><span>Kraunama…</span><span class="sa-transition-bar"><span class="sa-transition-bar-fill"></span></span></div></div></div>
-      <div class="sa-reward hidden"></div>
+      <div class="sa-notices"><div class="sa-reward hidden"></div><div class="sa-toast"></div></div><div class="sa-loc-banner"></div><div class="sa-transition" aria-hidden="true" role="status"><div class="sa-transition-card"><svg class="sa-transition-lamp" viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2v8" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M14 18l10-8 10 8z" fill="#3d2c1c" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path d="M16 18h16l-2 22H18z" fill="rgba(242,191,76,.16)" stroke="#a98547" stroke-width="2" stroke-linejoin="round"/><path class="sa-transition-flame" d="M24 24c3.5 4.5 5 7.5 5 10.5a5 5 0 1 1-10 0C19 31.5 20.5 28.5 24 24z" fill="#F2BF4C"/><path d="M15 44h18" stroke="#a98547" stroke-width="3" stroke-linecap="round"/><path d="M24 44v10M17 58h14" stroke="#a98547" stroke-width="3" stroke-linecap="round"/></svg><div class="sa-transition-name"></div><div class="sa-transition-sub"></div><div class="sa-transition-loading"><span>Kraunama…</span><span class="sa-transition-bar"><span class="sa-transition-bar-fill"></span></span></div></div></div>
       <div class="sa-skills"></div><button type="button" class="sa-elixir" aria-label="Eliksyras (Q)"><span class="sa-elixir-icon"></span><span class="sa-elixir-count">0</span></button>
       <div class="sa-controls">
         <div class="sa-move">
@@ -2646,9 +2645,6 @@ export class StepAScene extends Phaser.Scene {
       ],
     };
     this.showRewardBanner(this.lastLevelBanner.title, this.lastLevelBanner.lines);
-    const fresh = skillsUnlockedAt(this.heroKind, this.state.level);
-    if (fresh.length > 0) this.toast(`Naujas gebėjimas: ${fresh[0]?.name ?? ''}`);
-    this.toast(unlocks[0] ?? `Lygis ${this.state.level}!`);
     return levels;
   }
   private closePanel(): void {
@@ -3206,7 +3202,6 @@ export class StepAScene extends Phaser.Scene {
       const banner = this.lastLevelBanner;
       this.time.delayedCall(3400, () => this.showRewardBanner(banner.title, banner.lines));
     }
-    this.toast(`Atlygis: ${lines.join(' · ') || 'gautas'}`);
     this.refreshUi();
     if (this.panelTab === 'quests') this.renderQuestsPanel();
   }

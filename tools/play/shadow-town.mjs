@@ -25,7 +25,9 @@ for(const stage of [0,10]){
     await p.screenshot({path:'elix.png'});
   }
   if(!stage){
-    await p.evaluate(()=>{S.closePanel();S.showRewardBanner('Naujas lygis 3!',['+18 gyvybės · +2 žala','+2 savybių taškai · gyvybės atstatytos','Naujas gebėjimas']);__step(2)});
+    await p.evaluate(()=>{S.closePanel();S.toast('Atlygis: 25 aukso · +40 patirties · Lygis 3!');S.showRewardBanner('Naujas lygis 3!',['+18 gyvybės · +2 žala','+2 savybių taškai · gyvybės atstatytos','Naujas gebėjimas']);__step(2)});await p.waitForTimeout(500);
+    const r=await p.evaluate(()=>{const a=document.querySelector('.sa-reward').getBoundingClientRect(),b=document.querySelector('.sa-toast').getBoundingClientRect();return [a.bottom,b.top]});
+    ok('pranesimai nesidengia',r[1]>=r[0],r.join());
     await p.screenshot({path:'banner.png'});
   }
   ok('be klaidu',p.errs.length===0,p.errs.join(' | '));await p.close();
