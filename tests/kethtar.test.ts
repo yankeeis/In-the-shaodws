@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KETHTAR_MOVES, KETHTAR_ORDER, KETHTAR_TIRED_MS, kethtarFrame, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame } from '../src/game/kethtar';
+import { kethtarFeint, kethtarHold, KETHTAR_MOVES, KETHTAR_ORDER, KETHTAR_TIRED_MS, kethtarFrame, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame } from '../src/game/kethtar';
 
 describe('Kethtar moves', () => {
   it('uses every move and repeats the order', () => {
@@ -15,6 +15,15 @@ describe('Kethtar moves', () => {
 
   it('only the ground slam cannot be parried', () => {
     expect(Object.entries(KETHTAR_MOVES).filter(([, move]) => !move.parryable).map(([name]) => name)).toEqual(['slam']);
+  });
+
+  it('holds a feinted swing and still reports the time left', () => {
+    expect(kethtarFeint('slam', 0)).toBe(0);
+    expect(kethtarFeint('heavy', 0.9)).toBe(0);
+    expect(kethtarFeint('heavy', 0)).toBeGreaterThan(0);
+    expect(kethtarHold('heavy', 500, 400)).toEqual({ at: 500, wait: 400 });
+    expect(kethtarHold('heavy', 1100, 400)).toEqual({ at: 900, wait: 200 });
+    expect(kethtarHold('heavy', 1600, 400)).toEqual({ at: 1200, wait: 0 });
   });
 
   it('keeps tired and stunned frames inside the sheet', () => {

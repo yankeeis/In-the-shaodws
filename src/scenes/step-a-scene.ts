@@ -51,7 +51,7 @@ import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, empty
 import type { TalentEffects, TalentState } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
 import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
-import { KETHTAR_AXE_RANGE, KETHTAR_AXE_SPEED, KETHTAR_LONG_STUN_MS, KETHTAR_MOVES, KETHTAR_MOVES_BEFORE_TIRED, KETHTAR_PARRIES_FOR_LONG_STUN, KETHTAR_SLAM_JUMP_PX, KETHTAR_SLAM_REACH, KETHTAR_TEST_ENDLESS_HP, KETHTAR_TIRED_MS, kethtarFrame, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame, type KethtarMove } from '../game/kethtar';
+import { KETHTAR_AXE_RANGE, KETHTAR_AXE_SPEED, KETHTAR_LONG_STUN_MS, KETHTAR_MOVES, KETHTAR_MOVES_BEFORE_TIRED, KETHTAR_PARRIES_FOR_LONG_STUN, KETHTAR_SLAM_JUMP_PX, KETHTAR_SLAM_REACH, KETHTAR_TEST_ENDLESS_HP, KETHTAR_TIRED_MS, KETHTAR_PHASE2_MOVES_BEFORE_TIRED, KETHTAR_PHASE2_SPEED, kethtarFeint, kethtarFrame, kethtarHold, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame, type KethtarMove } from '../game/kethtar';
 import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
 import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
@@ -221,6 +221,7 @@ export class StepAScene extends Phaser.Scene {
   private parryReadyAt = 0;
   private parried: Enemy | null = null;
   private kethtarParries = 0;
+  private kethtarFeintMs = 0;
   private axe: { sprite: Phaser.GameObjects.Sprite; x: number; dir: number; fromX: number; returning: boolean; parried: boolean; hit: boolean } | null = null;
   private parryCued = 0;
   private finisher: { readonly foe: Enemy; readonly startedAt: number; readonly fromX: number; readonly toX: number; readonly facing: number; hit: boolean } | null = null;
@@ -1438,6 +1439,12 @@ export class StepAScene extends Phaser.Scene {
     }
     if (enemy.bossMode === 'move') { this.runKethtarMove(enemy, time, dt, dist, pace, clampArena); return; }
     enemy.sprite.clearTint();
+    if (!enemy.phase2 && enemy.hp <= enemy.maxHp / 2) {
+      enemy.phase2 = true;
+      this.toast('Kethtar įniršo!');
+      this.cameras.main.shake(300, 0.01);
+      sfx('bossHit');
+    }
     if (!near) { this.bossLeash(enemy, dt); return; }
     enemy.sprite.setFlipX(dist < 0);
     const move = kethtarMoveAt(enemy.chopReady);
@@ -1447,6 +1454,7 @@ export class StepAScene extends Phaser.Scene {
       this.bossPlay(enemy, 'kethtar-run');
     } else if (time >= enemy.attackAt) {
       enemy.bossMode = 'move'; enemy.bossModeAt = time; enemy.chopHit = 0; enemy.chargeDir = dir;
+      this.kethtarFeintMs = kethtarFeint(move, Math.random());
       enemy.sprite.anims.stop();
       enemy.sprite.setTexture(`kethtar-${move}`, 0);
       if (move === 'slam') this.floating(enemy.x, groundAt(enemy.x) - 120, 'ŠOK!', '#ff4a4a', 12, 900);
@@ -1456,7 +1464,8 @@ export class StepAScene extends Phaser.Scene {
   private runKethtarMove(enemy: Enemy, time: number, dt: number, dist: number, pace: number, clampArena: () => void): void {
     const move = kethtarMoveAt(enemy.chopReady);
     const def = KETHTAR_MOVES[move];
-    const elapsed = time - enemy.bossModeAt;
+    const speed = enemy.phase2 ? KETHTAR_PHASE2_SPEED : 1;
+    const { at: elapsed, wait } = kethtarHold(move, (time - enemy.bossModeAt) * speed, this.kethtarFeintMs);
     const nextHit = def.hits[enemy.chopHit];
     if (nextHit !== undefined && (enemy.chopHit === 0 || elapsed > nextHit - 300)) enemy.chargeDir = Math.sign(dist) || 1;
     const dir = enemy.chargeDir;
@@ -1465,7 +1474,7 @@ export class StepAScene extends Phaser.Scene {
     if (frame === null || caught) { this.endKethtarMove(enemy, time); return; }
     enemy.sprite.setTexture(`kethtar-${move}`, move === 'throw' && enemy.chopHit > 0 && !this.axe ? 5 : frame).setFlipX(dir < 0);
     if (nextHit !== undefined) {
-      if (def.parryable) this.parryCue(enemy, move === 'throw' ? Number.POSITIVE_INFINITY : nextHit - elapsed);
+      if (def.parryable) this.parryCue(enemy, move === 'throw' ? Number.POSITIVE_INFINITY : (nextHit - elapsed + wait) / speed);
       if ((move === 'double' || move === 'heavy') && enemy.chopHit === 0 && Math.abs(dist) > 70) { enemy.x += dir * enemy.speed * 1.4 * pace * dt; clampArena(); }
       if (elapsed >= nextHit) {
         enemy.chopHit += 1;
@@ -1535,11 +1544,11 @@ export class StepAScene extends Phaser.Scene {
     this.dropAxe();
     enemy.chopReady += 1;
     enemy.sprite.clearTint();
-    if (enemy.chopReady % KETHTAR_MOVES_BEFORE_TIRED === 0) {
+    if (enemy.chopReady % (enemy.phase2 ? KETHTAR_PHASE2_MOVES_BEFORE_TIRED : KETHTAR_MOVES_BEFORE_TIRED) === 0) {
       enemy.bossMode = 'tired'; enemy.bossModeAt = time;
       this.floating(enemy.x, groundAt(enemy.x) - 110, 'Kirvis įstrigo!', '#cfe3a8');
     } else {
-      enemy.bossMode = 'idle'; enemy.attackAt = time + 650;
+      enemy.bossMode = 'idle'; enemy.attackAt = time + (enemy.phase2 ? (enemy.chopReady % 2 === 1 ? 0 : 500) : 650);
     }
   }
 

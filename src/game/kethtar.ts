@@ -50,6 +50,22 @@ export const KETHTAR_AXE_SPEED = 360;
 export const KETHTAR_AXE_RANGE = 360;
 export const KETHTAR_TEST_ENDLESS_HP = true;
 
+export const KETHTAR_PHASE2_SPEED = 1.25;
+export const KETHTAR_PHASE2_MOVES_BEFORE_TIRED = 4;
+export const KETHTAR_FEINT_CHANCE = 0.45;
+
+const KETHTAR_HOLD_AT: Readonly<Partial<Record<KethtarMove, number>>> = { double: 600, heavy: 900 };
+
+export const kethtarFeint = (move: KethtarMove, roll: number): number =>
+  KETHTAR_HOLD_AT[move] !== undefined && roll < KETHTAR_FEINT_CHANCE ? 350 + Math.round((roll / KETHTAR_FEINT_CHANCE) * 400) : 0;
+
+export const kethtarHold = (move: KethtarMove, elapsedMs: number, feintMs: number): { at: number; wait: number } => {
+  const holdAt = KETHTAR_HOLD_AT[move];
+  if (holdAt === undefined || feintMs <= 0) return { at: elapsedMs, wait: 0 };
+  if (elapsedMs < holdAt) return { at: elapsedMs, wait: feintMs };
+  return elapsedMs < holdAt + feintMs ? { at: holdAt, wait: holdAt + feintMs - elapsedMs } : { at: elapsedMs - feintMs, wait: 0 };
+};
+
 export const kethtarMoveAt = (step: number): KethtarMove => KETHTAR_ORDER[step % KETHTAR_ORDER.length] ?? 'double';
 
 export const kethtarFrame = (move: KethtarMove, elapsedMs: number): number | null =>
