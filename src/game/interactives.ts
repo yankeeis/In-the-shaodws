@@ -22,7 +22,7 @@ export interface InteractSpriteDef {
 export const INTERACT_SPRITES: Readonly<Record<string, InteractSpriteDef>> = {
   namas: { before: null, after: null, height: 0 },
   'žibintas': { before: 'lantern-branch', after: null, height: 64 },
-  kristalas: { before: 'crystal-cluster', after: null, height: 46 },
+  kristalas: { before: 'crystal-cluster', after: null, height: 56 },
   keltuvas: { before: 'mine-lift', after: 'mine-lift', height: 96 },
   sklende: { before: 'sluice-closed', after: 'sluice-open', height: 72 },
   tiltas: { before: 'bridge-broken', after: 'bridge-fixed', height: 54 },
@@ -53,7 +53,7 @@ export const WORLD_PROPS: readonly (readonly [InteractiveSprite, number, number]
  *  and the mine lift clearly taller. Width always follows the PNG ratio. */
 export const PROP_HEIGHTS: Readonly<Record<InteractiveSprite, number>> = {
   'sluice-closed': 72, 'sluice-open': 72, 'mine-lift': 96, 'bridge-broken': 54,
-  'bridge-fixed': 54, 'crystal-cluster': 46, 'ore-rock': 44, 'sap-tree': 50,
+  'bridge-fixed': 54, 'crystal-cluster': 56, 'ore-rock': 44, 'sap-tree': 50,
   'lantern-branch': 64, house: 132, crate: 30, chest: 32, 'travel-tablet': 68,
   'name-tablet': 48,
   'torch-unlit': 68, 'torch-lit': 68, bell: 78, 'bell-clapper': 36,
