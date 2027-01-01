@@ -5608,7 +5608,7 @@ export class StepAScene extends Phaser.Scene {
       entry.node.setPosition(x - this.camX, this.groundScreenY + groundAt(x));
       entry.node.setVisible(!bossSpan && Math.abs(x - this.heroX) < width);
     }
-    const forest = !bossSpan && (zoneAt(this.heroX).id === 'shoketh' || zoneAt(this.heroX).id === 'orutar');
+    const forest = !arenaGate && (zoneAt(this.heroX).id === 'shoketh' || zoneAt(this.heroX).id === 'orutar');
     this.grass?.update({ active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY, heroX: this.heroX, groundAt });
     this.atmosphere?.update({
       active: forest, time: this.time.now, camX: this.camX, width, groundY: this.groundScreenY,
