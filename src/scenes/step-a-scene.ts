@@ -443,6 +443,7 @@ export class StepAScene extends Phaser.Scene {
   preload(): void {
     trackSceneLoading(this);
     loadHero(this);
+    ShadowWisps.preload(this);
     for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       if (this.textures.exists(key)) continue;
       const sheet = sheetByKey(key);

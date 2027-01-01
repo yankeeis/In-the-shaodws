@@ -15,41 +15,33 @@ interface Wisp {
   readonly size: number;
 }
 
-const TEXTURE = 'shadow-wisp';
-const SIZE = 24;
-const COUNT = 14;
+const TEXTURE = 'shadow-soul';
+const COUNT = 3;
+const FRAMES = 8;
+const FRAME_MS = 80;
 const DEPTH = 10.6;
 
 export class ShadowWisps {
   private wisps: Wisp[] = [];
 
-  constructor(private readonly scene: Phaser.Scene) {
-    if (scene.textures.exists(TEXTURE)) return;
-    const texture = scene.textures.createCanvas(TEXTURE, SIZE, SIZE);
-    if (!texture) return;
-    const { context } = texture;
-    const gradient = context.createRadialGradient(SIZE / 2, SIZE / 2, 0, SIZE / 2, SIZE / 2, SIZE / 2);
-    gradient.addColorStop(0, 'rgba(4,2,10,1)');
-    gradient.addColorStop(0.45, 'rgba(16,8,32,0.95)');
-    gradient.addColorStop(0.72, 'rgba(126,72,196,0.6)');
-    gradient.addColorStop(1, 'rgba(126,72,196,0)');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, SIZE, SIZE);
-    texture.refresh();
+  constructor(private readonly scene: Phaser.Scene) {}
+
+  static preload(scene: Phaser.Scene): void {
+    if (!scene.textures.exists(TEXTURE)) scene.load.spritesheet(TEXTURE, 'assets/fx/shadow-soul.png', { frameWidth: 64, frameHeight: 56 });
   }
 
   burst(from: WispPoint, time: number): void {
     for (let index = 0; index < COUNT; index += 1) {
       const angle = (index / COUNT) * Math.PI * 2 + Math.random() * 0.6;
-      const reach = 24 + Math.random() * 34;
+      const reach = 44 + Math.random() * 36;
       this.wisps.push({
-        image: this.scene.add.image(-100, -100, TEXTURE).setDepth(DEPTH).setScrollFactor(0),
+        image: this.scene.add.image(-100, -100, TEXTURE, 0).setOrigin(0.82, 0.52).setVisible(false).setDepth(DEPTH).setScrollFactor(0),
         from,
         burstX: Math.cos(angle) * reach,
         burstY: Math.sin(angle) * reach * 0.7 - 22,
-        startAt: time + index * 18,
-        duration: 620 + Math.random() * 260,
-        size: 0.55 + Math.random() * 0.7,
+        startAt: time + index * 110,
+        duration: 820 + Math.random() * 220,
+        size: 0.75 + Math.random() * 0.3,
       });
     }
   }
@@ -67,14 +59,20 @@ export class ShadowWisps {
       const midY = startY + wisp.burstY;
       const rest = 1 - progress;
       const pull = progress * progress;
+      const x = rest * rest * startX + 2 * rest * progress * midX + pull * target.x;
+      const y = rest * rest * startY + 2 * rest * progress * midY + pull * target.y;
+      const angle = Math.atan2(
+        rest * (midY - startY) + progress * (target.y - midY),
+        rest * (midX - startX) + progress * (target.x - midX),
+      );
       wisp.image
         .setVisible(time >= wisp.startAt)
-        .setPosition(
-          rest * rest * startX + 2 * rest * progress * midX + pull * target.x,
-          rest * rest * startY + 2 * rest * progress * midY + pull * target.y,
-        )
-        .setScale(wisp.size * (1 - pull * 0.6))
-        .setAlpha(1 - pull * pull * 0.5);
+        .setFrame(Math.floor(Math.max(0, time - wisp.startAt) / FRAME_MS) % FRAMES)
+        .setPosition(x, y)
+        .setRotation(angle)
+        .setFlipY(Math.cos(angle) < 0)
+        .setScale(wisp.size * (1 - pull * 0.5))
+        .setAlpha(1 - pull * pull * 0.4);
       return true;
     });
   }
