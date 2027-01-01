@@ -110,6 +110,13 @@ import type { BowState } from '../game/bow';
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 19500;
+const FAR_OFFSETS: Readonly<Record<string, number>> = { 'orutar-far': 320, 'nashum-far': 233, 'veinash-far': 320 };
+const farScroll = (key: string, camX: number, factor: number): number => {
+  const offset = FAR_OFFSETS[key];
+  if (offset === undefined) return camX * factor;
+  const start = LOCATIONS.find((location) => key.startsWith(zoneAt(location.fromX).id))?.fromX ?? 0;
+  return offset + (camX - start) * factor;
+};
 const ZONE_KINDS = ['dulilk','shozi','dulzi','umzi','orudul','dultar','dulzigra','gradul','umilk','nashzi','nashilk','umketh','nashoru','umtar','umgra','nashvei','shotar','tarnash','veizi','shonash','veigra','nashgra','oruzi','umrenzi','renilk','saltar','tarren','veitar'] as const;
 const ZONE_BOSSES = new Set(['dulzigra','gradul','umgra','nashvei','oruzi','tarren','veitar']);
 const VEIKAI_HOUSES = [['a', 15504], ['b', 15715], ['c', 15952], ['a', 16166], ['b', 16377], ['a', 16588]] as const;
@@ -511,6 +518,9 @@ export class StepAScene extends Phaser.Scene {
     }
     loadSkillFx(this);
     for (const name of INTERACTIVE_SPRITES) { const key = interactiveKey(name); if (!this.textures.exists(key)) this.load.image(key, interactiveFile(name)); }
+    for (const [key, file] of [['orutar-far', 'far.webp'], ['orutar-mid', 'mid.png'], ['orutar-front', 'front.png'], ['shoketh-far', 'far.webp'], ['shoketh-mid', 'mid.png'], ['shoketh-front', 'front.png'], ['nashum-far', 'far.webp'], ['nashum-mid', 'mid.png'], ['nashum-front', 'front.png'], ['veinash-far', 'far.webp'], ['veinash-mid', 'mid.png'], ['veinash-front', 'front.png']] as const) {
+      if (!this.textures.exists(key)) this.load.image(key, `assets/bg-${key.slice(0, key.indexOf('-'))}/${file}`);
+    }
     if (!this.textures.exists('orutar-sky')) this.load.image('orutar-sky', 'assets/orutar-sky-faded.webp');
     for (const name of ['back', 'middle', 'near']) if (!this.textures.exists(`renum-${name}`)) this.load.image(`renum-${name}`, `assets/renum/${name}.png`);
     for (const name of ['house-a', 'house-b', 'house-c', 'street-lamp', 'wagon', 'crate-stack', 'barrel', 'brother-house-abandoned', 'brother-house-shade', 'brother-house-home']) if (!this.textures.exists(`veikai-${name}`)) this.load.image(`veikai-${name}`, `assets/town/PNG/environment/props-sliced/${name}.png`);
@@ -522,7 +532,7 @@ export class StepAScene extends Phaser.Scene {
     this.load.spritesheet('umbrakh-flame', 'assets/stage1/umbrakh_flame.webp', { frameWidth: 72, frameHeight: 59 });
     for (const sheet of MORVENA_SHEETS) this.load.spritesheet(`morvena-${sheet}`, `assets/stage1/morvena_${sheet}.png`, { frameWidth: 192, frameHeight: 208 });
     this.load.image('morvena-needle', 'assets/stage1/morvena_needle.png');
-    for (const key of ['bg-sunset-forest-layer1', 'bg-sunset-forest-layer3', 'bg-sunset-forest-layer4', 'bg-sunset-forest-layer5', 'bg-sunset-forest-layer6', 'bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'dark-forest-main', 'dark-forest-trees-3', 'dark-forest-trees-1', 'bg-cemetery-background', 'bg-cemetery-mountains', 'bg-cemetery-graveyard', 'town-background', 'town-middleground']) {
+    for (const key of ['bg-cave-back', 'bg-cave-mid', 'bg-cave-front', 'town-background', 'town-middleground']) {
       if (!this.textures.exists(key)) this.load.image(key, encodeURI(imageByKey(key).file));
     }
   }
@@ -702,19 +712,21 @@ export class StepAScene extends Phaser.Scene {
     this.skyBackdrop = this.add.image(0, 0, 'orutar-sky').setOrigin(0, 0).setDepth(0.5).setAlpha(0.38).setTint(0xc9a37a).setScrollFactor(0);
     this.skyDecor = this.add.graphics().setDepth(0.6).setScrollFactor(0);
     const layerDefs = [
-      { key: 'bg-sunset-forest-layer3', factor: 0.12, alpha: 0.55, zone: 'shoketh', sourceHeight: 180, fade: true },
-      { key: 'bg-sunset-forest-layer4', factor: 0.3, alpha: 0.75, zone: 'shoketh', sourceHeight: 180, fade: true },
-      { key: 'bg-sunset-forest-layer5', factor: 0.52, alpha: 0.9, zone: 'shoketh', sourceHeight: 180, fade: true },
-      { key: 'bg-sunset-forest-layer6', factor: 0.78, alpha: 1, zone: 'shoketh', sourceHeight: 180, fade: true },
+      { key: 'shoketh-far', factor: 0.08, alpha: 1, zone: 'shoketh', sourceHeight: 250, fade: false },
+      { key: 'shoketh-mid', factor: 0.4, alpha: 0.9, zone: 'shoketh', sourceHeight: 250, fade: false },
+      { key: 'shoketh-front', factor: 0.72, alpha: 1, zone: 'shoketh', sourceHeight: 250, fade: false },
+      { key: 'orutar-far', factor: 0.06, alpha: 1, zone: 'orutar', sourceHeight: 250, fade: false },
+      { key: 'orutar-mid', factor: 0.35, alpha: 0.9, zone: 'orutar', sourceHeight: 250, fade: false },
+      { key: 'orutar-front', factor: 0.7, alpha: 1, zone: 'orutar', sourceHeight: 250, fade: false },
       { key: 'bg-cave-back', factor: 0.1, alpha: 0.95, zone: 'umdul', sourceHeight: 250, fade: false },
       { key: 'bg-cave-mid', factor: 0.4, alpha: 1, zone: 'umdul', sourceHeight: 250, fade: false },
       { key: 'bg-cave-front', factor: 0.68, alpha: 1, zone: 'umdul', sourceHeight: 250, fade: false },
-      { key: 'dark-forest-main', factor: 0.1, alpha: 0.9, zone: 'nashum', sourceHeight: 576, fade: false },
-      { key: 'dark-forest-trees-3', factor: 0.42, alpha: 0.95, zone: 'nashum', sourceHeight: 288, fade: true },
-      { key: 'dark-forest-trees-1', factor: 0.74, alpha: 1, zone: 'nashum', sourceHeight: 288, fade: true },
-      { key: 'bg-cemetery-background', factor: 0.1, alpha: 0.95, zone: 'veinash', sourceHeight: 224, fade: false },
-      { key: 'bg-cemetery-mountains', factor: 0.36, alpha: 0.9, zone: 'veinash', sourceHeight: 179, fade: true },
-      { key: 'bg-cemetery-graveyard', factor: 0.72, alpha: 1, zone: 'veinash', sourceHeight: 123, fade: true },
+      { key: 'nashum-far', factor: 0.02, alpha: 1, zone: 'nashum', sourceHeight: 250, fade: false },
+      { key: 'nashum-mid', factor: 0.4, alpha: 1, zone: 'nashum', sourceHeight: 250, fade: false },
+      { key: 'nashum-front', factor: 0.72, alpha: 1, zone: 'nashum', sourceHeight: 250, fade: false },
+      { key: 'veinash-far', factor: 0.05, alpha: 1, zone: 'veinash', sourceHeight: 250, fade: false },
+      { key: 'veinash-mid', factor: 0.38, alpha: 0.95, zone: 'veinash', sourceHeight: 250, fade: false },
+      { key: 'veinash-front', factor: 0.72, alpha: 1, zone: 'veinash', sourceHeight: 250, fade: false },
       { key: 'town-background', factor: 0.06, alpha: 1, zone: 'veikai', sourceHeight: 288, fade: false },
       { key: 'town-middleground', factor: 0.24, alpha: 1, zone: 'veikai', sourceHeight: 288, fade: false },
       { key: 'renum-back', factor: 0.06, alpha: 1, zone: 'renum', sourceHeight: 240, fade: false },
@@ -5681,17 +5693,7 @@ export class StepAScene extends Phaser.Scene {
             gfx.fillRect(Math.round(x + 14 + rib * 30 + Math.sin(part / 9 * Math.PI) * 12), Math.round(y - 14 - height * (part + 1) / 10), 8, Math.ceil(height / 10) + 1);
           }
         }
-      } else if (zone === 'veinash') {
-        gfx.fillStyle(0x241820, 0.94);
-        gfx.fillRect(x + 36, y - 132, 26, 132);
-        gfx.fillRect(x + 150, y - 104, 24, 104);
-        gfx.fillRect(x + 28, y - 146, 154, 18);
-        gfx.fillStyle(0x120c10, 0.9);
-        gfx.fillRect(x + 82, y - 82, 42, 82);
-        gfx.fillStyle(0xf2bf4c, 0.85);
-        gfx.fillCircle(x + 214, y - 72, 5);
-        gfx.lineStyle(4, 0x17100c, 0.95);
-        gfx.lineBetween(x + 214, y, x + 214, y - 68);
+
       }
     }
   }
@@ -5728,7 +5730,7 @@ export class StepAScene extends Phaser.Scene {
         .setColor(status.open ? '#9be89b' : '#F2BF4C')
         .setPosition(location.fromX - this.camX - 10, this.groundScreenY + groundAt(location.fromX - 1) - 128);
     }
-    for (const layer of this.layers) layer.sprite.tilePositionX = this.camX * layer.factor;
+    for (const layer of this.layers) layer.sprite.tilePositionX = farScroll(layer.sprite.texture.key, this.camX, layer.factor);
     this.skyBackdrop?.setX(this.scale.width - Math.min(118, this.scale.width * 0.3) - 6 - (this.camX * 0.015) % 24);
     this.skyDecor?.setX(-(this.camX * 0.08) % 60);
     const zone = zoneAt(this.heroX);
@@ -5741,12 +5743,12 @@ export class StepAScene extends Phaser.Scene {
       this.zoneId = zone.id;
       this.appliedLocationId = zone.location.id;
       for (const layer of this.layers) {
-        const active = layer.zone === zone.id || (zone.id === 'orutar' && layer.zone === 'shoketh');
+        const active = layer.zone === zone.id;
         layer.sprite.setAlpha(active ? layer.baseAlpha : 0);
         if (active) layer.sprite.setTint(zone.tint);
       }
-      this.caveRoof?.setVisible(zone.id === 'umdul');
-      this.skyBackdrop?.setAlpha(zone.id === 'orutar' || zone.id === 'shoketh' ? 0.38 : 0).setTint(zone.tint);
+      this.caveRoof?.setFillStyle(zone.id === 'orutar' ? 0x503251 : zone.id === 'shoketh' ? 0x1c232b : zone.id === 'nashum' ? 0x21241c : zone.id === 'veinash' ? 0x1e0712 : 0x080b1c).setVisible(['orutar', 'shoketh', 'umdul', 'nashum', 'veinash'].includes(zone.id));
+      this.skyBackdrop?.setAlpha(0);
       this.horizonHaze?.setAlpha(zone.hazeAlpha);
     }
     const gfx = this.worldGfx;

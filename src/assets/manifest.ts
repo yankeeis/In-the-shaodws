@@ -148,7 +148,7 @@ export const images: readonly ImageDef[] = [
   { key: 'bg-sunset-forest-layer4', pack: 'bg-sunset-forest', file: 'assets/bg-sunset-forest/bg_Layer4_forest.png', width: 320, height: 180, placeholder: false },
   { key: 'bg-sunset-forest-layer5', pack: 'bg-sunset-forest', file: 'assets/bg-sunset-forest/bg_layer5_forest.png', width: 320, height: 180, placeholder: false },
   { key: 'bg-sunset-forest-layer6', pack: 'bg-sunset-forest', file: 'assets/bg-sunset-forest/bg_Layer6_forest.png', width: 320, height: 180, placeholder: false },
-  { key: 'bg-cave-back', pack: 'bg-cave', file: 'assets/bg-cave/blue_L1.png', width: 640, height: 250, placeholder: false },
+  { key: 'bg-cave-back', pack: 'bg-cave', file: 'assets/bg-cave/mine_far.png', width: 640, height: 250, placeholder: false },
   { key: 'bg-cave-mid', pack: 'bg-cave', file: 'assets/bg-cave/mine_mid.png', width: 640, height: 250, placeholder: false },
   { key: 'bg-cave-front', pack: 'bg-cave', file: 'assets/bg-cave/mine_front.png', width: 640, height: 250, placeholder: false },
   { key: 'bg-cave-ground', pack: 'bg-cave', file: 'assets/bg-cave/blue_L4.png', width: 640, height: 250, placeholder: false },

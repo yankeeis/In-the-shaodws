@@ -21,7 +21,7 @@ const GLOW = 'atmo-glow';
 const MIST = 'atmo-mist';
 const DOT = 'atmo-dot';
 const HAZE = 'atmo-haze';
-const HAZE_LAYERS = [{ depth: 1.1, alpha: 0.58 }, { depth: 1.3, alpha: 0.44 }, { depth: 1.5, alpha: 0.24 }] as const;
+const HAZE_LAYERS = [{ depth: 1.1, alpha: 0.2 }, { depth: 1.3, alpha: 0.14 }, { depth: 1.5, alpha: 0.06 }] as const;
 const BEAM_COUNT = 5;
 const BEAM_SPACING = 190;
 const BEAM_PARALLAX = 0.55;
@@ -100,14 +100,14 @@ export class Atmosphere {
     const { active, time, camX, width, groundY } = frame;
     this.haze.forEach((image) => image.setVisible(active).setPosition(0, groundY + 6).setDisplaySize(width, groundY * 0.78));
     this.sun.setVisible(active).setPosition(width * 0.78 - wrap(camX * 0.015, 24), groundY * 0.36)
-      .setDisplaySize(width * 1.25, width * 1.25).setAlpha(0.42 + 0.04 * Math.sin(time / 2600));
+      .setDisplaySize(width * 1.25, width * 1.25).setAlpha(0.18 + 0.03 * Math.sin(time / 2600));
     const span = BEAM_COUNT * BEAM_SPACING;
     this.beams.forEach((image, index) => {
       const x = wrap(index * BEAM_SPACING + (index % 2) * 47 - camX * BEAM_PARALLAX, span) - 120;
       image.setVisible(active && x < width + 130)
         .setPosition(x, groundY + 10).setOrigin(0.4, 1)
         .setDisplaySize(150 + (index % 3) * 36, Math.max(320, groundY - 60))
-        .setAlpha(0.15 + 0.07 * Math.sin(time / 1900 + index * 1.7));
+        .setAlpha(0.08 + 0.04 * Math.sin(time / 1900 + index * 1.7));
     });
     this.mist.forEach((image, index) => {
       const x = wrap(index * 260 + time * 0.006 * (1 + index * 0.4) - camX * 0.8, width + 420) - 210;
