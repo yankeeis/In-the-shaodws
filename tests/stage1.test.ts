@@ -6,7 +6,7 @@ import { DIALOGUES, NPCS } from '../src/data/dialogues';
 describe('stage1', () => {
   it('intro 5 exact, language 11, quests 1-8 and npcs', () => {
     expect(INTRO_TEXTS).toHaveLength(5);
-    expect(INTRO_TEXTS[4]).toContain('neturėjo ką atsakyti');
+    expect(INTRO_TEXTS[4]).toContain('neturi ką atsakyti');
     expect(Object.keys(LANGUAGE)).toHaveLength(11);
     expect(QUESTS.filter((q) => !q.subStep && q.target !== '').slice(0, 8).map((q) => q.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(QUESTS.map((q) => q.title)).toContain('Pirmas plienas');

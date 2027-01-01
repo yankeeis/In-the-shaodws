@@ -1,9 +1,9 @@
 export const INTRO_TEXTS = [
-  'Orutar mieste niekas nebijojo tamsos. Lempa žinojo visų vardus.',
-  'Vieną naktį ji užgeso.',
-  'Pirmiausia dingo vardai. Paskui žmonės.',
-  'Praėjo metai. Keliu ateina kažkas su gobtuvu.',
-  'Vartų sargas paklausė jo vardo. Jis neturėjo ką atsakyti.',
+  'Orutar naktimis niekas nebijojo tamsos. Miestą saugojo Lempa.',
+  'Vieną naktį kažkas ją užpūtė.',
+  'Žmonės neteko šešėlių. Paskui dingo ir patys.',
+  'Praėjo metai. Tu atsibundi kelyje ir neprisimeni, kas esi.',
+  'Prie vartų dega vienas fakelas. Sargas klausia, kas tu, o tu neturi ką atsakyti.',
 ] as const;
 
 export type IntroMood = 'lamp-lit' | 'lamp-dies' | 'names-fade' | 'hero-walks' | 'gate';
