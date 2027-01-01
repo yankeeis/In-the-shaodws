@@ -4585,7 +4585,7 @@ export class StepAScene extends Phaser.Scene {
       const dist = Math.abs(enemy.x - from.x);
       this.fx.fly(charged ? 'arrow-gold' : 'arrow', from, () => this.bodyOf(enemy), {
         durationMs: Math.max(110, dist * 1.1), arc: Math.min(16, dist * 0.05),
-        trail: charged ? [0xf2bf4c, 0xfff3c8] : undefined, trailEveryMs: 18,
+        ...(charged ? { trail: [0xf2bf4c, 0xfff3c8], trailEveryMs: 18 } : {}),
       }, (at) => {
         if (!enemy.alive) return;
         this.fx.play('spark', at.x, at.y, { tint: charged || crit ? 0xf2bf4c : 0xd8ffe2 });
