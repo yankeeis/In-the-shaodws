@@ -3186,7 +3186,7 @@ export class StepAScene extends Phaser.Scene {
     }
     if (this.veitarStep === 'found') this.clearGateMobs();
     const taroth = this.npcs.find((npc) => npc.name === 'Taroth');
-    if (taroth) taroth.x = this.veitarStep === 'truth' ? 760 : 300;
+    if (taroth) taroth.x = this.veitarStep === 'truth' ? 830 : 300;
   }
 
   private talkToVeitar(): void {
