@@ -95,7 +95,6 @@ import type { AnimMachine, HeroAnimState } from '../game/animation-state';
 import { SHIELD_ICON, TALK_ICON } from '../ui/action-icons';
 import { BOW_PRICE, bowRaw, buyBow, parseBow } from '../game/bow';
 import type { BowState } from '../game/bow';
-const BOW_SWING_ANIMS = ['archer-attack', 'archer-atk2', 'archer-atk3'] as const;
 
 const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
@@ -134,6 +133,7 @@ const HOVER_OFFSET = -34;
 const HOVERING_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['oruilk', 'shozi', 'umzi', 'nashilk', 'veizi']);
 
 const BOW_DRAW_MS = 250;
+const BOW_SHOT_LOCK_MS = 480;
 const HOLD_TIPS = {
   archer: 'Palaikyk puolimo mygtuką – iššausi stiprią strėlę',
   assassin: 'Palaikyk puolimo mygtuką – dingsi ir kirsi priešui iš už nugaros',
@@ -4228,10 +4228,10 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private swing(drawnMs = 0, combo = 0): void {
-    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + 375 - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
+    requestAnim(this.animMachine, { state: 'attack', until: this.time.now + (this.heroKind === 'archer' ? BOW_SHOT_LOCK_MS : 375) - Math.min(BOW_DRAW_MS, drawnMs) * 0.5 }, this.time.now);
     if (this.heroKind === 'archer' && drawnMs >= BOW_DRAW_MS) this.releaseBow();
     else if (this.heroKind === 'assassin') this.heroSprite.play({ key: COMBO_SWING_ANIMS[combo] ?? 'assassin-attack', startFrame: 0 }, false);
-    else this.heroSprite.play({ key: this.heroKind === 'archer' ? BOW_SWING_ANIMS[combo] ?? 'archer-attack' : `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
+    else this.heroSprite.play({ key: `${this.heroKind}-attack`, startFrame: Math.min(3, Math.floor(drawnMs / 62.5)) }, false);
     this.heroSprite.setFlipX(this.facing < 0);
     if (this.heroKind === 'assassin') this.heroLunge(6);
   }
@@ -4568,7 +4568,7 @@ export class StepAScene extends Phaser.Scene {
     const charged = heldMs >= ARCHER_CHARGE_MS;
     this.time.delayedCall(Math.max(0, BOW_DRAW_MS - heldMs), () => {
       if (this.heroDown || !this.isFoe(enemy, this.attackRange())) return;
-      const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 33 };
+      const from = { x: this.heroX + 30 * this.facing, y: this.heroY - 62 };
       const dist = Math.abs(enemy.x - from.x);
       this.fx.fly(charged ? 'arrow-gold' : 'arrow', from, () => this.bodyOf(enemy), {
         durationMs: Math.max(110, dist * 1.1), arc: Math.min(16, dist * 0.05),

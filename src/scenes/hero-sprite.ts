@@ -56,7 +56,7 @@ const PAINTED: readonly PaintedSheet[] = [
   cast('shadow-dash'),
   cast('dagger-fan'),
   cast('death-dance'),
-  ...['idle', 'run', 'attack', 'roll', 'jump', 'charge', 'atk2', 'atk3', 'parry', 'fin'].map(bow),
+  ...['idle', 'run', 'attack', 'roll', 'jump', 'charge', 'parry', 'fin'].map(bow),
   bowCast('piercing-arrow'),
   bowCast('arrow-rain'),
   bowCast('explosive-arrow'),
@@ -64,6 +64,7 @@ const PAINTED: readonly PaintedSheet[] = [
 
 export const isPaintedKey = (key: string): boolean => PAINTED.some((sheet) => sheet.key === key);
 
+const BOW_SHOT_FRAME_MS = [50, 50, 70, 80, 60, 80, 50, 40] as const;
 let darkEffects = false;
 let shadowBody = false;
 
@@ -131,7 +132,6 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     { key: 'assassin-attack', sheet: 'assassin-attack', frames: 6, frameRate: 16, repeat: 0 },
     { key: 'archer-idle', sheet: 'archer-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'archer-run', sheet: 'archer-run', frames: 6, frameRate: 12, repeat: -1 },
-    { key: 'archer-attack', sheet: 'archer-attack', frames: 6, frameRate: 16, repeat: 0 },
     { key: 'mage-idle', sheet: 'mage-idle', frames: 6, frameRate: 6, repeat: -1 },
     { key: 'mage-run', sheet: 'mage-run', frames: 6, frameRate: 12, repeat: -1 },
     { key: 'mage-attack', sheet: 'mage-attack', frames: 6, frameRate: 16, repeat: 0 },
@@ -151,13 +151,12 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
       });
     }
   }
+  if (!scene.anims.exists('archer-attack')) scene.anims.create({ key: 'archer-attack', frames: BOW_SHOT_FRAME_MS.map((duration, frame) => ({ key: 'archer-attack', frame, duration })), frameRate: 1000, repeat: 0 });
   const held: readonly { key: string; sheet: string; frames: number[]; frameRate: number; repeat: number }[] = [
     { key: 'archer-draw', sheet: 'archer-charge', frames: [0, 1], frameRate: 10, repeat: 0 },
     { key: 'archer-hold', sheet: 'archer-charge', frames: [1, 2], frameRate: 9, repeat: -1 },
     { key: 'archer-ready', sheet: 'archer-charge', frames: [3, 4], frameRate: 9, repeat: -1 },
     { key: 'archer-release', sheet: 'archer-charge', frames: [5, 6], frameRate: 10, repeat: 0 },
-    { key: 'archer-atk2', sheet: 'archer-atk2', frames: [0, 1, 2, 3, 4, 5], frameRate: 16, repeat: 0 },
-    { key: 'archer-atk3', sheet: 'archer-atk3', frames: [0, 1, 2, 3, 4, 5], frameRate: 16, repeat: 0 },
     { key: 'mage-draw', sheet: 'mage-attack', frames: [0, 1, 2], frameRate: 10, repeat: 0 },
     { key: 'mage-ready', sheet: 'mage-attack', frames: [3, 4, 5], frameRate: 10, repeat: -1 },
     { key: 'assassin-draw', sheet: 'assassin-charge', frames: [0, 1], frameRate: 8, repeat: 0 },
