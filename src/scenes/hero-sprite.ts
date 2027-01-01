@@ -26,7 +26,7 @@ const STRIPS: readonly (readonly [string, string])[] = [
   ['mage-attack', 'mage_attack.png'],
 ];
 
-interface PaintedSheet {
+interface PaintedSheet { readonly keep?: string;
   readonly key: string;
   readonly light: string;
   readonly dark: string;
@@ -36,9 +36,9 @@ interface PaintedSheet {
 
 const samurai = (key: string, file: string): PaintedSheet =>
   ({ key, light: `assets/heroes/${file}.png`, dark: `assets/heroes/${file}_dark.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
-const bow = (name: string): PaintedSheet => ({ key: `archer-${name}`, light: `assets/heroes/bow_${name}.png`, dark: `assets/heroes/bow_${name}.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
+const bow = (name: string): PaintedSheet => ({ key: `archer-${name}`, light: `assets/heroes/bow_${name}.png`, dark: `assets/heroes/bow_${name}.png`, keep: `assets/heroes/bow_${name}_keep.png`, frameWidth: ASSASSIN_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
 const bowCast = (kind: 'piercing-arrow' | 'arrow-rain' | 'explosive-arrow'): PaintedSheet =>
-  ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
+  ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}.png`, keep: `assets/skills/${kind}_keep.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: ASSASSIN_FRAME_H });
 const cast = (kind: 'shadow-dash' | 'dagger-fan' | 'death-dance'): PaintedSheet =>
   ({ key: `skill-${kind}`, light: `assets/skills/${kind}.png`, dark: `assets/skills/${kind}_dark.png`, frameWidth: SKILL_SPRITE_FRAME_W, frameHeight: SKILL_SPRITE_FRAME_H });
 
@@ -103,7 +103,11 @@ export const paintHero = (scene: Phaser.Scene, dark: boolean = darkEffects, shad
     }
     found.context.clearRect(0, 0, source.width, source.height);
     found.context.drawImage(source, 0, 0);
-    if (shadow) shade(found.context, source.width, source.height);
+    if (shadow) {
+      shade(found.context, source.width, source.height);
+      const keepKey = `${sheet.key}~keep`;
+      if (sheet.keep && scene.textures.exists(keepKey)) found.context.drawImage(scene.textures.get(keepKey).getSourceImage() as HTMLImageElement, 0, 0);
+    }
     found.refresh();
   }
 };
@@ -112,6 +116,7 @@ export const loadHero = (scene: Phaser.Scene): void => {
   for (const sheet of PAINTED) {
     if (!scene.textures.exists(`${sheet.key}~light`)) scene.load.image(`${sheet.key}~light`, sheet.light);
     if (!scene.textures.exists(`${sheet.key}~dark`)) scene.load.image(`${sheet.key}~dark`, sheet.dark);
+    if (sheet.keep && !scene.textures.exists(`${sheet.key}~keep`)) scene.load.image(`${sheet.key}~keep`, sheet.keep);
   }
   for (const [key, file] of STRIPS) {
     if (!scene.textures.exists(key)) scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: HERO_FRAME_W, frameHeight: HERO_FRAME_H });
