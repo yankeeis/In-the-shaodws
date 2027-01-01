@@ -5,6 +5,10 @@ export const HERO_FRAME_W = 112;
 export const HERO_FRAME_H = 72;
 export const HERO_ORIGIN_X = 48 / 112;
 export const HERO_ORIGIN_Y = 66 / 72;
+export const ASSASSIN_FRAME_W = 160;
+export const ASSASSIN_FRAME_H = 104;
+export const heroOrigin = (kind: HeroKind): readonly [number, number] =>
+  kind === 'assassin' ? [0.5, 96 / ASSASSIN_FRAME_H] : [HERO_ORIGIN_X, HERO_ORIGIN_Y];
 export const HERO_KEY = 'assassin-idle';
 export const HERO_SCALE = 2;
 export const HERO_TINT = 0xffffff;
@@ -15,12 +19,16 @@ export const CLASS_TINT: Readonly<Record<'assassin' | 'mage' | 'archer', number>
 };
 
 const STRIPS: readonly (readonly [string, string])[] = [
-  ['assassin-idle', 'assassin_idle.png'],
-  ['assassin-run', 'assassin_run.png'],
-  ['assassin-attack', 'assassin_attack.png'],
-  ['assassin-roll', 'assassin_roll.png'],
-  ['assassin-jump', 'assassin_jump.png'],
-  ['assassin-charge', 'assassin_charge.png'],
+  ['assassin-idle', 'assassin_tall_idle.png'],
+  ['assassin-run', 'assassin_tall_run.png'],
+  ['assassin-attack', 'assassin_tall_attack.png'],
+  ['assassin-roll', 'assassin_tall_roll.png'],
+  ['assassin-jump', 'assassin_tall_jump.png'],
+  ['assassin-charge', 'assassin_tall_charge.png'],
+  ['assassin-atk2', 'assassin_tall_atk2.png'],
+  ['assassin-atk3', 'assassin_tall_atk3.png'],
+  ['assassin-parry', 'assassin_tall_parry.png'],
+  ['assassin-fin', 'assassin_tall_fin.png'],
   ['archer-idle', 'archer_idle.png'],
   ['archer-run', 'archer_run.png'],
   ['archer-attack', 'archer_attack.png'],
@@ -34,7 +42,8 @@ const STRIPS: readonly (readonly [string, string])[] = [
 export const loadHero = (scene: Phaser.Scene): void => {
   for (const [key, file] of STRIPS) {
     if (!scene.textures.exists(key)) {
-      scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: HERO_FRAME_W, frameHeight: HERO_FRAME_H });
+      const assassin = key.startsWith('assassin-');
+      scene.load.spritesheet(key, `assets/heroes/${file}`, { frameWidth: assassin ? ASSASSIN_FRAME_W : HERO_FRAME_W, frameHeight: assassin ? ASSASSIN_FRAME_H : HERO_FRAME_H });
     }
   }
 };
@@ -95,7 +104,7 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
 
 export const makeHeroSprite = (scene: Phaser.Scene, x: number, y: number, scale: number = HERO_SCALE, tint: number = HERO_TINT, kind: HeroKind = 'assassin'): Phaser.GameObjects.Sprite => {
   const sprite = scene.add.sprite(x, y, `${kind}-idle`);
-  sprite.setOrigin(HERO_ORIGIN_X, HERO_ORIGIN_Y).setScale(Math.max(1, Math.round(scale))).setTint(tint);
+  sprite.setOrigin(...heroOrigin(kind)).setScale(Math.max(1, Math.round(scale))).setTint(tint);
   sprite.play(`${kind}-idle`);
   return sprite;
 };

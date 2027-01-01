@@ -27,7 +27,7 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 3. Claude puslapis: https://claude.ai/artifact/69mnEXyqX29MTG871R4LEg (pavadinimas „In the Shadows“, viešas, todėl `shared_live: "public"`). Perskaityk `index.html`, įkelk pasikeitusius failus, senus pašalink.
 
 ## Kur sustota (2027-01-01)
-Naujas asasino piešinys (2027-01-01): `assassin_*.png`, pridėti `roll`, `jump`, `charge`; kiti AI piešinių lapai sukarpyti į tuos pačius 112x72 / 136x82 / 170x82 langelius. Seni meniu portretai (`menu/portrait-assassin.webp`) nekeisti.
+Aukštas asasinas pilku apsiaustu (2027-01-01): žaidimas krauna `assassin_tall_*.png` (160x104), meniu – `assassin_idle.png` ir `assassin_run.png` (112x72). Durklo švytėjimas: `src/scenes/dagger-glow.ts`, ašmenų vietos `src/game/dagger-blade.ts` (pakeitus piešinį jas atnaujinti). Senesni herojai yra git istorijoje.
 Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game/brother-quest.ts`, be runų).
 Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.
 Kova iš `docs/kova.md` įdėta (2027-01-01): combo kadrai, dvigubas šuolis, parry (puolimo mygtukas virsta skydu / F), finišavimas; `src/game/combat.ts`. Tarren bangų ir kitų šūvių atmušti negalima. Toliau laukti Mariaus pastabų.

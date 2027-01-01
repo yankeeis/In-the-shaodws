@@ -31,7 +31,7 @@ import { setMood, sfx } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
 import { reducedMotion } from '../game/settings';
 import { Hud } from '../ui/hud';
-import { CLASS_TINT, HERO_KEY, HERO_ORIGIN_Y, HERO_SCALE, loadHero, makeHeroAnims, makeWeaponGraphics, weaponIdleRotation } from './hero-sprite';
+import { CLASS_TINT, HERO_KEY, HERO_SCALE, heroOrigin, loadHero, makeHeroAnims, makeWeaponGraphics, weaponIdleRotation } from './hero-sprite';
 
 
 const FONT = '"Jersey 10", sans-serif';
@@ -523,7 +523,7 @@ export class BossScene extends Phaser.Scene {
     this.heroLight = this.add.image(this.heroX, 0, 'fx-light').setDepth(4).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD);
     this.hero = this.add.container(this.heroX, 0).setDepth(10);
     const shadow = this.add.ellipse(0, 2, 54, 13, 0x000000, 0.42);
-    this.heroSprite = this.add.sprite(0, 0, `${this.player.heroClass}-idle`).setOrigin(0.5, HERO_ORIGIN_Y).setScale(HERO_SCALE).setTint(CLASS_TINT[this.player.heroClass]);
+    this.heroSprite = this.add.sprite(0, 0, `${this.player.heroClass}-idle`).setOrigin(0.5, heroOrigin(this.player.heroClass)[1]).setScale(HERO_SCALE).setTint(CLASS_TINT[this.player.heroClass]);
     this.heroSprite.play(`${this.player.heroClass}-idle`);
     this.slashArc = this.add.graphics();
     this.sword = makeWeaponGraphics(this, this.player.heroClass);
@@ -1594,7 +1594,7 @@ export class BossScene extends Phaser.Scene {
       if (time >= this.afterimageAt) {
         this.afterimageAt = time + 46;
         const ghost = this.add.sprite(this.heroX, this.groundY - this.jumpOffset, this.heroSprite.texture.key)
-          .setOrigin(0.5, HERO_ORIGIN_Y).setScale(HERO_SCALE).setTint(0xff8a7a).setAlpha(0.4).setDepth(9).setFlipX(this.facing < 0);
+          .setOrigin(0.5, heroOrigin(this.player.heroClass)[1]).setScale(HERO_SCALE).setTint(0xff8a7a).setAlpha(0.4).setDepth(9).setFlipX(this.facing < 0);
         this.tweens.add({ targets: ghost, alpha: 0, duration: 260, onComplete: () => ghost.destroy() });
       }
     } else if (direction !== 0) {

@@ -13,7 +13,9 @@ import { ARENA_PLATFORM, ARENA_Y, MOTH_HEART_BONUS, MOTH_HEART_SAVE_SHARE, MORVE
 import { MorvenaFight } from './morvena-fight';
 import { setMood, sfx, toggleMute } from '../audio/sound';
 import { hideLoading, trackSceneLoading } from '../ui/polish';
-import { HERO_ORIGIN_X, HERO_ORIGIN_Y, loadHero, makeHeroAnims } from './hero-sprite';
+import { heroOrigin, loadHero, makeHeroAnims } from './hero-sprite';
+import { DaggerGlow } from './dagger-glow';
+import { bladeGlowColor } from '../game/dagger-glow';
 import type { HeroKind } from './hero-sprite';
 import { CAST_ORIGIN, SkillFxLayer, castAnimKey, fxKey, isCastTexture, loadSkillFx, makeSkillFxAnims } from './skill-fx';
 import type { FxPoint } from './skill-fx';
@@ -296,6 +298,7 @@ export class StepAScene extends Phaser.Scene {
   private heroKind: HeroKind = 'assassin';
   private hero!: Phaser.GameObjects.Container;
   private heroSprite!: Phaser.GameObjects.Sprite;
+  private daggerGlow!: DaggerGlow;
   private fx!: SkillFxLayer;
   private floatLayer!: Phaser.GameObjects.Container;
   private edgeGfx!: Phaser.GameObjects.Graphics;
@@ -420,7 +423,6 @@ export class StepAScene extends Phaser.Scene {
       const sheet = sheetByKey(key);
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
     }
-    for (const [name, frameWidth] of [['atk2', 136], ['atk3', 136], ['parry', 136], ['fin', 170]] as const) if (!this.textures.exists(`assassin-${name}`)) this.load.spritesheet(`assassin-${name}`, `assets/heroes/assassin_${name}.png`, { frameWidth, frameHeight: 82 });
     if (!this.textures.exists('brolis')) this.load.spritesheet('brolis', 'assets/stage1/brolis.png', { frameWidth: 112, frameHeight: 72 });
     for (const name of ['taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
@@ -2281,13 +2283,19 @@ export class StepAScene extends Phaser.Scene {
     this.time.delayedCall(650, () => enemy.node.setVisible(false));
   }
 
+  private daggerColor(): number {
+    const weapon = equippedPiece(this.gear, 'weapon');
+    return bladeGlowColor(weapon ? gearRarity(weapon.tier) : null);
+  }
+
   private buildHero(): void {
     const shadow = this.add.ellipse(0, 2, 36, 9, 0x000000, 0.45);
-    this.heroSprite = this.add.sprite(0, 0, `${this.heroKind}-idle`).setOrigin(HERO_ORIGIN_X, HERO_ORIGIN_Y).setScale(1);
+    this.heroSprite = this.add.sprite(0, 0, `${this.heroKind}-idle`).setOrigin(...heroOrigin(this.heroKind)).setScale(1);
     this.heroSprite.play(`${this.heroKind}-idle`);
     this.pickaxe = this.add.image(13, -30, 'pickaxe').setOrigin(0.5, 0.92).setVisible(false);
     this.hero = this.add.container(0, 0).setDepth(10);
     this.hero.add([shadow, this.heroSprite, this.pickaxe]);
+    this.daggerGlow = new DaggerGlow(this, this.hero, this.heroSprite);
     this.guardOutline = new RareOutline(this, this.hero, this.heroSprite);
     this.guardOutline.setVisible(false);
   }
@@ -4318,7 +4326,9 @@ export class StepAScene extends Phaser.Scene {
         this.time.delayedCall(140, () => {
           if (!this.isFoe(enemy, this.attackRange() + 24)) return;
           const at = this.bodyOf(enemy);
-          this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: step === 2 ? 1 : 0.75 });
+          const glow = this.daggerColor();
+          this.fx.play('slash', at.x, at.y, { facing: this.facing, scale: step === 2 ? 1.25 : 0.75, tint: glow });
+          this.fx.play('spark', at.x, at.y, { tint: glow });
           sfx('hit');
           this.hitstop(step === 2);
           this.damageEnemy(enemy, amount, crit || step === 2);
@@ -5449,9 +5459,10 @@ export class StepAScene extends Phaser.Scene {
     }
     this.hero.setPosition(this.heroX - this.camX, this.groundScreenY + this.heroY);
     const casting = isCastTexture(this.heroSprite.texture.key);
-    this.heroSprite.setOrigin(casting ? CAST_ORIGIN.x : HERO_ORIGIN_X, casting ? CAST_ORIGIN.y : HERO_ORIGIN_Y);
+    this.heroSprite.setOrigin(...(casting ? [CAST_ORIGIN.x, CAST_ORIGIN.y] as const : heroOrigin(this.heroKind)));
     this.heroSprite.setFlipX(this.facing < 0);
     this.hero.setVisible(this.time.now >= this.vanishUntil && !this.shadowFx.transformed);
+    this.daggerGlow.update(this.daggerColor(), this.time.now);
     // Orunash phase 2: screen extinguished, only his red eyes show
     const orunash = this.enemies.find((e) => e.kind === 'orunash');
     const dark = !!(orunash && orunash.phase2 && this.isFoe(orunash) && Math.abs(this.heroX - orunash.x) < 560);
@@ -5530,7 +5541,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.damage = rawDamageFor(this.heroMaxHp() * 0.12, this.heroArmor());
     enemy.gold = lostGold.gold;
     enemy.label?.setText(lostGold.gold > 0 ? `${OWN_SHADOW} · ${lostGold.gold} aukso` : OWN_SHADOW).setColor('#d9b8ff').setY(-74);
-    this.ownShadow = { enemy, double: new HeroDouble(this, enemy.node, enemy.sprite, this.heroKind, [HERO_ORIGIN_X, HERO_ORIGIN_Y]) };
+    this.ownShadow = { enemy, double: new HeroDouble(this, enemy.node, enemy.sprite, this.heroKind, heroOrigin(this.heroKind)) };
   }
 
   private hearOwnShadow(enemy: Enemy): void {
@@ -5933,10 +5944,7 @@ export class StepAScene extends Phaser.Scene {
     this.updateFinisher(this.time.now);
     this.updatePerches();
     this.updateMorvena(time, dt);
-    const wide = this.heroSprite.texture.key.startsWith('assassin-atk2') || this.heroSprite.texture.key === 'assassin-atk3' || this.heroSprite.texture.key === 'assassin-parry' || this.heroSprite.texture.key === 'assassin-fin';
-    const half = this.heroSprite.frame.width / 2;
-    if (wide) this.heroSprite.setOrigin(this.heroSprite.flipX ? (half - 16) / (half * 2) : 0.5, 79 / 82);
-    else this.heroSprite.setOrigin(HERO_ORIGIN_X, HERO_ORIGIN_Y);
+    this.heroSprite.setOrigin(...heroOrigin(this.heroKind));
     const animState = resolveAnim(this.animMachine,
       { moving: move !== 0, grounded: this.grounded, dead: this.animMachine.state === 'death' }, time);
     if (animState === 'jump') {
