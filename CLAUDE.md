@@ -31,4 +31,5 @@ Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game
 Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.
 Kova iš `docs/kova.md` įdėta (2027-01-01): combo kadrai, dvigubas šuolis, parry (puolimo mygtukas virsta skydu / F), finišavimas; `src/game/combat.ts`. Tarren bangų ir kitų šūvių atmušti negalima. Toliau laukti Mariaus pastabų.
 Kethtar perdarytas (`src/game/kethtar.ts`, paveikslai `kethtar_*.png`). Testui įjungta `KETHTAR_TEST_ENDLESS_HP = true`: kovoje gyvybės nesibaigia nei herojui, nei bosui; Mariui pasakius, kad išbandė, išjungti.
+Platformos Shoketh miške (`src/game/platforms.ts`, `platform-1..6.png`, skrynios `-perch-chests`). Mariui patikus, tą patį daryti kitose lokacijose.
 Netikrinta: ar bosai su naujais talentais ir setu ne per lengvi.
