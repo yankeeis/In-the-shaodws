@@ -41,7 +41,7 @@ export const QUESTS: readonly QuestDef[] = [
   q('skenduoliu-giesme', 17, 'Skenduolių giesmė', 'Surink giesmės dalis', 'giesmės dalis', 'interact', 4, 600, 380, '', 11, 'Orume', 'Jie dainuoja vardus, kurių mes nebeturim.'),
   q('varpas-be-garso-umtar', 18, 'Varpas be garso', 'Nugalėk Umtar', 'umtar', 'kill', 10, 0, 0, '', 12, 'Orume', 'Varpas skambėdavo, kai kas nors gimdavo.', true),
   q('varpas-be-garso', 18, 'Varpas be garso', 'Rask varpo liežuvį', 'varpo-liezuvis', 'interact', 1, 650, 420, 'ring', 12, 'Orume', 'Varpas skambėdavo, kai kas nors gimdavo.'),
-  q('pelkes-pilvas', 19, 'Pelkės pilvas', 'Nugalėk Umgra', 'umgra', 'kill', 1, 800, 550, 'amulet', 13, 'Ziveth', 'Ji prarijo mano vežimą. Ir arklį. Ir vyrą.'),
+  q('pelkes-pilvas', 19, 'Pelkės pilvas', 'Nugalėk Umgra', 'umgra', 'kill', 1, 800, 550, 'amulet', 13, 'Taroth', 'Ji prarijo prekiautojos vežimą. Gal ir ją pačią.'),
   q('netikros-sviesos', 20, 'Netikros šviesos', 'Išsklaidyk Nashoru', 'nashoru', 'kill', 8, 700, 480, '', 13, 'Ilme', 'Ne kiekviena šviesa nori, kad grįžtum namo.'),
   q('zyne', 21, 'Žynė', 'Nugalėk Nashvei', 'nashvei', 'kill', 1, 1400, 900, 'epic', 15, 'Orume', 'Niekas jo iš tavęs nepavogė. Tu atidavei pats.'),
   q('apverstas-miestas', 22, 'Apverstas miestas', 'Pereik vartus ir paliesk kelionės plokštę', 'keliones-plokste', 'interact', 1, 900, 600, '', 15, 'Taroth', 'Čia mūsų miestas. Tik be mūsų.'),

@@ -59,7 +59,7 @@ export const LOCATIONS: readonly LocationDef[] = [
   // SHOKETH — šešėlių miškas
   loc({ id: 'shoketh-1', zone: 'shoketh', zoneName: 'Shoketh', name: 'Pelenų takas', subtitle: 'šešėlių miškas',
     fromX: 1100, toX: 2267, spawnX: 1180, campfireX: null, tabletX: 2200,
-    secretX: 2050, secretName: 'Pelenų duobė', secretLine: 'Pelenai dar šilti. Kažkas čia degino vardus.',
+    secretX: 2050, secretName: 'Pelenų duobė', secretLine: 'Pelenai dar šilti. Kažkas čia degino daiktus, kurie nebeturėjo šeimininkų.',
     requiredStage: 3, requiredLevel: 1, requirementText: 'pasiimk ginklą iš Dulkan (užduotis „Pirmas plienas“)',
     enemies: ['Shoilk', 'Kethilk', 'Oruilk', 'Kethzi', 'Kethum', 'Kethgra'],
     tint: 0x8a5a44, ground: 0x17181c, stone: 0x23242a, hazeAlpha: 1 }),

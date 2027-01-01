@@ -3281,6 +3281,10 @@ export class StepAScene extends Phaser.Scene {
       }));
   }
 
+  private smithSellsElixirs(): boolean {
+    return this.keeper.smith === 'Dulkan' && this.questStage < questStageOf('apverstas-miestas');
+  }
+
   private renderSmithPanel(): void {
     if (!this.sheetBody) return;
     const maxTier = this.smithMaxTier();
@@ -3323,6 +3327,7 @@ export class StepAScene extends Phaser.Scene {
     this.sheetBody.innerHTML = `
       <div class="pn-title-row"><h2>${ICONS.pickaxe} ${this.keeper.smith} kalvė</h2>
         <span class="pn-count-box">${ICONS.coin} ${this.state.gold} · ${ICONS.crystal} ${this.oreCount}</span></div>
+      ${this.smithSellsElixirs() ? '<button type="button" class="pn-btn pn-respec" data-act="elixirs">Gyvybės eliksyrai</button>' : ''}
       ${this.forgeHtml()}
       <h2 class="pn-shop-head">Už auksą</h2>
       <p class="pn-shop-note">Nauji daiktai atsiranda keliant lygį.${maxTier < 5 ? ' Epinių už auksą nėra – juos kala tik iš bosų trofėjų.' : ''}</p>
@@ -3330,6 +3335,9 @@ export class StepAScene extends Phaser.Scene {
       <h2 class="pn-shop-head">Tobulinimas iki +${GEAR_MAX_UPGRADE}</h2>
       ${upgradeRows || '<p>Užsidėk daiktą, tada galėsi jį tobulinti.</p>'}`;
     this.bindForge();
+    this.sheetBody.querySelector('[data-act="elixirs"]')?.addEventListener('click', () => {
+      this.keeper.elixirs = this.keeper.smith; sfx('click'); this.renderZivethPanel(); this.showPanel('ziveth');
+    });
     this.sheetBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((button) =>
       button.addEventListener('click', () => {
         const slot = button.dataset['buy'] as GearSlotId;
@@ -3669,7 +3677,7 @@ export class StepAScene extends Phaser.Scene {
       });
     }
     if (this.oreCount > 0) items.push({ id: 'ore', name: 'Rūda', desc: 'Dulkan tobulinimui · Paprasta', rarity: 'common', icon: namedItemIcon('ore'), count: this.oreCount });
-    if (this.elixirCount > 0) items.push({ id: 'elixir', name: 'Eliksyras', desc: 'Gydo 50% gyvybių · Paprastas · pas Ziveth 30 aukso', rarity: 'common', icon: namedItemIcon('elixir-red'), count: this.elixirCount });
+    if (this.elixirCount > 0) items.push({ id: 'elixir', name: 'Eliksyras', desc: 'Gydo 50% gyvybių · Paprastas · 30 aukso', rarity: 'common', icon: namedItemIcon('elixir-red'), count: this.elixirCount });
     if (this.sapCount > 0) items.push({ id: 'sap', name: 'Sakai', desc: 'Gyvi sakai Lempai · Užduoties daiktas', rarity: 'common', icon: namedItemIcon('sap-jar'), count: this.sapCount });
     if ((this.questItems['key'] ?? 0) > 0) items.push({ id: 'key', name: 'Laukymės raktas', desc: 'Atrakina Orunash laukymę · Užduoties daiktas', rarity: 'rare', icon: namedItemIcon('clearing-key'), count: 1 });
     if ((this.questItems['rare'] ?? 0) > 0) items.push({ id: 'rare', name: 'Kibirkšties talismanas', desc: 'Retas daiktas iš Orunash', rarity: 'rare', icon: namedItemIcon('lamp-spark'), count: 1 });

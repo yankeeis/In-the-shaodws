@@ -18,6 +18,16 @@ for(const stage of [0,10]){
     await p.evaluate(()=>{S.closePanel();S.state.gold=200;S.heroX=2000;S.hp=1;S.invulnUntil=0;S.shadowGuardUntil=0;S.hurtHero(999);__step(200)});
     ok('seseliui mirtis nieko neatima',await p.evaluate(()=>S.state.gold===200&&S.lostGold===null&&!S.ownShadow),await p.evaluate(()=>S.state.gold+' '+JSON.stringify(S.lostGold)));
   }
+  if(!stage){
+    await p.evaluate(()=>{S.closePanel();S.state.gold=100;S.keeper.smith='Dulkan';S.renderSmithPanel();S.showPanel('smith')});
+    await p.locator('[data-act=elixirs]').click({force:true});await p.locator('[data-elixir="1"]').click({force:true});
+    ok('eliksyras pas kalvi',await p.evaluate(()=>S.elixirCount===1&&S.state.gold<100));
+    await p.screenshot({path:'elix.png'});
+  }
+  if(!stage){
+    await p.evaluate(()=>{S.closePanel();S.showRewardBanner('Naujas lygis 3!',['+18 gyvybės · +2 žala','+2 savybių taškai · gyvybės atstatytos','Naujas gebėjimas']);__step(2)});
+    await p.screenshot({path:'banner.png'});
+  }
   ok('be klaidu',p.errs.length===0,p.errs.join(' | '));await p.close();
 }
 await b.close();process.exit(bad?1:0);

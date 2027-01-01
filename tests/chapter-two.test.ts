@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHAPTER_TWO_STAGE, NAME_STAGE, QUESTS, QUEST_DONE_STAGE, VEIKAI_STAGE, migrateQuestSave, recordQuestEvent,
+  CHAPTER_TWO_STAGE, NAME_STAGE, QUESTS, QUEST_DONE_STAGE, questStageOf, VEIKAI_STAGE, migrateQuestSave, recordQuestEvent,
 } from '../src/data/quests';
 import type { QuestEventType, QuestState } from '../src/data/quests';
 import { NPCS, QUEST_DIALOGUES, dialogueLine, npcPresent } from '../src/data/dialogues';
@@ -43,7 +43,7 @@ describe('chapter two', () => {
       expect(NPCS.some((npc) => npc.name === quest.target && npcPresent(npc, stage)), quest.id).toBe(true);
     });
     for (let stage = 0; stage <= QUEST_DONE_STAGE; stage += 1) {
-      expect(NPCS.filter((npc) => npc.name === 'Ziveth' && npcPresent(npc, stage))).toHaveLength(1);
+      expect(NPCS.filter((npc) => npc.name === 'Ziveth' && npcPresent(npc, stage))).toHaveLength(stage >= questStageOf('apverstas-miestas') ? 1 : 0);
     }
   });
   it('dialogue lines carry the speaker and the chosen name', () => {

@@ -669,8 +669,9 @@ body.reduced-motion .flying-coin { transition: none; }
 .pn-quest-row.done { border-color: #F2BF4C; background: #2b211a; }
 @media (prefers-reduced-motion: reduce) { .sa-quest.completed { animation: none; } .sa-fly { transition: none; } }
 
-.sa-reward { position: absolute; z-index: 45; top: 30%; left: 50%; transform: translateX(-50%); min-width: 230px; max-width: 86vw; padding: 14px 20px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: rgba(23,16,12,.96); border: 3px solid #F2BF4C; box-shadow: 0 0 22px 4px rgba(242,191,76,.45); color: #F3E6C8; font-size: 21px; line-height: 1.15; text-align: center; pointer-events: none; }
-.sa-reward b { color: #F2BF4C; font-size: 27px; }
+.sa-reward { position: absolute; z-index: 45; top: calc(132px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); min-width: 190px; max-width: 78vw; padding: 5px 12px; pointer-events: none; font-size: 15px; line-height: 1.15; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; background: rgba(23,16,12,.96); border: 2px solid #F2BF4C; box-shadow: 0 0 10px 1px rgba(242,191,76,.35); color: #F3E6C8; }
+.sa-reward b { color: #F2BF4C; font-size: 19px; }
+.sa-reward span { font-size: 15px; }
 .sa-reward.hidden { display: none; }
 
 /* Smith shop + gear rarity (Dulkan) */

@@ -37,7 +37,7 @@ export const NPCS: readonly NpcDef[] = [
   { name: 'Taroth', role: 'vartų sargas', x: 300, sheet: 'taroth' },
   { name: 'Orume', role: 'senolė', x: 520, sheet: 'orume', fromStage: questStageOf('kuo-maitinasi-sviesa') },
   { name: 'Dulkan', role: 'kalvis', x: 740, sheet: 'town-bearded-idle' },
-  { name: 'Ziveth', role: 'prekeivė', x: 900, sheet: 'town-woman-idle', untilStage: VEIKAI_STAGE },
+  { name: 'Ziveth', role: 'prekeivė', x: 900, sheet: 'town-woman-idle', fromStage: questStageOf('apverstas-miestas'), untilStage: VEIKAI_STAGE },
   { name: 'Ilme', role: 'Lempos prižiūrėtoja', x: 1060, sheet: 'ilme', fromStage: questStageOf('taroth-tiesa') },
   { name: 'Bendravardis', role: 'žmogus su tavo vardu', x: 100, sheet: 'town-hat-man-idle', fromStage: CHAPTER_TWO_STAGE, untilStage: VEIKAI_STAGE },
   { name: 'Veitar', role: 'vardų pirkėjas', x: 16730, sheet: 'taroth' },
