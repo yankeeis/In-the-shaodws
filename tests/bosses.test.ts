@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_MS,
-  kethtarPhaseAt, orunashChargeSpeed, orunashMove, orunashPhase,
+  BOSS_STATS, orunashChargeSpeed, orunashMove, orunashPhase,
 } from '../src/game/bosses';
 
 describe('Shoketh bosses', () => {
@@ -15,18 +14,6 @@ describe('Shoketh bosses', () => {
     expect(BOSS_STATS.kethtar.maxHp).toBe(Math.round(75 * 1.18 ** 3 * 3.2));
     expect(BOSS_STATS.orunash.maxHp).toBe(Math.round(75 * 1.18 ** 4 * 17));
     expect(BOSS_STATS.orunash.maxHp).toBeGreaterThan(BOSS_STATS.kethtar.maxHp * 2);
-  });
-
-  it('Kethtar: three telegraphed chops, then tired 2 s, then done', () => {
-    const step = KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS;
-    expect(KETHTAR_TELEGRAPH_MS).toBeGreaterThanOrEqual(600);
-    expect(kethtarPhaseAt(0)).toEqual({ phase: 'telegraph', chop: 1 });
-    expect(kethtarPhaseAt(KETHTAR_TELEGRAPH_MS)).toEqual({ phase: 'chop', chop: 1 });
-    expect(kethtarPhaseAt(step)).toEqual({ phase: 'telegraph', chop: 2 });
-    expect(kethtarPhaseAt(step * 2 + KETHTAR_TELEGRAPH_MS)).toEqual({ phase: 'chop', chop: 3 });
-    expect(kethtarPhaseAt(step * 3)).toEqual({ phase: 'tired', chop: 3 });
-    expect(kethtarPhaseAt(step * 3 + KETHTAR_TIRED_MS - 1).phase).toBe('tired');
-    expect(kethtarPhaseAt(step * 3 + KETHTAR_TIRED_MS).phase).toBe('done');
   });
 
   it('Orunash phase 2 starts at 50% HP: lanterns out, faster charge', () => {

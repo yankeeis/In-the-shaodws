@@ -27,29 +27,6 @@ export const BOSS_STATS: Record<BossKind, BossStats> = {
   },
 };
 
-// Kethtar chop cycle, timed from the moment he starts the sequence:
-// telegraph -> chop -> telegraph -> chop -> telegraph -> chop -> tired.
-export const KETHTAR_TELEGRAPH_MS = 650;
-export const KETHTAR_CHOP_MS = 420;
-export const KETHTAR_TIRED_MS = 2000;
-export type KethtarPhase = 'telegraph' | 'chop' | 'tired' | 'done';
-export function kethtarPhaseAt(elapsedMs: number): { phase: KethtarPhase; chop: number } {
-  const step = KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS;
-  if (elapsedMs < 0) return { phase: 'telegraph', chop: 1 };
-  if (elapsedMs >= step * 3 + KETHTAR_TIRED_MS) return { phase: 'done', chop: 3 };
-  if (elapsedMs >= step * 3) return { phase: 'tired', chop: 3 };
-  const chop = Math.floor(elapsedMs / step) + 1;
-  const within = elapsedMs % step;
-  return { phase: within < KETHTAR_TELEGRAPH_MS ? 'telegraph' : 'chop', chop };
-}
-/** Damage multiplier the hero deals to Kethtar while he is tired. */
-export function kethtarStuckFrame(elapsedMs: number): number {
-  const tired = elapsedMs - (KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS) * 3;
-  if (tired < 150) return 0;
-  if (tired < 400) return 1;
-  if (tired < KETHTAR_TIRED_MS - 600) return 2 + (Math.floor((tired - 400) / 220) % 2);
-  return tired < KETHTAR_TIRED_MS - 250 ? 4 : 5;
-}
 export const KETHTAR_TIRED_DAMAGE_MULT = 1.5;
 
 export const ORUNASH_CHARGE_TELEGRAPH_MS = 800;

@@ -50,7 +50,8 @@ import { ELIXIR_BUNDLE, ELIXIR_MAX, ELIXIR_PRICE, buyElixirs } from '../game/ziv
 import { CLASS_TALENTS, TALENT_MAX_RANK, TALENT_PERK_RANKS, buyTalentRank, emptyTalentState, freeTalentPoints, loadTalentState, resetTalents, talentBranches, talentEffects, talentRankCap, talentRankPrice } from '../game/talents';
 import type { TalentEffects, TalentState } from '../game/talents';
 import { ARCHER_ICON_FILES, ASSASSIN_ICON_FILES, MAGE_ICON_FILES, availableSkillSprites, skillIconHtml, skillTooltip, talentIconFile } from '../game/skill-sprites';
-import { BOSS_STATS, KETHTAR_CHOP_MS, KETHTAR_TELEGRAPH_MS, KETHTAR_TIRED_DAMAGE_MULT, kethtarPhaseAt, kethtarStuckFrame, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import { BOSS_STATS, KETHTAR_TIRED_DAMAGE_MULT, ORUNASH_APPROACH_MS, ORUNASH_CHARGE_MS, ORUNASH_CHARGE_TELEGRAPH_MS, ORUNASH_GORE_REACH, ORUNASH_GORE_TELEGRAPH_MS, ORUNASH_GUARD_DAMAGE_MULT, ORUNASH_HINTS, ORUNASH_LINES, ORUNASH_TIRED_DAMAGE_MULT, ORUNASH_TIRED_MS, ORUNASH_WAVE_SPEED, ORUNASH_WAVE_TELEGRAPH_MS, orunashChargeSpeed, orunashMove, orunashPace, orunashPhase } from '../game/bosses';
+import { KETHTAR_AXE_RANGE, KETHTAR_AXE_SPEED, KETHTAR_LONG_STUN_MS, KETHTAR_MOVES, KETHTAR_MOVES_BEFORE_TIRED, KETHTAR_PARRIES_FOR_LONG_STUN, KETHTAR_SLAM_JUMP_PX, KETHTAR_SLAM_REACH, KETHTAR_TEST_ENDLESS_HP, KETHTAR_TIRED_MS, kethtarFrame, kethtarMoveAt, kethtarStuckFrame, kethtarStunFrame, type KethtarMove } from '../game/kethtar';
 import { AFTER_LINES, CHOICE_LINES, SILENCE_LINES, TRUTH_LINES, VEITAR_APPROACH_MS, VEITAR_GUARD_DAMAGE_MULT, VEITAR_LINES, VEITAR_NAME_HOLD_MS, VEITAR_NAME_WINDUP_MS, VEITAR_NO_POWERS, VEITAR_REST_MS, VEITAR_SPEAR_ID, VEITAR_THRUST_LENGTH, VEITAR_THRUST_MS, VEITAR_THRUST_TELEGRAPH_MS, VEITAR_TIRED_DAMAGE_MULT, VEITAR_WAVE_SPEED, VEITAR_WAVE_TELEGRAPH_MS, fightLetters, thrustHits, veitarMove, veitarPowers, veitarSpear } from '../game/veitar-boss';
 import type { OrunashMove } from '../game/bosses';
 import { applyRegen, isInCombat, regenPerSecond } from '../game/regen';
@@ -92,7 +93,7 @@ const HOUSE_WINDOWS = {
 } as const;
 const VEIKAI_PEOPLE = ['tarkai', 'neira', 'duloru', 'umilka'] as const;
 const mobOrigin = (kind: EnemyKind): readonly [number, number] =>
-  kind === 'kethtar' ? [64 / 144, 104 / 112] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
+  kind === 'kethtar' ? [128 / 256, 184 / 200] : kind === 'orunash' ? [104 / 224, 156 / 168] : ZONE_BOSSES.has(kind) ? [96 / 192, 150 / 160] : ZONE_KINDS.includes(kind as typeof ZONE_KINDS[number]) ? [56 / 112, 90 / 96] : [48 / 112, 90 / 96];
 const CLASS_ECHO_TINT = { assassin: 0xff5a7a, archer: 0x9be85a, mage: 0x7fb4ff } as const;
 interface SoundWave { x: number; dir: 1 | -1; until: number; damage: number; hit: boolean; fire?: boolean; letters?: boolean }
 const BOSS_KINDS: ReadonlySet<string> = new Set([...BOSS_LOCATIONS.map((gate) => gate.kind), VEITAR_GATE.kind]);
@@ -219,6 +220,8 @@ export class StepAScene extends Phaser.Scene {
   private parryAt = -10000;
   private parryReadyAt = 0;
   private parried: Enemy | null = null;
+  private kethtarParries = 0;
+  private axe: { sprite: Phaser.GameObjects.Sprite; x: number; dir: number; fromX: number; returning: boolean; parried: boolean; hit: boolean } | null = null;
   private parryCued = 0;
   private finisher: { readonly foe: Enemy; readonly startedAt: number; readonly fromX: number; readonly toX: number; readonly facing: number; hit: boolean } | null = null;
   private finisherShade: Phaser.GameObjects.Rectangle | null = null;
@@ -412,10 +415,11 @@ export class StepAScene extends Phaser.Scene {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 96 });
     }
-    for (const row of ['idle', 'run', 'attack', 'stuck']) {
+    for (const row of ['idle', 'run', 'attack', 'stuck', 'double', 'heavy', 'slam', 'throw', 'stun', 'death']) {
       const key = `kethtar-${row}`;
-      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/kethtar_${row}.png`, { frameWidth: 144, frameHeight: 112 });
+      if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/kethtar_${row}.png`, { frameWidth: 256, frameHeight: 200 });
     }
+    if (!this.textures.exists('kethtar-axe')) this.load.spritesheet('kethtar-axe', 'assets/stage1/kethtar_axe.png', { frameWidth: 64, frameHeight: 64 });
     for (const row of ['idle', 'run', 'attack']) {
       const key = `orunash-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/orunash_${row}.png`, { frameWidth: 224, frameHeight: 168 });
@@ -486,7 +490,7 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0;
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0;
     loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
@@ -554,10 +558,10 @@ export class StepAScene extends Phaser.Scene {
       const key = `${name}-${row}`;
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: row === 'idle' ? 6 : row === 'run' ? 11 : 14, repeat: row === 'attack' ? 0 : -1 });
     }
-    for (const key of ['kethtar-idle', 'kethtar-run', 'kethtar-attack', 'orunash-idle', 'orunash-run', 'orunash-attack', 'orunash2-hurt', 'orunash2-run', 'orunash2-death']) {
+    for (const key of ['kethtar-idle', 'kethtar-run', 'kethtar-attack', 'kethtar-death', 'orunash-idle', 'orunash-run', 'orunash-attack', 'orunash2-hurt', 'orunash2-run', 'orunash2-death']) {
       if (this.anims.exists(key)) continue;
       const once = key.endsWith('attack') || key.endsWith('hurt') || key.endsWith('death');
-      this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: key.endsWith('idle') ? 6 : key.endsWith('death') ? 7 : key.endsWith('run') ? 11 : 13, repeat: once ? 0 : -1 });
+      this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate: key === 'kethtar-death' ? 7 : key.endsWith('idle') ? 6 : key.endsWith('death') ? 7 : key.endsWith('run') ? 11 : 13, repeat: once ? 0 : -1 });
     }
     for (const [key, frameRate, repeat] of [['veitar-name', 11, 0], ['veitar-wave', 7, 0], ['veitar-tired', 5, -1], ['veitar-death', 7, 0]] as const) {
       if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end: 5 }), frameRate, repeat });
@@ -878,6 +882,7 @@ export class StepAScene extends Phaser.Scene {
     boss.alive = true; boss.hp = boss.maxHp; boss.x = boss.homeX;
     boss.bossMode = 'idle'; boss.bossModeAt = this.time.now; boss.chopHit = 0; boss.chopReady = 0;
     boss.sprite.anims.resume();
+    if (boss.kind === 'kethtar') this.dropAxe();
     this.bossLine.setVisible(false);
     boss.phase2 = false; boss.strikeAt = 0; boss.fuseAt = 0;
     this.clearMarks(boss);
@@ -1033,6 +1038,7 @@ export class StepAScene extends Phaser.Scene {
     boss.sprite.anims.resume();
     if (MANUAL_BOSSES.has(gate.kind)) { this.autoHeld = this.auto; this.auto = false; }
     this.veitarReturned = 0;
+    this.kethtarParries = 0; this.dropAxe();
     boss.attackAt = this.time.now + BOSS_INTRO_TIMING.totalMs + 500;
     boss.lanternAt = boss.attackAt;
     boss.sprite.clearTint();
@@ -1186,7 +1192,7 @@ export class StepAScene extends Phaser.Scene {
     const fx = this.effects();
     if (Math.random() < fx.dodgeChance) { this.floating(this.heroX, this.heroY - 84, 'Išvengta', '#bfe6ff'); return; }
     const amount = damageAfterArmor(this.stoneSkin && this.bossArena ? rawAmount * FLASK_DAMAGE_MULTIPLIER : rawAmount, this.heroArmor());
-    this.hp -= amount;
+    if (!(KETHTAR_TEST_ENDLESS_HP && this.bossArena?.kind === 'kethtar')) this.hp -= amount;
     if (fx.thornsPct > 0) {
       const foe = this.nearestEnemy(150);
       if (foe) this.splashFoe(foe, this.heroDamage() * fx.thornsPct);
@@ -1263,8 +1269,11 @@ export class StepAScene extends Phaser.Scene {
       enemy.x = bossHeroSeparationX(enemy.x, this.heroX, gate);
     }
     if (enemy.bossMode === 'parried') {
-      if (time - enemy.bossModeAt < PARRY_STUN_MS || this.finisher) return;
+      const long = enemy.kind === 'kethtar' && this.kethtarParries % KETHTAR_PARRIES_FOR_LONG_STUN === 0;
+      if (enemy.kind === 'kethtar') enemy.sprite.setTexture('kethtar-stun', kethtarStunFrame(time - enemy.bossModeAt));
+      if (time - enemy.bossModeAt < (long ? KETHTAR_LONG_STUN_MS : PARRY_STUN_MS) || this.finisher) return;
       enemy.bossMode = 'idle'; enemy.attackAt = time + 500;
+      if (enemy.kind === 'kethtar') enemy.chopReady += 1;
       enemy.sprite.clearTint(); enemy.sprite.anims.resume();
       if (this.parried === enemy) this.parried = null;
       this.bossRestPose(enemy);
@@ -1351,6 +1360,12 @@ export class StepAScene extends Phaser.Scene {
     this.tweens.killTweensOf(foe.sprite);
     foe.sprite.setPosition(0, 6).setScale(foe.scale).setTint(0x9db3ff);
     foe.sprite.anims.pause();
+    if (foe.kind === 'kethtar') {
+      this.kethtarParries += 1;
+      foe.sprite.anims.stop();
+      foe.sprite.setTexture('kethtar-stun', 0);
+      if (this.kethtarParries % KETHTAR_PARRIES_FOR_LONG_STUN === 0) this.floating(foe.x, groundAt(foe.x) - 130, 'Apsvaigo!', '#cfe3a8', 20, 1400);
+    }
     this.fx.play('spark', this.heroX + this.facing * 22, this.heroY - 34, { tint: 0xffe9a8, scale: 1.6 });
     this.cameras.main.shake(120, 0.006);
     sfx('bossHit');
@@ -1408,58 +1423,126 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private updateKethtar(enemy: Enemy, time: number, dt: number, dist: number, dir: number, pace: number, near: boolean, clampArena: () => void): void {
-    if (enemy.bossMode === 'chops' || enemy.bossMode === 'tired') {
-      const { phase, chop } = kethtarPhaseAt(time - enemy.bossModeAt);
-      if (phase === 'done') {
-        enemy.bossMode = 'idle'; enemy.attackAt = time + 350;
-        enemy.sprite.clearTint();
-        this.bossRestPose(enemy);
-      } else if (phase === 'tired') {
-        if (enemy.bossMode !== 'tired') {
-          enemy.bossMode = 'tired';
-          this.floating(enemy.x, groundAt(enemy.x) - 110, 'Kirvis įstrigo!', '#cfe3a8');
-          this.tweens.killTweensOf(enemy.sprite);
-          enemy.sprite.setX(0).setScale(enemy.scale);
-          enemy.sprite.anims.stop();
-        }
-        enemy.sprite.setTexture('kethtar-stuck', kethtarStuckFrame(time - enemy.bossModeAt));
-        enemy.sprite.setTint(0x9db38a);
-      } else if (phase === 'telegraph') {
-        if (enemy.chopReady < chop) {
-          enemy.chopReady = chop;
-          enemy.sprite.clearTint();
-          enemy.sprite.anims.stop();
-          enemy.sprite.setTexture('kethtar-attack', 1);
-          this.bossWindupPose(enemy, dir);
-        }
-        enemy.sprite.setFlipX(dist < 0);
-        const left = KETHTAR_TELEGRAPH_MS - (time - enemy.bossModeAt) % (KETHTAR_TELEGRAPH_MS + KETHTAR_CHOP_MS);
-        this.parryCue(enemy, left);
-        if (left < 260) enemy.sprite.setFrame(2).setTint(Math.floor(time / 70) % 2 === 0 ? 0xffb0a0 : 0xffffff);
-        else if (Math.abs(dist) > 66) { enemy.x += dir * enemy.speed * 1.8 * pace * dt; clampArena(); }
-      } else if (enemy.chopHit < chop) {
-        enemy.chopHit = chop;
-        enemy.sprite.clearTint();
-        enemy.sprite.play({ key: 'kethtar-attack', startFrame: 3 });
-        this.bossStrikePose(enemy, dir);
-        const hitX = enemy.x + dir * 62;
-        this.fx.play('smoke', hitX, groundAt(hitX) + 4, { tint: 0xb7a27c });
-        this.fx.shards(hitX, groundAt(hitX) - 6, [0x8fa33c, 0x6d5a45, 0xd08a35], 16, 58, 420);
-        this.cameras.main.shake(130, 0.005);
-        sfx('hit');
-        if (Math.abs(dist) <= 96 && Math.abs(this.heroY - groundAt(enemy.x)) < 46) this.hurtHero(enemy.damage, enemy);
+    if (enemy.bossMode === 'tired') {
+      const elapsed = time - enemy.bossModeAt;
+      if (elapsed < KETHTAR_TIRED_MS) {
+        enemy.sprite.setTexture('kethtar-stuck', kethtarStuckFrame(elapsed)).setTint(0x9db38a);
+        return;
       }
+      enemy.bossMode = 'idle'; enemy.attackAt = time + 350;
+      enemy.sprite.clearTint();
       return;
     }
+    if (enemy.bossMode === 'move') { this.runKethtarMove(enemy, time, dt, dist, pace, clampArena); return; }
     enemy.sprite.clearTint();
     if (!near) { this.bossLeash(enemy, dt); return; }
     enemy.sprite.setFlipX(dist < 0);
-    if (Math.abs(dist) > enemy.attackRange) {
+    const move = kethtarMoveAt(enemy.chopReady);
+    const reach = move === 'throw' ? KETHTAR_AXE_RANGE - 60 : enemy.attackRange;
+    if (Math.abs(dist) > reach) {
       enemy.x += dir * enemy.speed * 1.7 * pace * dt; clampArena();
       this.bossPlay(enemy, 'kethtar-run');
     } else if (time >= enemy.attackAt) {
-      enemy.bossMode = 'chops'; enemy.bossModeAt = time; enemy.chopHit = 0; enemy.chopReady = 0;
+      enemy.bossMode = 'move'; enemy.bossModeAt = time; enemy.chopHit = 0; enemy.chargeDir = dir;
+      enemy.sprite.anims.stop();
+      enemy.sprite.setTexture(`kethtar-${move}`, 0);
+      if (move === 'slam') this.floating(enemy.x, groundAt(enemy.x) - 120, 'ŠOK!', '#ff4a4a', 12, 900);
     } else this.bossPlay(enemy, 'kethtar-idle');
+  }
+
+  private runKethtarMove(enemy: Enemy, time: number, dt: number, dist: number, pace: number, clampArena: () => void): void {
+    const move = kethtarMoveAt(enemy.chopReady);
+    const def = KETHTAR_MOVES[move];
+    const elapsed = time - enemy.bossModeAt;
+    const nextHit = def.hits[enemy.chopHit];
+    if (nextHit !== undefined && (enemy.chopHit === 0 || elapsed > nextHit - 300)) enemy.chargeDir = Math.sign(dist) || 1;
+    const dir = enemy.chargeDir;
+    const frame = kethtarFrame(move, elapsed);
+    const caught = move === 'throw' && enemy.chopHit > 0 && !this.axe;
+    if (frame === null || caught) { this.endKethtarMove(enemy, time); return; }
+    enemy.sprite.setTexture(`kethtar-${move}`, move === 'throw' && enemy.chopHit > 0 && !this.axe ? 5 : frame).setFlipX(dir < 0);
+    if (nextHit !== undefined) {
+      if (def.parryable) this.parryCue(enemy, move === 'throw' ? Number.POSITIVE_INFINITY : nextHit - elapsed);
+      if ((move === 'double' || move === 'heavy') && enemy.chopHit === 0 && Math.abs(dist) > 70) { enemy.x += dir * enemy.speed * 1.4 * pace * dt; clampArena(); }
+      if (elapsed >= nextHit) {
+        enemy.chopHit += 1;
+        this.strikeKethtar(enemy, move, dir);
+      }
+    }
+    if (move === 'throw' && this.axe) this.updateAxe(enemy, time, dt);
+  }
+
+  private strikeKethtar(enemy: Enemy, move: KethtarMove, dir: number): void {
+    const damage = Math.round(enemy.damage * KETHTAR_MOVES[move].damage);
+    const dist = this.heroX - enemy.x;
+    sfx('hit');
+    if (move === 'throw') {
+      const x = enemy.x + dir * 46;
+      const sprite = this.add.sprite(x - this.camX, this.groundScreenY + groundAt(x) - 40, 'kethtar-axe', 0).setDepth(9).setFlipX(dir < 0);
+      this.axe = { sprite, x, dir, fromX: x, returning: false, parried: false, hit: false };
+      return;
+    }
+    const hitX = enemy.x + dir * 62;
+    this.fx.play('smoke', hitX, groundAt(hitX) + 4, { tint: move === 'slam' ? 0xff5a4a : 0xb7a27c });
+    if (move === 'slam') {
+      this.fx.shards(hitX, groundAt(hitX) - 6, [0xff4a4a, 0x8a1f1f, 0x5a5a66], 26, 80, 520);
+      this.cameras.main.shake(220, 0.01);
+      if (Math.abs(dist) <= KETHTAR_SLAM_REACH && this.heroY > groundAt(this.heroX) - KETHTAR_SLAM_JUMP_PX) this.hurtHero(damage);
+      return;
+    }
+    this.fx.shards(hitX, groundAt(hitX) - 6, [0x8fa33c, 0x6d5a45, 0xd08a35], move === 'heavy' ? 22 : 10, 58, 420);
+    this.cameras.main.shake(130, move === 'heavy' ? 0.008 : 0.004);
+    if (dist * dir >= -20 && Math.abs(dist) <= 100 && Math.abs(this.heroY - groundAt(enemy.x)) < 46) this.hurtHero(damage, enemy);
+  }
+
+  private updateAxe(enemy: Enemy, time: number, dt: number): void {
+    const axe = this.axe;
+    if (!axe) return;
+    const heading = axe.returning ? Math.sign(enemy.x - axe.x) || -axe.dir : axe.dir;
+    axe.x += heading * KETHTAR_AXE_SPEED * (axe.parried ? 1.6 : 1) * dt;
+    if (!axe.returning && Math.abs(axe.x - axe.fromX) >= KETHTAR_AXE_RANGE) axe.returning = true;
+    axe.sprite.setPosition(axe.x - this.camX, this.groundScreenY + groundAt(axe.x) - 40).setFrame(Math.floor(time / 60) % 6);
+    const gap = axe.x - this.heroX;
+    if (!axe.hit && !axe.parried) {
+      if (Math.sign(gap) === -heading) this.parryCue(enemy, (Math.abs(gap) / KETHTAR_AXE_SPEED) * 1000);
+      if (Math.abs(gap) < 30 && this.heroY > groundAt(this.heroX) - 44) {
+        if (parries(this.time.now, this.parryAt, this.facing, this.heroX, axe.x)) {
+          axe.parried = true; axe.returning = true;
+          this.parryReadyAt = 0;
+          this.fx.play('spark', axe.x, groundAt(axe.x) - 40, { tint: 0xffe9a8, scale: 1.4 });
+          this.floating(this.heroX, this.heroY - 100, 'Atmušta!', '#ffe9a8', 20, 700);
+          sfx('bossHit');
+        } else {
+          axe.hit = true;
+          this.hurtHero(Math.round(enemy.damage * KETHTAR_MOVES.throw.damage));
+        }
+      }
+    }
+    if (axe.returning && Math.abs(axe.x - enemy.x) < 28) {
+      const parried = axe.parried;
+      this.dropAxe();
+      if (parried) {
+        this.parrySuccess(enemy);
+        this.damageEnemy(enemy, Math.round(this.heroDamage() * 2), true);
+      }
+    }
+  }
+
+  private endKethtarMove(enemy: Enemy, time: number): void {
+    this.dropAxe();
+    enemy.chopReady += 1;
+    enemy.sprite.clearTint();
+    if (enemy.chopReady % KETHTAR_MOVES_BEFORE_TIRED === 0) {
+      enemy.bossMode = 'tired'; enemy.bossModeAt = time;
+      this.floating(enemy.x, groundAt(enemy.x) - 110, 'Kirvis įstrigo!', '#cfe3a8');
+    } else {
+      enemy.bossMode = 'idle'; enemy.attackAt = time + 650;
+    }
+  }
+
+  private dropAxe(): void {
+    this.axe?.sprite.destroy();
+    this.axe = null;
   }
 
   private guardAlreadyBeaten(): string | null {
@@ -3696,6 +3779,7 @@ export class StepAScene extends Phaser.Scene {
   private contextKind(): 'talk' | 'mine' | 'attack' | 'interact' {
     // Inside a boss location the button is attack — never a talk/mine icon
     // borrowed from the world outside. Exceptions: grave weapon, ending.
+    if (this.bossArena && this.parried?.alive) return 'attack';
     if (bossLocationAtX(this.heroX)) {
       return this.shadowInReach() || this.nearestGraveReward()
         ? 'interact' : 'attack';
@@ -4753,6 +4837,7 @@ export class StepAScene extends Phaser.Scene {
       if (crit && fx.critSplashPct > 0) this.splash(enemy, amount * fx.critSplashPct, 90, 4);
       if (fx.pierceSharePct > 0) this.splash(enemy, amount * fx.pierceSharePct, 120, 1);
     }
+    if (KETHTAR_TEST_ENDLESS_HP && enemy.kind === 'kethtar' && amount >= enemy.hp) enemy.hp = enemy.maxHp + amount;
     enemy.hp -= amount;
     const lifesteal = fx.lifestealPct;
     if (lifesteal > 0 && this.hp > 0) this.hp = Math.min(this.heroMaxHp(), this.hp + amount * lifesteal);
@@ -4795,6 +4880,7 @@ export class StepAScene extends Phaser.Scene {
     enemy.strikeAt = 0;
     this.updateIce(enemy, this.time.now);
     if (enemy.kind === 'orunash') { enemy.sprite.play('orunash2-death', true); this.bossLine.setVisible(false); }
+    else if (enemy.kind === 'kethtar') { this.dropAxe(); this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('kethtar-death', true); }
     else if (enemy.kind === 'veitar') { this.tweens.killTweensOf(enemy.sprite); enemy.sprite.play('veitar-death', true); }
     else {
       const at = this.bodyOf(enemy);
