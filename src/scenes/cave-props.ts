@@ -65,8 +65,8 @@ export class CaveProps {
       const count = frame.active ? Math.ceil((frame.width + FRAME_WIDTH * 2) / layer.spacing) + 3 : 0;
       while (pool.length < count) {
         pool.push({
-          image: this.scene.add.image(0, 0, KEY, 0).setOrigin(0.5, 1).setDepth(layer.depth).setScrollFactor(0),
-          glow: this.scene.add.image(0, 0, GLOW_KEY).setDepth(layer.depth + 0.05).setScrollFactor(0)
+          image: this.scene.add.image(0, 0, KEY, 0).setOrigin(0.5, 1).setDepth(layer.depth).setScrollFactor(0, 1),
+          glow: this.scene.add.image(0, 0, GLOW_KEY).setDepth(layer.depth + 0.05).setScrollFactor(0, 1)
             .setBlendMode(Phaser.BlendModes.ADD),
         });
       }

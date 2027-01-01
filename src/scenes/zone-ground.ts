@@ -65,7 +65,7 @@ export class ZoneGround {
     if (existing) return existing;
     const key = textureKey('orutar');
     const height = this.scene.textures.get(key).getSourceImage().height;
-    const created = this.scene.add.tileSprite(0, 0, SLICE, height, key).setOrigin(0, 0).setDepth(this.depth).setScrollFactor(0);
+    const created = this.scene.add.tileSprite(0, 0, SLICE, height, key).setOrigin(0, 0).setDepth(this.depth).setScrollFactor(0, 1);
     this.slices.push(created);
     return created;
   }

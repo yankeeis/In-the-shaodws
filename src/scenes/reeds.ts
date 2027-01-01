@@ -32,7 +32,7 @@ export class Reeds {
     const first = Math.floor((frame.camX - FRAME_WIDTH) / SPACING) - 1;
     const count = frame.active ? Math.ceil((frame.width + FRAME_WIDTH * 2) / SPACING) + 3 : 0;
     while (this.pool.length < count) {
-      this.pool.push(this.scene.add.image(0, 0, KEY, 0).setOrigin(0.5, 1).setDepth(DEPTH).setScrollFactor(0));
+      this.pool.push(this.scene.add.image(0, 0, KEY, 0).setOrigin(0.5, 1).setDepth(DEPTH).setScrollFactor(0, 1));
     }
     this.pool.forEach((image, slot) => {
       const index = first + slot;

@@ -70,7 +70,7 @@ export class Grass {
       const first = Math.floor((frame.camX - TEXTURE_WIDTH) / layer.spacing);
       const count = frame.active ? Math.ceil((frame.width + TEXTURE_WIDTH * 2) / layer.spacing) + 1 : 0;
       while (pool.length < count) {
-        pool.push(this.scene.add.image(0, 0, textureKey(0)).setOrigin(0.5, 1).setDepth(layer.depth).setScrollFactor(0));
+        pool.push(this.scene.add.image(0, 0, textureKey(0)).setOrigin(0.5, 1).setDepth(layer.depth).setScrollFactor(0, 1));
       }
       pool.forEach((image, slot) => {
         image.setVisible(slot < count);
