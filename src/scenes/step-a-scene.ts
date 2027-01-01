@@ -111,9 +111,10 @@ const SAVE_KEY = 'in-the-shadows-step-a-v1';
 const FONT = '"Jersey 10", sans-serif';
 const WORLD_W = 19500;
 const FAR_OFFSETS: Readonly<Record<string, number>> = { 'orutar-far': 320, 'nashum-far': 233, 'veinash-far': 320 };
-const STASH_X = 650;
+const STASH_X = 365;
 const STASH_REACH = 44;
-const STASH_HEIGHT = 46;
+const STASH_HEIGHT = 56;
+const STASH_GLOW_KEY = 'stash-glow';
 const farScroll = (key: string, camX: number, factor: number): number => {
   const offset = FAR_OFFSETS[key];
   if (offset === undefined) return camX * factor;
@@ -4108,7 +4109,21 @@ export class StepAScene extends Phaser.Scene {
     image.setDisplaySize(Math.round(STASH_HEIGHT * image.width / image.height), STASH_HEIGHT);
     const label = this.add.text(0, -STASH_HEIGHT - 6, 'Skrynia', { fontFamily: FONT, fontSize: '14px', color: '#F2BF4C' })
       .setOrigin(0.5, 1).setStroke('#17100c', 4);
-    node.add([image, label]);
+    if (!this.textures.exists(STASH_GLOW_KEY)) {
+      const texture = this.textures.createCanvas(STASH_GLOW_KEY, 128, 128);
+      if (texture) {
+        const gradient = texture.context.createRadialGradient(64, 64, 4, 64, 64, 64);
+        gradient.addColorStop(0, 'rgba(255, 214, 120, 0.95)');
+        gradient.addColorStop(0.45, 'rgba(242, 170, 70, 0.45)');
+        gradient.addColorStop(1, 'rgba(242, 170, 70, 0)');
+        texture.context.fillStyle = gradient;
+        texture.context.fillRect(0, 0, 128, 128);
+        texture.refresh();
+      }
+    }
+    const glow = this.add.image(0, -STASH_HEIGHT / 2, STASH_GLOW_KEY).setDisplaySize(112, 92).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.75);
+    this.tweens.add({ targets: glow, alpha: 0.45, duration: 1100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    node.add([glow, image, label]);
     this.stash = { node, image };
   }
 
