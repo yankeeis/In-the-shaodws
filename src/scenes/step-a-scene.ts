@@ -17,7 +17,7 @@ import { Atmosphere } from './atmosphere';
 import { Grass } from './grass';
 import { HeroDust } from './hero-dust';
 import { HeroScarf } from './hero-scarf';
-import { SwampGround } from './swamp-ground';
+import { ZoneGround, hasPaintedGround } from './zone-ground';
 import { HeroEmissive, HouseEmissive } from './hero-emissive';
 import { loadSettings } from '../game/settings';
 import type { TownHouse } from '../game/town-lights';
@@ -54,7 +54,7 @@ import type { SkillDef } from '../game/skills';
 import { ANGRY_LINES, BROTHER_HOUSE_X, BROTHER_NAME, FLASK_DAMAGE_MULTIPLIER, FLASK_MAX, FLASK_PRICE, FORGIVE_LINES, BROTHER_FOUND_X, FOUND_BROTHER_LINES, NOTE_LINES, OFFER_LINES, ORE_BUNDLE, ORE_PRICE, SAVED_LINES, SHADE_LINES, brotherPoints, brotherTrades, curesReady, emptyBrother, oreLeft, parseBrother, smithDiscounted } from '../game/brother-quest';
 import type { BrotherPoint, BrotherState } from '../game/brother-quest';
 import { AIR_JUMPS, COMBO_SWING_ANIMS, FINISHER_BEHIND_PX, FINISHER_DAMAGE, FINISHER_HIT_MS, FINISHER_MS, PARRY_ANIM_MS, PARRY_COOLDOWN_MS, PARRY_CUE_MS, PARRY_STUN_MS, finisherFrame, finisherX, parries } from '../game/combat';
-import { MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
+import { CHEST_ORE, MINE_IMPACT_T, MINE_SWING_MS, crackStage, mineImpactAllowed, mobOreDrop, parseOreCount, pickaxeAngle, resolveContextAction } from '../game/mining';
 import { cameraXForLocation, enemyNodeVisible, heroCanTargetEnemy } from '../game/targeting';
 import { beginCharge, endCharge, idleCharge, resolveMove } from '../game/controls';
 import type { ChargeState } from '../game/controls';
@@ -329,7 +329,7 @@ export class StepAScene extends Phaser.Scene {
   private heroEmissive!: HeroEmissive;
   private heroScarf!: HeroScarf;
   private heroDust!: HeroDust;
-  private swampGround!: SwampGround;
+  private zoneGround!: ZoneGround;
   private fx!: SkillFxLayer;
   private floatLayer!: Phaser.GameObjects.Container;
   private edgeGfx!: Phaser.GameObjects.Graphics;
@@ -450,7 +450,7 @@ export class StepAScene extends Phaser.Scene {
     trackSceneLoading(this);
     loadHero(this);
     HeroScarf.preload(this);
-    SwampGround.preload(this);
+    ZoneGround.preload(this);
     for (const key of ['town-bearded-idle', 'town-woman-idle', 'town-hat-man-idle']) {
       if (this.textures.exists(key)) continue;
       const sheet = sheetByKey(key);
@@ -715,7 +715,7 @@ export class StepAScene extends Phaser.Scene {
       this.propNodes.push({ x, node: this.add.image(0, 0, `veikai-${name}`).setOrigin(0.5, 1).setDepth(4) });
     }
     this.worldGfx = this.add.graphics().setDepth(5);
-    this.swampGround = new SwampGround(this, 5.01);
+    this.zoneGround = new ZoneGround(this, 5.01, LOCATIONS.map((location) => ({ zone: zoneAt(location.fromX).id, fromX: location.fromX, toX: location.toX })));
     this.chapterGfx = this.add.graphics().setDepth(11);
     for (const npc of NPCS) this.makeNpc(npc, DIALOGUES[npc.name]?.[0] ?? '');
     const houseLines = ['Lova dar šilta. Ant stalo dvi lėkštės — viena neliesta.', 'Ant sienos šeimos paveikslas. Figūros lieka, šešėlių po jomis nėra.', 'Vaiko žaislas prie durų. Namuose nieko nėra jau metus.'];
@@ -760,12 +760,6 @@ export class StepAScene extends Phaser.Scene {
     this.bossLine = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '20px', color: '#F3E6C8', align: 'center' })
       .setOrigin(0.5, 1).setStroke('#17100c', 5).setDepth(26).setVisible(false).setScrollFactor(0);
     this.autoHeld = false;
-    for (const x of [1080, 1550, 2010, 2480, 2900, 3300, 5000, 6100, 7200, 8700, 9900, 10920, 12300, 13500, 14360, 17160, 17700, 18380, 18980]) {
-      const node = this.add.image(0, 0, interactiveKey('ore-rock')).setOrigin(0.5, 1).setDepth(6);
-      const size = oreDisplaySize(3, 3, node.width, node.height); node.setDisplaySize(size.width, size.height);
-      const crack = this.add.graphics().setDepth(7);
-      this.ores.push({ x, hp: 3, maxHp: 3, respawnAt: 0, shakeUntil: 0, node, crack });
-    }
     this.buildLocationProps();
     this.fx = new SkillFxLayer(this);
     this.shadowFx = new ShadowFxLayer(this, mobOrigin, FONT);
@@ -1414,7 +1408,9 @@ export class StepAScene extends Phaser.Scene {
       this.openedChests.push(platform.id);
       window.localStorage.setItem(`${SAVE_KEY}-perch-chests`, this.openedChests.join(','));
       this.state.gold += gold;
+      this.gainOre(CHEST_ORE);
       this.floating(platform.x, platform.y - 60, `+${gold} auksas`, '#F2BF4C', 30, 1200);
+      this.floating(platform.x, platform.y - 84, `+${CHEST_ORE} rūdos`, '#d8c8a8', 30, 1200);
       this.fx.play('spark', platform.x, platform.y - 18, { tint: 0xf2bf4c, scale: 1.4 });
       sfx('levelup');
       this.save(); this.refreshUi();
@@ -3454,7 +3450,7 @@ export class StepAScene extends Phaser.Scene {
         const beforePower = this.heroPower();
         const result = upgradeGear(this.gear, piece.id, quote?.gold ?? this.state.gold, this.oreCount);
         if (!result.ok) {
-          this.toast(result.reason === 'ore' ? 'Neužtenka rūdos — kask Shoketh' : result.reason === 'gold' ? 'Neužtenka aukso' : 'Jau +10');
+          this.toast(result.reason === 'ore' ? 'Neužtenka rūdos — ji krenta iš priešų' : result.reason === 'gold' ? 'Neužtenka aukso' : 'Jau +10');
           return;
         }
         this.state.gold -= this.smithPrice(result.cost.gold);
@@ -3754,7 +3750,6 @@ export class StepAScene extends Phaser.Scene {
   }
   private bagItems(): { id: string; name: string; desc: string; rarity: string; icon: string; count: number }[] {
     const items: { id: string; name: string; desc: string; rarity: string; icon: string; count: number }[] = [];
-    items.push({ id: 'pickaxe', name: 'Kirtiklis', desc: 'Rūdai kasti · Įrankis', rarity: 'common', icon: ICONS.pickaxe, count: 1 });
     for (const piece of this.gear.owned) {
       const worn = this.gear.equipped[piece.slot] === piece.id;
       items.push({
@@ -4551,16 +4546,22 @@ export class StepAScene extends Phaser.Scene {
     ore.respawnAt = now + 45000;
     ore.node.setVisible(false);
     ore.crack.setVisible(false);
-    this.oreCount += 1;
-    this.questOre += 1;
-    for (const doneId of recordSideMine(this.codex)) {
-      const doneQuest = SIDE_QUESTS.find((q) => q.id === doneId);
-      if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
-    }
+    this.gainOre(1);
     this.floating(ore.x, groundAt(ore.x) - 52, '+1 rūda', '#F2BF4C');
     this.toast(`Rūda +1 (${this.oreCount})`);
     sfx('coin');
     this.save(); this.refreshUi();
+  }
+
+  private gainOre(amount: number): void {
+    this.oreCount += amount;
+    this.questOre += amount;
+    for (let unit = 0; unit < amount; unit += 1) {
+      for (const doneId of recordSideMine(this.codex)) {
+        const doneQuest = SIDE_QUESTS.find((q) => q.id === doneId);
+        if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
+      }
+    }
   }
 
   private drawCracks(ore: Ore): void {
@@ -5326,6 +5327,11 @@ export class StepAScene extends Phaser.Scene {
       if (doneQuest) this.toast(`Šalutinė užduotis įvykdyta: ${doneQuest.title} — grįžk pas ${doneQuest.giver}`);
     }
     this.state.gold += Math.floor(killGold * (1 + this.effects().goldPct) + Math.random());
+    const mobOre = enemy.behaviour === 'boss' ? 0 : mobOreDrop(Math.random());
+    if (mobOre > 0) {
+      this.gainOre(mobOre);
+      this.floating(enemy.x, this.floorOf(enemy) - 128, `+${mobOre} rūda`, '#d8c8a8');
+    }
     // All classes/skills/Auto funnel through damageEnemy, so counting here
     // covers every kill. Counts even before Dulkan (stage < 3).
     if (enemy.drop === 'sakai') {
@@ -5511,7 +5517,7 @@ export class StepAScene extends Phaser.Scene {
       const points: Phaser.Math.Vector2[] = [];
       for (let wx = segFrom; wx <= segTo; wx += 18) points.push(new Phaser.Math.Vector2(wx - this.camX, this.groundScreenY + groundAt(wx)));
       points.push(new Phaser.Math.Vector2(segTo - this.camX, this.groundScreenY + groundAt(segTo)));
-      gfx.fillStyle(zoneAt(location.fromX).id === 'nashum' ? 0x000000 : location.ground, 1);
+      gfx.fillStyle(hasPaintedGround(zoneAt(location.fromX).id) ? 0x000000 : location.ground, 1);
       gfx.fillPoints([...points, new Phaser.Math.Vector2(segTo - this.camX, height), new Phaser.Math.Vector2(segFrom - this.camX, height)], true);
       gfx.lineStyle(3, 0x3d3a33, 1);
       gfx.strokePoints(points, false);
@@ -5519,7 +5525,7 @@ export class StepAScene extends Phaser.Scene {
     const startCol = Math.floor((this.camX - 60) / 46);
     for (let col = startCol; col * 46 < this.camX + width + 60; col += 1) {
       const wx = col * 46;
-      if (zoneAt(wx).id === 'nashum') continue;
+      if (hasPaintedGround(zoneAt(wx).id)) continue;
       gfx.fillStyle(zoneAt(wx).stone, 1);
       for (let row = 0; row < 7; row += 1) {
         const cx = wx - this.camX + (row % 2) * 23;
@@ -5528,8 +5534,7 @@ export class StepAScene extends Phaser.Scene {
         gfx.fillEllipse(cx, cy, 42, 26);
       }
     }
-    const swamp = LOCATIONS.filter((location) => zoneAt(location.fromX).id === 'nashum');
-    this.swampGround.update({ fromX: Math.min(...swamp.map((location) => location.fromX)), toX: Math.max(...swamp.map((location) => location.toX)), camX: this.camX, groundY: this.groundScreenY, groundAt });
+    this.zoneGround.update({ camX: this.camX, groundY: this.groundScreenY, groundAt });
     this.drawZoneProps(gfx, width);
     this.drawChapterEffects();
     if (place.id === 'veikai') this.drawVeikaiWindows(gfx, width);

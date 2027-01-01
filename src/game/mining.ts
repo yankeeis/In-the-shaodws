@@ -62,3 +62,8 @@ export const pickaxeAngle = (t: number, facing: number): number => {
   }
   return angle * (facing < 0 ? -1 : 1);
 };
+
+export const CHEST_ORE = 5;
+export const MOB_ORE_CHANCE = 1 / 3;
+
+export const mobOreDrop = (roll: number): number => (roll < MOB_ORE_CHANCE ? 1 : 0);

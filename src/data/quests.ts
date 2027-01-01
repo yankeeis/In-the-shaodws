@@ -284,6 +284,6 @@ export function reconcileQuestInteractProgress(state: QuestState, doneInteracts:
 }
 export function sideQuestHint(heroLevel: number): string {
   return heroLevel >= 3
-    ? 'Šalutinė: Įkaitęs priekalas — atnešk Dulkan 10 rūdos iš Shoketh uolų.'
+    ? 'Šalutinė: Įkaitęs priekalas — surink Dulkan rūdos iš priešų ir skrynių.'
     : 'Šalutinė: medžiok Shoilk prie vartų ir rink patirtį.';
 }
