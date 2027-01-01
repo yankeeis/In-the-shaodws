@@ -73,5 +73,18 @@ export const resolveAnim = (
 };
 
 /** Jump pose frame: rising vs falling (existing run-sheet frames). */
+export const DOUBLE_JUMP_FLIP_MS = 300;
+
+export const assassinJumpFrame = (vy: number, flipLeftMs: number): number => {
+  if (flipLeftMs > DOUBLE_JUMP_FLIP_MS / 2) return 5;
+  if (flipLeftMs > 0) return 6;
+  if (vy < -380) return 1;
+  if (vy < -150) return 2;
+  return vy < 120 ? 3 : 4;
+};
+
+export const rollFrame = (leftMs: number, totalMs: number): number =>
+  Math.min(5, Math.max(0, Math.floor((1 - leftMs / totalMs) * 6)));
+
 export const jumpFrame = (vy: number, heroKind: string): number =>
   vy < 0 ? (heroKind === 'archer' ? 3 : 1) : 5;

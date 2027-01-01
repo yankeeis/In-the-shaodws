@@ -77,7 +77,7 @@ import type { BossLoadingOptions } from '../ui/boss-loading';
 import type { BossArenaState } from '../game/boss-arena';
 import { BOSS_LOCATIONS, LOCATIONS, bossLocationStatus, clampBossArenaX, travelStatuses, walkStatus, deathRespawnLocation, deathRespawnX, hasCampfire, locationAt, locationById, lockedBossMessage, parseDefeatedBosses, parseReachedLocations, setVeitarGate, VEITAR_GATE, ENEMY_RESPAWN_MS, BOSS_RESPAWN_MS, respawnReady } from '../game/locations';
 import type { BossLocationDef, LocationDef, ProgressState } from '../game/locations';
-import { createAnimMachine, jumpFrame, requestAnim, resolveAnim } from '../game/animation-state';
+import { DOUBLE_JUMP_FLIP_MS, assassinJumpFrame, createAnimMachine, jumpFrame, rollFrame, requestAnim, resolveAnim } from '../game/animation-state';
 import { writeSaveEntries } from '../game/reset';
 import { INTERACTIVE_SPRITES, INTERACT_SPRITES, PROP_HEIGHTS, WORLD_PROPS, interactVisible, interactiveFile, interactiveKey, oreDisplaySize, secretSprite } from '../game/interactives';
 import { LOCATION_TRANSITION, crossingArrivalX, locationTransitionContent } from '../game/location-transition';
@@ -223,6 +223,7 @@ export class StepAScene extends Phaser.Scene {
   private brotherHouse: Phaser.GameObjects.Image | null = null;
   private stoneSkin = false;
   private airJumps = 0;
+  private flipUntil = 0;
   private parryAt = -10000;
   private parryReadyAt = 0;
   private parried: Enemy | null = null;
@@ -493,7 +494,7 @@ export class StepAScene extends Phaser.Scene {
     this.shadows = parseShadows(window.localStorage.getItem(`${SAVE_KEY}-shadows`));
     this.lostGold = parseLostGold(window.localStorage.getItem(`${SAVE_KEY}-lost`)); this.ownShadow = null;
     this.shadowHeard = window.localStorage.getItem(`${SAVE_KEY}-shadow-heard`) === '1'; this.shadowFarewell = false;
-    this.lastTap = { dir: 0, at: -100000 }; this.dodgeUntil = 0; this.dodgeReadyAt = 0;
+    this.lastTap = { dir: 0, at: -100000 }; this.dodgeUntil = 0; this.dodgeReadyAt = 0; this.flipUntil = 0;
     this.shadowDrop = null; this.shadowAt = 0; this.shadowGuardUntil = 0; this.heroTab = 'gear';
     const spawn = locationById(window.localStorage.getItem(`${SAVE_KEY}-spawn`) ?? '');
     window.localStorage.removeItem(`${SAVE_KEY}-spawn`);
@@ -565,7 +566,7 @@ export class StepAScene extends Phaser.Scene {
 
   private makeStage1Anims(): void {
     if (!this.anims.exists('morvena-idle')) this.anims.create({ key: 'morvena-idle', frames: this.anims.generateFrameNumbers('morvena-hover', { start: 0, end: 5 }), frameRate: 9, repeat: -1 });
-    for (const [key, end, duration] of [['assassin-atk2', 3, 300], ['assassin-atk3', 5, 360], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
+    for (const [key, end, duration] of [['assassin-atk2', 5, 300], ['assassin-atk3', 5, 360], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
@@ -3974,6 +3975,7 @@ export class StepAScene extends Phaser.Scene {
     if (this.grounded) this.airJumps = AIR_JUMPS;
     else if (this.airJumps > 0) {
       this.airJumps -= 1;
+      this.flipUntil = this.time.now + DOUBLE_JUMP_FLIP_MS;
       this.fx.play('smoke', this.heroX, this.heroY + 4, { scale: 0.7, tint: 0xcbb8ff });
     } else return;
     this.vy = -640;
@@ -4062,7 +4064,7 @@ export class StepAScene extends Phaser.Scene {
       this.heroY = enemy.perch ? enemy.perch.y : groundAt(landing); this.vy = 0; this.grounded = true;
       this.facing = enemy.x >= landing ? 1 : -1;
       this.fx.play('smoke', landing, this.heroY + 4, { tint: SHADOW_VIOLET, behind: true });
-      this.heroSprite.play({ key: 'assassin-attack', startFrame: 1 }, false);
+      this.heroSprite.play('assassin-strike', false);
       this.heroSprite.setFlipX(this.facing < 0);
       this.heroLunge(12, 90);
       this.time.delayedCall(70, () => {
@@ -5939,7 +5941,11 @@ export class StepAScene extends Phaser.Scene {
       { moving: move !== 0, grounded: this.grounded, dead: this.animMachine.state === 'death' }, time);
     if (animState === 'jump') {
       this.heroSprite.stop();
-      this.heroSprite.setTexture(`${this.heroKind}-run`, jumpFrame(this.vy, this.heroKind));
+      if (this.heroKind === 'assassin') this.heroSprite.setTexture('assassin-jump', assassinJumpFrame(this.vy, this.flipUntil - time));
+      else this.heroSprite.setTexture(`${this.heroKind}-run`, jumpFrame(this.vy, this.heroKind));
+    } else if (this.heroKind === 'assassin' && time < this.dodgeUntil && (animState === 'run' || animState === 'idle')) {
+      this.heroSprite.stop();
+      this.heroSprite.setTexture('assassin-roll', rollFrame(this.dodgeUntil - time, DODGE_MS));
     } else if (this.aiming && (animState === 'run' || animState === 'idle')) {
       this.showAim();
     } else if (animState === 'run' || animState === 'idle') {

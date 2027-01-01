@@ -18,6 +18,9 @@ const STRIPS: readonly (readonly [string, string])[] = [
   ['assassin-idle', 'assassin_idle.png'],
   ['assassin-run', 'assassin_run.png'],
   ['assassin-attack', 'assassin_attack.png'],
+  ['assassin-roll', 'assassin_roll.png'],
+  ['assassin-jump', 'assassin_jump.png'],
+  ['assassin-charge', 'assassin_charge.png'],
   ['archer-idle', 'archer_idle.png'],
   ['archer-run', 'archer_run.png'],
   ['archer-attack', 'archer_attack.png'],
@@ -70,8 +73,9 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
     { key: 'archer-ready', sheet: 'archer-draw', frames: [4, 5], frameRate: 9, repeat: -1 },
     { key: 'mage-draw', sheet: 'mage-attack', frames: [0, 1, 2], frameRate: 10, repeat: 0 },
     { key: 'mage-ready', sheet: 'mage-attack', frames: [3, 4, 5], frameRate: 10, repeat: -1 },
-    { key: 'assassin-draw', sheet: 'assassin-attack', frames: [0], frameRate: 8, repeat: 0 },
-    { key: 'assassin-ready', sheet: 'assassin-attack', frames: [5, 0], frameRate: 6, repeat: 0 },
+    { key: 'assassin-draw', sheet: 'assassin-charge', frames: [0, 1], frameRate: 8, repeat: 0 },
+    { key: 'assassin-ready', sheet: 'assassin-charge', frames: [2, 1], frameRate: 6, repeat: -1 },
+    { key: 'assassin-strike', sheet: 'assassin-charge', frames: [3, 4, 5, 5, 6], frameRate: 14, repeat: 0 },
   ];
   for (const def of held) {
     if (!scene.anims.exists(def.key)) {
@@ -84,7 +88,7 @@ export const makeHeroAnims = (scene: Phaser.Scene): void => {
   for (const kind of ['assassin', 'archer', 'mage'] as const) {
     const key = `${kind}-jump`;
     if (!scene.anims.exists(key)) {
-      scene.anims.create({ key, frames: [{ key: `${kind}-run`, frame: kind === 'archer' ? 3 : 1 }], frameRate: 1, repeat: 0 });
+      scene.anims.create({ key, frames: [kind === 'assassin' ? { key: 'assassin-jump', frame: 2 } : { key: `${kind}-run`, frame: kind === 'archer' ? 3 : 1 }], frameRate: 1, repeat: 0 });
     }
   }
 };
