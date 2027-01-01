@@ -1343,7 +1343,8 @@ export class StepAScene extends Phaser.Scene {
     if (!this.bossArena || this.finisher || this.transitioning || this.animMachine.state === 'death' || now < this.parryReadyAt) return;
     if (this.sheet && !this.sheet.classList.contains('hidden')) return;
     const boss = this.enemies.find((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
-    if (boss) this.facing = boss.x >= this.heroX ? 1 : -1;
+    const threatX = this.axe && !this.axe.parried ? this.axe.x : boss?.x;
+    if (threatX !== undefined) this.facing = threatX >= this.heroX ? 1 : -1;
     this.parryAt = now;
     this.shieldUntil = 0;
     this.parryReadyAt = now + PARRY_COOLDOWN_MS;
@@ -1502,7 +1503,7 @@ export class StepAScene extends Phaser.Scene {
     if (!axe) return;
     const heading = axe.returning ? Math.sign(enemy.x - axe.x) || -axe.dir : axe.dir;
     axe.x += heading * KETHTAR_AXE_SPEED * (axe.parried ? 1.6 : 1) * dt;
-    if (!axe.returning && Math.abs(axe.x - axe.fromX) >= KETHTAR_AXE_RANGE) axe.returning = true;
+    if (!axe.returning && Math.abs(axe.x - axe.fromX) >= KETHTAR_AXE_RANGE) { axe.returning = true; axe.hit = false; }
     axe.sprite.setPosition(axe.x - this.camX, this.groundScreenY + groundAt(axe.x) - 40).setFrame(Math.floor(time / 60) % 6);
     const gap = axe.x - this.heroX;
     if (!axe.hit && !axe.parried) {
