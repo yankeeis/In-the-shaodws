@@ -5234,7 +5234,6 @@ export class StepAScene extends Phaser.Scene {
       enemy.sprite.setTint(0x5a4660);
       this.tweens.killTweensOf(enemy.sprite);
       this.tweens.add({ targets: enemy.sprite, x: away * 16, angle: away * 24, alpha: 0, scaleY: enemy.scale * 0.6, duration: enemy.behaviour === 'boss' ? 900 : 380, ease: 'Quad.easeIn' });
-      this.fx.play('smoke', at.x, this.floorOf(enemy) + 4, { scale: enemy.behaviour === 'boss' ? 1.6 : 0.8 });
     }
     if (enemy === this.morvenaEnemy) {
       this.tweens.killTweensOf(enemy.sprite);
