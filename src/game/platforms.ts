@@ -42,5 +42,14 @@ export const onPlatformX = (platform: Platform, x: number): boolean =>
 export const floorAt = (platforms: readonly Platform[], x: number, feetY: number, groundY: number): number =>
   platforms.reduce((floor, platform) => (onPlatformX(platform, x) && platform.y >= feetY - 1 && platform.y < floor ? platform.y : floor), groundY);
 
+export const sameLevel = (
+  platforms: readonly Platform[], heroX: number, heroY: number, grounded: boolean, perch: Platform | null,
+): boolean => {
+  const below = floorAt(platforms, heroX, heroY, Number.POSITIVE_INFINITY);
+  const support = platforms.find((platform) => platform.y === below && onPlatformX(platform, heroX));
+  if (support) return perch?.id === support.id;
+  return perch === null || (!grounded && Math.abs(perch.y - heroY) <= 60);
+};
+
 export const parseOpenedChests = (raw: string | null): string[] =>
   raw ? raw.split(',').filter((id) => id.length > 0) : [];

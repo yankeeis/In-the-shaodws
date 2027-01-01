@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHOKETH_PLATFORMS, buildPlatforms, floorAt, parseOpenedChests } from '../src/game/platforms';
+import { SHOKETH_PLATFORMS, buildPlatforms, floorAt, parseOpenedChests, sameLevel } from '../src/game/platforms';
 
 const platforms = buildPlatforms(SHOKETH_PLATFORMS, () => 0);
 
@@ -15,6 +15,17 @@ describe('platforms', () => {
       expect(platform.rise).toBeLessThan(250);
       expect(platform.x + platform.width / 2).toBeLessThan(3820);
     }
+  });
+
+  it('keeps fights on one level', () => {
+    const first = platforms[0] ?? null;
+    const third = platforms[2] ?? null;
+    expect(sameLevel(platforms, 1330, -90, true, null)).toBe(false);
+    expect(sameLevel(platforms, 1330, -90, true, first)).toBe(true);
+    expect(sameLevel(platforms, 1330, -90, true, third)).toBe(false);
+    expect(sameLevel(platforms, 1330, -130, false, null)).toBe(false);
+    expect(sameLevel(platforms, 1230, 0, true, null)).toBe(true);
+    expect(sameLevel(platforms, 1660, 0, true, third)).toBe(false);
   });
 
   it('reads opened chests', () => {
