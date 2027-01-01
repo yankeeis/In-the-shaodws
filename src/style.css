@@ -859,6 +859,4 @@ body.reduced-motion .boss-loading, body.reduced-motion .boss-loading * { transit
 .hero-card:disabled { opacity: 0.4; filter: grayscale(1); cursor: default; }
 .hero-card:disabled .skill-icons { pointer-events: none; }
 .step-a-ui .brother-choice { display: block; width: 100%; margin-bottom: 8px; }
-.step-a-ui .sa-act { position: relative; }
-.step-a-ui .sa-parry { position: absolute; right: 190px; bottom: 96px; width: 72px; height: 72px; display: grid; place-items: center; pointer-events: auto; touch-action: none; border: 2px solid #ffd76a; border-radius: 6px; background: rgba(28,20,12,.92); color: #ffd76a; font: inherit; font-size: 15px; }
-.step-a-ui .sa-parry[hidden] { display: none; }
+.step-a-ui .sa-action.parry-now { border-color: #ffd76a; background: #ffd76a; color: #1c140c; box-shadow: 0 0 18px 6px rgba(255,215,106,.85); }

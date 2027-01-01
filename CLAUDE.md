@@ -29,6 +29,6 @@ Lietuviškas tamsus pikselinis RPG telefono naršyklei (Phaser + TypeScript + Vi
 ## Kur sustota (2027-01-01)
 Planas: `docs/skyrius-1-planas.md`. 1–3 žingsniai padaryti (brolis: `src/game/brother-quest.ts`, be runų).
 Lankininkas ir magas užrakinti (Mariaus noru), progresas netrinamas.
-Kova iš `docs/kova.md` įdėta (2027-01-01): combo kadrai, dvigubas šuolis, parry (mygtukas / F), finišavimas; `src/game/combat.ts`. Tarren bangų ir kitų šūvių atmušti negalima. Toliau laukti Mariaus pastabų.
+Kova iš `docs/kova.md` įdėta (2027-01-01): combo kadrai, dvigubas šuolis, parry (puolimo mygtukas virsta skydu / F), finišavimas; `src/game/combat.ts`. Tarren bangų ir kitų šūvių atmušti negalima. Toliau laukti Mariaus pastabų.
 Kethtar perdarytas (`src/game/kethtar.ts`, paveikslai `kethtar_*.png`). Testui įjungta `KETHTAR_TEST_ENDLESS_HP = true`: kovoje gyvybės nesibaigia nei herojui, nei bosui; Mariui pasakius, kad išbandė, išjungti.
 Netikrinta: ar bosai su naujais talentais ir setu ne per lengvi.

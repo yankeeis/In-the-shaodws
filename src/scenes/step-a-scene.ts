@@ -225,7 +225,7 @@ export class StepAScene extends Phaser.Scene {
   private parryCued = 0;
   private finisher: { readonly foe: Enemy; readonly startedAt: number; readonly fromX: number; readonly toX: number; readonly facing: number; hit: boolean } | null = null;
   private finisherShade: Phaser.GameObjects.Rectangle | null = null;
-  private parryBtn: HTMLButtonElement | null = null;
+  private shieldUntil = 0;
   private hp = 150;
   private heroX = 430;
   private heroY = 0;
@@ -490,7 +490,7 @@ export class StepAScene extends Phaser.Scene {
     Object.assign(this.animMachine, createAnimMachine());
     this.held.clear(); this.keys.clear();
     this.enemies.length = 0; this.ores.length = 0; this.npcs.length = 0;
-    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0;
+    this.layers.length = 0; this.houses.length = 0; this.interacts.length = 0; this.skillBtns.length = 0; this.floatPool.length = 0; this.tabletNodes = []; this.campfireNodes = []; this.gateNodes = []; this.secretNodes = []; this.propNodes = []; this.graveNodes = []; this.heldPointers.clear(); this.brotherNodes = []; this.stoneSkin = false; this.axe = null; this.kethtarParries = 0; this.parried = null; this.finisher = null; this.finisherShade = null; this.parryAt = -10000; this.parryReadyAt = 0; this.shieldUntil = 0;
     loadSession(240).player.heroClass = 'assassin';
     this.heroKind = loadSession(240).player.heroClass;
     this.brother = parseBrother(window.localStorage.getItem(`${SAVE_KEY}-brother`));
@@ -1334,6 +1334,7 @@ export class StepAScene extends Phaser.Scene {
   private parryCue(enemy: Enemy, msLeft: number): void {
     if (msLeft > PARRY_CUE_MS || msLeft <= 0 || this.time.now < this.parryCued) return;
     this.parryCued = this.time.now + PARRY_CUE_MS + 120;
+    this.shieldUntil = this.time.now + msLeft + 60;
     this.floating(enemy.x, groundAt(enemy.x) - enemy.height - 40, 'DABAR!', '#ffd76a', 10, PARRY_CUE_MS);
   }
 
@@ -1344,6 +1345,7 @@ export class StepAScene extends Phaser.Scene {
     const boss = this.enemies.find((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
     if (boss) this.facing = boss.x >= this.heroX ? 1 : -1;
     this.parryAt = now;
+    this.shieldUntil = 0;
     this.parryReadyAt = now + PARRY_COOLDOWN_MS;
     this.animMachine.until = 0;
     requestAnim(this.animMachine, { state: 'attack', until: now + PARRY_ANIM_MS }, now);
@@ -2154,7 +2156,6 @@ export class StepAScene extends Phaser.Scene {
           <button type="button" class="sa-move-btn" data-hold="right" aria-label="Dešinėn">${ICONS.right}</button>
         </div>
         <div class="sa-act">
-          <button type="button" class="sa-parry" aria-label="Atmušti" hidden>ATMUŠ</button>
           <button type="button" class="sa-jump" aria-label="Šokti">${ICONS.jump}</button>
           <button type="button" class="sa-action" aria-label="Veiksmas">${ICONS.sword}</button>
         </div>
@@ -2238,8 +2239,6 @@ export class StepAScene extends Phaser.Scene {
       button.addEventListener('pointercancel', off);
       button.addEventListener('lostpointercapture', off);
     });
-    this.parryBtn = overlay.querySelector<HTMLButtonElement>('.sa-parry');
-    this.parryBtn?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.parry(); });
     overlay.querySelector('.sa-jump')?.addEventListener('pointerdown', (event) => { event.preventDefault(); this.jump(); });
     this.actionBtn?.addEventListener('pointerdown', (event) => {
       event.preventDefault();
@@ -4010,6 +4009,7 @@ export class StepAScene extends Phaser.Scene {
   }
 
   private pressAttack(source: ChargeSource): boolean {
+    if (this.bossArena && this.time.now < this.shieldUntil) { this.parry(); return false; }
     if (this.charge.source !== null) return false;
     if (this.contextKind() !== 'attack' || (this.sheet && !this.sheet.classList.contains('hidden'))) {
       this.contextAction();
@@ -5745,7 +5745,6 @@ export class StepAScene extends Phaser.Scene {
       if (Math.abs(ground - this.heroY) < 0.5) this.heroY = ground;
     }
     this.updateFinisher(this.time.now);
-    if (this.parryBtn) this.parryBtn.hidden = !this.enemies.some((enemy) => enemy.alive && enemy.kind === this.bossArena?.kind);
     const wide = this.heroSprite.texture.key.startsWith('assassin-atk2') || this.heroSprite.texture.key === 'assassin-atk3' || this.heroSprite.texture.key === 'assassin-parry' || this.heroSprite.texture.key === 'assassin-fin';
     const half = this.heroSprite.frame.width / 2;
     if (wide) this.heroSprite.setOrigin(this.heroSprite.flipX ? (half - 16) / (half * 2) : 0.5, 79 / 82);
@@ -5894,7 +5893,9 @@ export class StepAScene extends Phaser.Scene {
     }
     // Context action icon + skill cooldowns
     const kind = this.contextKind();
-    const icon = kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
+    const shield = this.bossArena !== null && this.time.now < this.shieldUntil;
+    this.actionBtn?.classList.toggle('parry-now', shield);
+    const icon = shield ? ICONS.shield : kind === 'interact' && !this.nearestInteract() && !this.shadowInReach() && this.nearestGate() ? ICONS.gate : kind === 'talk' || kind === 'interact' ? ICONS.talk : kind === 'mine' ? ICONS.pickaxe : this.weaponIcon();
     if (this.actionBtn && this.actionBtn.dataset['icon'] !== icon) {
       this.actionBtn.dataset['icon'] = icon;
       this.actionBtn.innerHTML = icon;
