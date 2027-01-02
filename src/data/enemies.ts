@@ -19,12 +19,12 @@ export const ENEMIES: Record<EnemyKind, {
   fixedLevel?: number; xp?: number;
 }> = {
   morvena: { name: 'Morvena', hpMult: 1, damageMult: 1, speed: 100, height: 120, attackRange: 80, attackCooldownMs: 1000, drop: 'kandies širdis', gold: 2000, behaviour: 'boss', fixedLevel: 30, xp: 3000 },
-  shoilk: { name: 'Shoilk', hpMult: 0.8, damageMult: 0.8, speed: 88, height: 28, attackRange: 46, attackCooldownMs: 1300, drop: 'pelenai', gold: 5, behaviour: 'melee' },
-  kethilk: { name: 'Kethilk', hpMult: 0.6, damageMult: 0.8, speed: 58, height: 35, attackRange: 230, attackCooldownMs: 1900, drop: 'kankorėžis', gold: 6, behaviour: 'pinecone' },
-  oruilk: { name: 'Oruilk', hpMult: 0.4, damageMult: 1.6, speed: 96, height: 28, attackRange: 44, attackCooldownMs: 700, drop: 'žiežirba', gold: 7, behaviour: 'explode' },
-  kethum: { name: 'Kethum', hpMult: 1.2, damageMult: 0.7, speed: 46, height: 40, attackRange: 50, attackCooldownMs: 1500, drop: 'sakai', gold: 9, behaviour: 'split' },
-  kethzi: { name: 'Kethzi', hpMult: 1, damageMult: 1.1, speed: 112, height: 48, attackRange: 50, attackCooldownMs: 950, drop: 'kailis', gold: 8, behaviour: 'melee' },
-  kethgra: { name: 'Kethgra', hpMult: 2.5, damageMult: 1.6, speed: 40, height: 76, attackRange: 66, attackCooldownMs: 1700, drop: 'kieta mediena', gold: 16, behaviour: 'melee' },
+  shoilk: { name: 'Shoilk', hpMult: 0.8, damageMult: 0.8, speed: 88, height: 40, attackRange: 46, attackCooldownMs: 1300, drop: 'pelenai', gold: 5, behaviour: 'melee' },
+  kethilk: { name: 'Kethilk', hpMult: 0.6, damageMult: 0.8, speed: 58, height: 46, attackRange: 230, attackCooldownMs: 1900, drop: 'kankorėžis', gold: 6, behaviour: 'pinecone' },
+  oruilk: { name: 'Oruilk', hpMult: 0.4, damageMult: 1.6, speed: 96, height: 32, attackRange: 44, attackCooldownMs: 700, drop: 'žiežirba', gold: 7, behaviour: 'explode' },
+  kethum: { name: 'Kethum', hpMult: 1.2, damageMult: 0.7, speed: 46, height: 54, attackRange: 50, attackCooldownMs: 1500, drop: 'sakai', gold: 9, behaviour: 'split' },
+  kethzi: { name: 'Kethzi', hpMult: 1, damageMult: 1.1, speed: 112, height: 54, attackRange: 50, attackCooldownMs: 950, drop: 'kailis', gold: 8, behaviour: 'melee' },
+  kethgra: { name: 'Kethgra', hpMult: 2.5, damageMult: 1.6, speed: 40, height: 80, attackRange: 66, attackCooldownMs: 1700, drop: 'kieta mediena', gold: 16, behaviour: 'melee' },
   // Boss HP multipliers tuned so boss HP stays ~394 / ~1164 despite stronger normals
   kethtar: { name: 'Kethtar', hpMult: 3.2, damageMult: 1.8, speed: 46, height: 85, attackRange: 82, attackCooldownMs: 1400, drop: 'laukymės raktas', gold: 90, behaviour: 'boss', fixedLevel: 4, xp: 130 },
   orunash: { name: 'Orunash', hpMult: 17, damageMult: 4.5, speed: 62, height: 140, attackRange: 96, attackCooldownMs: 1600, drop: 'kibirkštis', gold: 150, behaviour: 'boss', fixedLevel: 5, xp: 200 },
