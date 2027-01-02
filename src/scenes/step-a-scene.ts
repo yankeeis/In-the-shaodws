@@ -83,6 +83,7 @@ import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { PATH_BOSS, loadPath } from '../game/hero-path';
 import type { HeroPath } from '../game/hero-path';
+import { memoryScene } from '../game/memories';
 import { showUmbrakhChoice } from '../ui/umbrakh-choice';
 import { parseUmbrakhFate } from '../game/umbrakh-fate';
 import type { UmbrakhFate } from '../game/umbrakh-fate';
@@ -1201,7 +1202,10 @@ export class StepAScene extends Phaser.Scene {
       this.vy = 0; this.grounded = true; this.facing = side;
       this.positionWorld();
       this.save(); this.refreshUi();
-      if (gate.kind === 'shovei') this.bossSay(UMBRAKH_LINES.intro, 4200);
+      if (gate.kind === 'shovei') {
+        this.bossSay(`Umbrakh: „${UMBRAKH_LINES.intro}“`, 3400);
+        this.time.delayedCall(3900, () => { if (this.bossArena?.kind === 'shovei' && boss.alive) this.bossSay(`Tu: „${UMBRAKH_LINES.refusal}“`, 2600); });
+      }
     }, {
       kind: gate.kind, name: gate.name, epithet: content.intro.epithet, level: boss.level, mini: gate.mini,
       place: locationAt(bossTriggerX(gate)).name, intro: content.intro,
@@ -4831,7 +4835,8 @@ export class StepAScene extends Phaser.Scene {
       if (point.target === 'žibintas') this.foundLanterns.push(point.x);
       this.doneInteracts.push(`${point.target}:${point.x}`);
       if (point.target === 'fakelas') this.hp = this.heroMaxHp();
-      this.showRewardBanner(point.target === 'namas' ? 'Tuščias namas' : point.target === 'žibintas' ? 'Medkirčio žibintas' : point.target === 'kriaukle' ? 'Kriauklė' : point.target, [point.line]);
+      if (point.target === 'prisiminimas') { this.dialogueDone = null; this.playLines(memoryScene(this.doneInteracts.filter((done) => done.startsWith('prisiminimas:')).length), 'Prisiminimas'); }
+      else this.showRewardBanner(point.target === 'namas' ? 'Tuščias namas' : point.target === 'žibintas' ? 'Medkirčio žibintas' : point.target === 'kriaukle' ? 'Kriauklė' : point.target, [point.line]);
       this.applyQuestEvent('interact', point.target);
       const quest = QUESTS[this.questStage];
       if (quest?.event === 'interact') this.toast(`${quest.label} ${this.questProgress}/${quest.total}`);

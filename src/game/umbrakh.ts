@@ -123,6 +123,7 @@ export const UMBRAKH_PHASE_NAMES: Readonly<Record<UmbrakhPhase, string>> = {
 
 export const UMBRAKH_LINES = {
   intro: 'Tu atidarei man vartus. Atidaryk dar kartą, ir sesuo gyvens.',
+  refusal: 'Ne. Kartą jau sumokėjau visu miestu.',
   demon: 'Gana, karvedy. Toliau kalbėsiu aš.',
   wraith: 'Kūno nebereikia. Šešėliai liks man.',
   death: 'Mano kariai... aš tik norėjau juos parsivesti. Leisk man tai atidirbti.',
