@@ -14,24 +14,53 @@
     <meta name="apple-mobile-web-app-title" content="Shadows" />
     <title>In the Shadows</title>
     <style>
-      #boot-loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(9vh + env(safe-area-inset-top)) 16px calc(7vh + env(safe-area-inset-bottom));background:#0b0714 url('/assets/menu/boot.webp') center / cover no-repeat;color:#F2BF4C;font-family:Georgia,serif;z-index:99}
-      #boot-loading .boot-title{font-size:36px;letter-spacing:3px;text-align:center;text-shadow:0 2px 0 #000,0 0 18px #000}
-      #boot-loading .boot-foot{display:flex;flex-direction:column;align-items:center;gap:10px}
-      #boot-loading .boot-bar{width:min(320px,72vw);height:12px;border:2px solid #A98547;background:#17100c;overflow:hidden}
-      #boot-loading .boot-fill{height:100%;width:0;background:linear-gradient(90deg,#b9822e,#F2BF4C);animation:boot-fill 8s cubic-bezier(.1,.7,.3,1) forwards;transition:width 160ms ease-out}
-      #boot-loading .boot-text{color:#c9b18a;font-size:16px}
+      #boot-loading{position:fixed;inset:0;overflow:hidden;background:#0b0a1c;color:#c9b18a;font-family:Georgia,serif;z-index:99}
+      #boot-loading .boot-stage{--sw:max(100vw,calc(100vh * 720 / 1560));position:absolute;left:50%;top:calc((100vh - var(--sw) * 1560 / 720) * .5);width:var(--sw);aspect-ratio:720/1560;transform:translateX(-50%);container-type:inline-size;animation:boot-in 700ms ease-out}
+      #boot-loading .boot-scene{position:absolute;inset:0;overflow:hidden;background:url('/assets/menu/boot.webp') center / 100% 100% no-repeat;transform-origin:52% 46%;animation:boot-zoom 12s ease-out forwards}
+      #boot-loading .boot-hero{position:absolute;left:36.00%;top:32.96%;width:31.94%;height:21.42%;background:url('/assets/menu/boot-hero.webp') 0 0 / 1200% 100% no-repeat;animation:boot-wind 1.5s steps(12,jump-none) infinite}
+      #boot-loading .boot-logo{position:absolute;left:4.05%;top:57.05%;width:92.36%;aspect-ratio:798/528;background:url('/assets/menu/boot-logo.webp') center / 100% 100% no-repeat;animation:boot-halo 2.4s ease-in-out infinite alternate}
+      @media (min-aspect-ratio:3/4){#boot-loading .boot-stage{--sw:calc(100vh * 720 / 1560)}}
+      #boot-loading .boot-glow{position:absolute;border-radius:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;pointer-events:none}
+      #boot-loading .boot-moon{left:52.7%;top:26.2%;width:72%;aspect-ratio:1;background:radial-gradient(circle,rgba(160,165,255,.3) 24%,rgba(120,90,230,.2) 42%,transparent 70%);animation:boot-pulse 4s ease-in-out infinite alternate}
+      #boot-loading .boot-lamp{left:17.6%;top:47.8%;width:22%;aspect-ratio:1;background:radial-gradient(circle,rgba(255,190,80,.75),rgba(255,130,40,.25) 35%,transparent 70%);animation:boot-flicker 1.3s steps(6) infinite}
+      #boot-loading .boot-eye{left:57.9%;top:35.5%;width:5%;aspect-ratio:1;background:radial-gradient(circle,rgba(255,40,30,.95),rgba(255,30,20,.3) 35%,transparent 70%);animation:boot-eye 3.2s ease-in-out infinite}
+      #boot-loading .boot-mist{position:absolute;left:-60%;width:220%;height:12%;top:84%;background:radial-gradient(ellipse at 30% 50%,rgba(130,90,255,.28),transparent 45%),radial-gradient(ellipse at 72% 60%,rgba(130,90,255,.2),transparent 40%);mix-blend-mode:screen;animation:boot-drift 7s ease-in-out infinite alternate}
+      #boot-loading .boot-ash i{position:absolute;bottom:-8px;width:4px;height:4px;background:#b79cff;box-shadow:0 0 6px #8a63ff;animation:boot-rise linear infinite;opacity:0}
+      #boot-loading .boot-ash i:nth-child(3n){width:3px;height:3px;background:#ffb25a;box-shadow:0 0 6px #ff8a2a}
+      #boot-loading .boot-bar{position:absolute;left:15.7%;width:68.6%;top:75.3%;height:5.6%;border-radius:4px;overflow:hidden}
+      #boot-loading .boot-fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(180deg,#d9bcff,#8b46f0 45%,#47159a);box-shadow:0 0 14px #a86bff;animation:boot-fill 8s cubic-bezier(.1,.7,.3,1) forwards;transition:width 160ms ease-out}
+      #boot-loading .boot-fill::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);animation:boot-sweep 1.6s linear infinite}
+      #boot-loading .boot-text{position:absolute;left:0;right:0;top:75.3%;height:5.6%;display:flex;align-items:center;justify-content:center;font-size:4.4cqw;letter-spacing:3px;color:#f3e6c8;text-shadow:0 1px 3px #000,0 0 6px #000}
+      @keyframes boot-zoom{to{transform:scale(1.06)}}
+      @keyframes boot-wind{from{background-position:0 0}to{background-position:100% 0}}
+      @keyframes boot-halo{from{filter:drop-shadow(0 0 2px rgba(170,110,255,.2))}to{filter:drop-shadow(0 0 12px rgba(170,110,255,.8))}}
+      @keyframes boot-in{from{opacity:0}}
       @keyframes boot-fill{to{width:70%}}
-      @media (prefers-reduced-motion: reduce){#boot-loading .boot-fill{animation:none;width:70%;transition:none}}
+      @keyframes boot-pulse{from{opacity:.35}to{opacity:1}}
+      @keyframes boot-flicker{0%,100%{opacity:.9}30%{opacity:.5}55%{opacity:1}75%{opacity:.65}}
+      @keyframes boot-eye{0%,100%{opacity:.2}50%{opacity:1}}
+      @keyframes boot-drift{to{transform:translateX(18%)}}
+      @keyframes boot-rise{10%{opacity:.9}80%{opacity:.5}to{transform:translate(40px,-85vh);opacity:0}}
+      @keyframes boot-sweep{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+      @media (prefers-reduced-motion: reduce){#boot-loading *,#boot-loading *::after{animation:none!important;transition:none}#boot-loading .boot-fill{width:70%}#boot-loading .boot-ash{display:none}}
     </style>
   </head>
   <body>
     <div id="app"></div>
-    <div id="boot-loading" role="status" aria-label="Kraunama">
-      <div class="boot-title">In the Shadows</div>
-      <div class="boot-foot">
+    <div id="boot-loading" role="status" aria-label="In the Shadows kraunama">
+      <div class="boot-stage">
+        <div class="boot-scene">
+          <div class="boot-glow boot-moon"></div>
+          <div class="boot-glow boot-lamp"></div>
+          <div class="boot-hero"></div>
+          <div class="boot-glow boot-eye"></div>
+          <div class="boot-mist"></div>
+        </div>
+        <div class="boot-logo"></div>
         <div class="boot-bar"><div class="boot-fill"></div></div>
         <div class="boot-text">Kraunama…</div>
       </div>
+      <div class="boot-ash" aria-hidden="true"><i style="left:7%;animation-duration:6s;animation-delay:-0s"></i><i style="left:44%;animation-duration:11s;animation-delay:-2s"></i><i style="left:81%;animation-duration:9s;animation-delay:-4s"></i><i style="left:22%;animation-duration:7s;animation-delay:-6s"></i><i style="left:59%;animation-duration:12s;animation-delay:-8s"></i><i style="left:0%;animation-duration:10s;animation-delay:-10s"></i><i style="left:37%;animation-duration:8s;animation-delay:-1s"></i><i style="left:74%;animation-duration:6s;animation-delay:-3s"></i><i style="left:15%;animation-duration:11s;animation-delay:-5s"></i><i style="left:52%;animation-duration:9s;animation-delay:-7s"></i><i style="left:89%;animation-duration:7s;animation-delay:-9s"></i><i style="left:30%;animation-duration:12s;animation-delay:-0s"></i><i style="left:67%;animation-duration:10s;animation-delay:-2s"></i><i style="left:8%;animation-duration:8s;animation-delay:-4s"></i><i style="left:45%;animation-duration:6s;animation-delay:-6s"></i><i style="left:82%;animation-duration:11s;animation-delay:-8s"></i><i style="left:23%;animation-duration:9s;animation-delay:-10s"></i><i style="left:60%;animation-duration:7s;animation-delay:-1s"></i><i style="left:1%;animation-duration:12s;animation-delay:-3s"></i><i style="left:38%;animation-duration:10s;animation-delay:-5s"></i><i style="left:75%;animation-duration:8s;animation-delay:-7s"></i><i style="left:16%;animation-duration:6s;animation-delay:-9s"></i></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

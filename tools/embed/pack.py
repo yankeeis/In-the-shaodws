@@ -35,7 +35,7 @@ hook='''<script>
 </script>
 '''+''.join(f'<script defer src="./pack-{k+1}.js"></script>\n' for k in range(len(packs)))
 html=html.replace('<title>In the Shadows</title>','<title>In the Shadows</title>\n<meta name="claude:search" content="Tamsus pikselinis veiksmo RPG žaidimas lietuvių kalba. Žaidėjas renkasi asasiną, lankininką arba magą, bėga per tamsias zonas ir du miestus, vykdo užduotis ir kovoja su devyniais bosais. Side-scrolling pixel art action RPG, platformer, browser game.">\n'+hook)
-html=re.sub(r'url\([\'"]?(?:\./|/)?(assets/menu/boot\.webp)[\'"]?\)',lambda m:'url('+uri(f'{A}/{m[1]}')+')',html)
+html=re.sub(r'url\([\'"]?(?:\./|/)?(assets/menu/boot[a-z-]*\.(?:webp|png))[\'"]?\)',lambda m:'url('+uri(f'{A}/{m[1]}')+')',html)
 open(f'{O}/index.html','w').write(html)
 m=[f for f in os.listdir(O) if f.startswith('main')]
 print(len(img),[(f,os.path.getsize(f'{O}/{f}')//1024) for f in sorted(os.listdir(O))])
