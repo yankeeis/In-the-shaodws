@@ -112,7 +112,7 @@ export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '29:Ilme': ['Oruzi ryja šviesą. Nugalėk jį, broli.'],
   '30:Ilme': ['Surink sargų ženklus. Ir pažadėk, kad už mane daugiau nemokėsi.'],
   '32:Taroth': [
-    'Grįžai. Visi langai dega.',
+    'Grįžai. Umbrakh nugalėtas.',
     'Žinau, kas atidarė vartus. Mačiau tave tą naktį ir tylėjau, nes pats būčiau padaręs tą patį.',
     'Pirmą kartą negalėjai man atsakyti. Klausiu dar kartą: kas tu?',
   ],

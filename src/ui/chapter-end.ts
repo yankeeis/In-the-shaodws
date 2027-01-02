@@ -1,4 +1,4 @@
-import { CHAPTER_ONE_TITLE, NAME_QUESTION, chapterOneEnding } from '../data/chapter-one';
+import { CHAPTER_ONE_RELIT_LINE, CHAPTER_ONE_TITLE, NAME_QUESTION, chapterOneEnding } from '../data/chapter-one';
 import { HERO_NAME_MAX, parseHeroName } from '../game/hero-name';
 import { reducedMotion } from '../game/settings';
 import { sfx } from '../audio/sound';
@@ -10,6 +10,7 @@ export interface ChapterEndOptions {
   readonly stats: readonly ChapterStat[];
   readonly onNamed: (name: string) => void;
   readonly onClose: () => void;
+  readonly replayName?: string;
 }
 
 export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions): void => {
@@ -23,6 +24,8 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
       <div class="intro-layer intro-sky"></div>
       <div class="intro-layer intro-mountains"></div>
       <div class="intro-ground"></div>
+      <div class="chapter-houses">${[0, 1, 2].map(() => '<span class="chapter-house"><img src="assets/interactives/house-dark.png" alt="" /><img class="lit" src="assets/interactives/house.png" alt="" /><i class="chapter-window"></i></span>').join('')}</div>
+      <div class="chapter-flare"></div>
       <div class="intro-lamp-glow"></div>
       <div class="intro-lamp"></div>
       <div class="intro-townsfolk">
@@ -66,11 +69,11 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
     const card = document.createElement('div');
     card.className = 'chapter-card';
     card.innerHTML = `
-      <p class="chapter-kicker">Pirmo skyriaus pabaiga</p>
+      <p class="chapter-kicker">1 skyrius baigtas</p>
       <h1 class="chapter-hero-name"></h1>
       <dl class="chapter-stats"></dl>
       <button type="button" class="intro-next">Grįžti į Orutar</button>
-      <p class="chapter-note">Kai būsi pasiruošęs, grįžk prie vartų. Ten kažkas stovi.</p>`;
+      <p class="chapter-note">2 skyrius: „Vaistas“. Ilme vis dar kosti.</p>`;
     const title = card.querySelector('.chapter-hero-name');
     if (title) title.textContent = name;
     const list = card.querySelector('.chapter-stats');
@@ -92,7 +95,6 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
 
   const showEnding = (name: string): void => {
     form.remove();
-    root.dataset['mood'] = 'lamp-lit';
     const lines = chapterOneEnding(name);
     let index = 0;
     const caption = document.createElement('div');
@@ -103,7 +105,14 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
     root.append(caption);
     const text = caption.querySelector('.intro-text');
     const next = caption.querySelector<HTMLButtonElement>('.intro-next');
-    const render = (): void => { if (text) text.textContent = lines[index] ?? ''; };
+    const render = (): void => {
+      if (text) text.textContent = lines[index] ?? '';
+      if (index === CHAPTER_ONE_RELIT_LINE) {
+        root.dataset['mood'] = 'lamp-lit';
+        root.classList.add('relit');
+        sfx('levelup');
+      }
+    };
     next?.addEventListener('click', () => {
       sfx('click');
       index += 1;
@@ -128,5 +137,9 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
     options.onNamed(result.name);
     showEnding(result.name);
   });
+  if (options.replayName !== undefined) {
+    showEnding(options.replayName);
+    return;
+  }
   input.focus({ preventScroll: true });
 };

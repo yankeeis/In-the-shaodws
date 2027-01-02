@@ -3008,7 +3008,7 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
-  private openChapterEnd(): void {
+  private openChapterEnd(replayName?: string): void {
     if (!this.overlay) return;
     this.auto = false;
     this.clearControls();
@@ -3027,6 +3027,7 @@ export class StepAScene extends Phaser.Scene {
         this.save(); this.refreshUi();
       },
       onClose: () => { this.transitioning = false; this.refreshUi(); },
+      ...(replayName === undefined ? {} : { replayName }),
     });
   }
 
@@ -3378,6 +3379,11 @@ export class StepAScene extends Phaser.Scene {
 
   private renderMapPanel(): void {
     this.renderLocationSelect('Žemėlapis');
+    this.sheetBody?.insertAdjacentHTML('beforeend', '<button type="button" class="pn-btn pn-respec" data-act="replay-ending">Peržiūrėti 1 skyriaus pabaigą</button>');
+    this.sheetBody?.querySelector('[data-act="replay-ending"]')?.addEventListener('click', () => {
+      this.closePanel();
+      this.openChapterEnd(this.heroName || 'Šešėlis');
+    });
   }
 
   private onQuestBarTap(): void {
