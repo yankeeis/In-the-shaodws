@@ -27,6 +27,11 @@ export const showLoading = (fraction: number, label?: string): void => {
   ensureLoading();
   if (!loadingNode) return;
   loadingNode.classList.remove('hidden');
+  const boot = document.querySelector<HTMLDivElement>('#boot-loading .boot-fill');
+  if (boot && fraction > 0.7) {
+    boot.style.animation = 'none';
+    boot.style.width = `${Math.round(Math.min(1, fraction) * 100)}%`;
+  }
   if (loadingBar) loadingBar.style.width = `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
   if (loadingText && label) loadingText.textContent = label;
 };
