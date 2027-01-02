@@ -1,6 +1,6 @@
 import { ENEMIES } from '../data/enemies';
 import type { EnemyKind } from '../data/enemies';
-import { QUESTS } from '../data/quests';
+import { QUESTS, questStageOf } from '../data/quests';
 import { isMainBoss } from './boss-encounters';
 
 export const ENEMY_KINDS = Object.keys(ENEMIES) as EnemyKind[];
@@ -33,8 +33,13 @@ export const SIDE_QUESTS: readonly SideQuestDef[] = [
   s('sq-tarnash-12', 'Mirę lankininkai', 'Orume', 'tarnash', 12, 25, 16, 1300, 1100, 3, 'Tarnash strėlės skrieja iš tamsos. Nugalėk dvylika.'),
   s('sq-veizi-15', 'Pavogtos raidės', 'Ilme', 'veizi', 15, 25, 17, 1500, 1300, 3, 'Veizi vagia raides nuo lentelių. Nugalėk penkiolika.'),
   s('sq-nashgra-8', 'Susiuoti šešėliai', 'Ilme', 'nashgra', 8, 27, 18, 1800, 1600, 4, 'Nashgra auga iš kitų šešėlių. Nugalėk aštuonis.'),
+  s('sq-return-orume', 'Kas liko tamsoje', 'Orume', 'dulilk', 8, questStageOf('kuo-maitinasi-sviesa'), 1, 300, 250, 2, 'Grįžau, bet mano namų raktas liko urvuose, pas krabus. Nugalėk aštuonis Dulilk.'),
+  s('sq-return-ilme', 'Žolės nuo kosulio', 'Ilme', 'umilk', 8, questStageOf('taroth-tiesa'), 1, 600, 500, 3, 'Grįžau, o kosulys liko. Umilk trypia vaistažoles pelkėje. Nugalėk aštuonis.'),
+  s('sq-return-ziveth', 'Pamestos prekės', 'Ziveth', 'shotar', 8, questStageOf('apverstas-miestas'), 1, 1200, 1000, 3, 'Grįžau tuščiomis. Mano prekes pasiėmė Shotar. Nugalėk aštuonis.'),
   s('sq-ore-40', 'Kalvės atsargos', 'Dulkan', 'ore', 40, 14, 9, 900, 700, 2, 'Dideliam darbui reikia keturiasdešimties rūdos.'),
 ];
+
+export const RETURN_QUEST_IDS: readonly string[] = ['sq-return-orume', 'sq-return-ilme', 'sq-return-ziveth'];
 
 export interface CodexQuestState {
   killsByKind: Record<string, number>;
@@ -158,6 +163,9 @@ export function acceptSide(state: CodexQuestState, id: string): boolean {
   if (state.sideActive.includes(id) || state.sideClaimed.includes(id)) return false;
   if (!SIDE_QUESTS.some((q) => q.id === id)) return false;
   state.sideActive.push(id); state.sideProgress[id] = state.sideProgress[id] ?? 0; return true;
+}
+export function acceptReturnQuests(state: CodexQuestState, stage: number): SideQuestDef[] {
+  return SIDE_QUESTS.filter((q) => RETURN_QUEST_IDS.includes(q.id) && stage >= q.minStage && acceptSide(state, q.id));
 }
 export function claimSide(state: CodexQuestState, id: string): SideQuestDef | null {
   const q = SIDE_QUESTS.find((entry) => entry.id === id);

@@ -40,7 +40,7 @@ import type { QuestEventType } from '../data/quests';
 import { OWN_SHADOW, OWN_SHADOW_FAREWELL, ownShadowLines, DIALOGUES, NPCS, QUEST_DIALOGUES, dialogueLinesFor, dialogueLine, npcPresent } from '../data/dialogues';
 import type { NpcDef } from '../data/dialogues';
 import { ENEMIES } from '../data/enemies';
-import { SIDE_QUESTS, acceptSide, claimGlobal, claimSide, emptyCodex, globalTiers, inferCodex, parseCodex, randomNpcLine, recordCodexKill, recordSeen, recordSideMine, sideStatus } from '../game/codex-quests';
+import { SIDE_QUESTS, acceptReturnQuests, acceptSide, claimGlobal, claimSide, emptyCodex, globalTiers, inferCodex, parseCodex, randomNpcLine, recordCodexKill, recordSeen, recordSideMine, sideStatus } from '../game/codex-quests';
 import type { CodexQuestState } from '../game/codex-quests';
 import { codexPortrait } from '../game/codex-portrait';
 import { RARE_MOBS } from '../data/shadows';
@@ -4358,7 +4358,16 @@ export class StepAScene extends Phaser.Scene {
     return letterCost(this.heroName, this.letters).nameless;
   }
 
+  private welcomeReturned(): void {
+    if (!this.toastNode) return;
+    const given = acceptReturnQuests(this.codex, this.questStage);
+    if (!given.length) return;
+    this.toast(given.map((q) => `${q.giver} grįžo. Nauja užduotis: ${q.title}`).join(' · '));
+    this.save();
+  }
+
   private refreshUi(): void {
+    this.welcomeReturned();
     paintHero(this, this.nameless(), this.path === null);
     document.body.classList.toggle('shadow-hero', this.path === null);
     const stats = heroStats(this.state.level, this.heroKind);
