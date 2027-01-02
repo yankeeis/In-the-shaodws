@@ -479,6 +479,7 @@ export class StepAScene extends Phaser.Scene {
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
     }
     if (!this.textures.exists('brolis')) this.load.spritesheet('brolis', 'assets/stage1/brolis.png', { frameWidth: 112, frameHeight: 72 });
+    for (const name of ['dulkan', 'ziveth']) if (!this.textures.exists(`${name}-idle`)) this.load.spritesheet(`${name}-idle`, `assets/stage1/${name}_idle.png`, { frameWidth: 112, frameHeight: 72 });
     for (const name of ['taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 72 });
@@ -646,6 +647,7 @@ export class StepAScene extends Phaser.Scene {
     for (const [key, end, duration] of [['assassin-atk2', 5, 300], ['assassin-atk3', 5, COMBO_FINISH_LOCK_MS], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
+    for (const name of ['dulkan', 'ziveth']) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra', 'taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
