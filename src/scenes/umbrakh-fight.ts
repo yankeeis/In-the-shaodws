@@ -21,7 +21,7 @@ export interface UmbrakhHost {
   readonly mark: (x: number, width: number, ms: number) => void;
   readonly burst: (x: number) => void;
   readonly clearParry: () => void;
-  readonly finishing: () => boolean;
+  readonly finishing: () => boolean; awaitsFate: () => boolean;
 }
 
 interface Wave { node: Phaser.GameObjects.Sprite; x: number; dir: number; hit: boolean }
@@ -58,8 +58,14 @@ export class UmbrakhFight {
   defeated(body: UmbrakhBody): void {
     this.clearShots();
     body.sprite.clearTint().setAlpha(1);
+    if (this.host.awaitsFate()) { this.kneel(body); return; }
     body.sprite.play('umbrakh-death', true);
     this.host.speak(U.UMBRAKH_LINES.death);
+  }
+
+  kneel(body: UmbrakhBody): void {
+    body.sprite.anims.stop();
+    body.sprite.setTexture('umbrakh-tired', U.UMBRAKH_SHEETS.tired - 1).setAlpha(1).clearTint();
   }
 
   hold(body: UmbrakhBody, time: number): void {

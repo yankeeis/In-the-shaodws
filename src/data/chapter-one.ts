@@ -2,16 +2,16 @@ export const CHAPTER_ONE_TITLE = 'Tavo vardas';
 
 export const NAME_QUESTION = 'Tai kuo tu vardu?';
 
-export const CHAPTER_ONE_RELIT_LINE = 1;
+export const CHAPTER_ONE_RELIT_LINE = 0;
 
-export const chapterOneEnding = (name: string): readonly string[] => [
-  'Umbrakh parpuolė ant kelių. — Neturiu kur eiti. Leisk man tai atidirbti.',
+export const chapterOneEnding = (name: string, umbrakhStayed = false): readonly string[] => [
   'Lempa suliepsnojo. Vienas po kito užsidegė langai.',
   'Žmonės grįžo, ir po kiekvienu vėl gulėjo šešėlis.',
   `„${name}“, — tyliai tarė Taroth. — Aš tau atleidžiu.`,
   '— O aš dar ne, — pasakė Orume. — Per ilgai sėdėjau tamsoje.',
   'Ilme apkabino brolį. — Tu mane parsivedei.',
   'Ir sukosėjo.',
+  ...(umbrakhStayed ? ['Aikštės pakraštyje Umbrakh tyliai drožė pirmą amuletą.'] : []),
 ];
 
 export const namedGreeting = (npc: string, name: string): string | null => {

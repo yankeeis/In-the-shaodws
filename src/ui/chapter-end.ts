@@ -11,6 +11,7 @@ export interface ChapterEndOptions {
   readonly onNamed: (name: string) => void;
   readonly onClose: () => void;
   readonly replayName?: string;
+  readonly umbrakhStayed: boolean;
 }
 
 export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions): void => {
@@ -95,7 +96,7 @@ export const showChapterEnd = (parent: HTMLElement, options: ChapterEndOptions):
 
   const showEnding = (name: string): void => {
     form.remove();
-    const lines = chapterOneEnding(name);
+    const lines = chapterOneEnding(name, options.umbrakhStayed);
     let index = 0;
     const caption = document.createElement('div');
     caption.className = 'intro-caption';

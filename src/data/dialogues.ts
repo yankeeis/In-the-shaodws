@@ -5,6 +5,10 @@ export const DIALOGUES: Readonly<Record<string, readonly string[]>> = {
     'Stok. Žmonės meta šešėlį. O kas meta tave?',
     'Tyli. Pikti šešėliai leidimo neklausia, o tu sustojai. Eik pas kalvį Dulkan.',
   ],
+  Umbrakh: [
+    'Anksčiau ėmiau šešėlius. Dabar drožiu amuletus, kad niekas jų nebeatimtų.',
+    'Dar ne visi man atleido. Turiu laiko.',
+  ],
   Orume: [
     'Tą naktį girdėjau vartus. Juos kažkas atidarė iš vidaus.',
   ],
@@ -47,6 +51,7 @@ export const NPCS: readonly NpcDef[] = [
   { name: 'Duloru', role: 'akla kalvė', x: 16270, sheet: 'duloru' },
   { name: 'Umilka', role: 'jūros radinių pardavėja', x: 16430, sheet: 'umilka', scale: 0.8 },
   { name: 'Ziveth', role: 'prekeivė', x: 16560, sheet: 'ziveth', fromStage: VEIKAI_STAGE },
+  { name: 'Umbrakh', role: 'amuletų meistras', x: 640, sheet: 'meistras' },
 ];
 export const QUEST_DIALOGUES: Readonly<Record<string, readonly string[]>> = {
   '0:Taroth': [

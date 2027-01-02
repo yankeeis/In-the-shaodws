@@ -83,6 +83,9 @@ import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { PATH_BOSS, loadPath } from '../game/hero-path';
 import type { HeroPath } from '../game/hero-path';
+import { showUmbrakhChoice } from '../ui/umbrakh-choice';
+import { parseUmbrakhFate } from '../game/umbrakh-fate';
+import type { UmbrakhFate } from '../game/umbrakh-fate';
 import { showPathChoice } from '../ui/path-choice';
 import { namedGreeting } from '../data/chapter-one';
 import { POWERS, REST_OF_NAME_GOLD, giveRest, keepPower, emptyLetters, letterCost, markedPrice, maskName, parseLetters, powerEffects, restoreLetters, sellPower } from '../game/name-letters';
@@ -291,6 +294,8 @@ export class StepAScene extends Phaser.Scene {
   private morvena: MorvenaFight | null = null;
   private morvenaEnemy: Enemy | null = null;
   private umbrakh: UmbrakhFight | null = null;
+  private umbrakhFate: UmbrakhFate | null = null;
+  private umbrakhKneeling = false;
   private climbShade: Phaser.GameObjects.Rectangle | null = null;
   private towerBuilt = false;
   private mothSaved = false;
@@ -479,7 +484,7 @@ export class StepAScene extends Phaser.Scene {
       this.load.spritesheet(key, encodeURI(sheet.file), { frameWidth: sheet.frameWidth, frameHeight: sheet.frameHeight });
     }
     if (!this.textures.exists('brolis')) this.load.spritesheet('brolis', 'assets/stage1/brolis.png', { frameWidth: 112, frameHeight: 72 });
-    for (const name of ['dulkan', 'ziveth']) if (!this.textures.exists(`${name}-idle`)) this.load.spritesheet(`${name}-idle`, `assets/stage1/${name}_idle.png`, { frameWidth: 112, frameHeight: 72 });
+    for (const name of ['dulkan', 'ziveth', 'meistras']) if (!this.textures.exists(`${name}-idle`)) this.load.spritesheet(`${name}-idle`, `assets/stage1/${name}_idle.png`, { frameWidth: 112, frameHeight: 72 });
     for (const name of ['taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
       if (!this.textures.exists(key)) this.load.spritesheet(key, `assets/stage1/${name}_${row}.png`, { frameWidth: 112, frameHeight: 72 });
@@ -551,6 +556,7 @@ export class StepAScene extends Phaser.Scene {
     this.state = parseStepAState(window.localStorage.getItem(SAVE_KEY));
     this.oreCount = parseOreCount(window.localStorage.getItem(`${SAVE_KEY}-ore`));
     this.hp = this.heroMaxHp();
+    this.umbrakhFate = parseUmbrakhFate(window.localStorage.getItem(`${SAVE_KEY}-umbrakh`)); this.umbrakhKneeling = false;
     this.heroX = 180; this.heroY = 0; const savedQuest = migrateQuestSave(Number(window.localStorage.getItem(`${SAVE_KEY}-quest`) ?? 0) || 0, Number(window.localStorage.getItem(`${SAVE_KEY}-qkills`) ?? 0) || 0, window.localStorage.getItem(`${SAVE_KEY}-qclaimed`), window.localStorage.getItem(`${SAVE_KEY}-qpending`), Number(window.localStorage.getItem(`${SAVE_KEY}-qv`) ?? 1) || 1, window.localStorage.getItem(`${SAVE_KEY}-qprogress`)); this.questStage = savedQuest.stage; this.questProgress = savedQuest.progress; this.questKills = savedQuest.progress; this.claimedQuests = savedQuest.claimed; this.pendingClaims = savedQuest.pending; this.hasWeapon = window.localStorage.getItem(`${SAVE_KEY}-has-weapon`) === '1' || this.questStage > 2; const items = parseQuestItems(window.localStorage.getItem(`${SAVE_KEY}-qitems`)); this.elixirCount = items.elixirCount; this.sapCount = items.sapCount; this.waitingItems = items.waitingItems; this.inspectedHouses = items.inspectedHouses; this.foundLanterns = items.foundLanterns; this.doneInteracts = [...items.doneInteracts]; this.questItems = items.questItems; for (const x of this.inspectedHouses) if (!this.doneInteracts.includes(`namas:${x}`)) this.doneInteracts.push(`namas:${x}`); for (const x of this.foundLanterns) if (!this.doneInteracts.includes(`žibintas:${x}`)) this.doneInteracts.push(`žibintas:${x}`); const reconciled = reconcileQuestInteractProgress({ stage: this.questStage, kills: this.questProgress, progress: this.questProgress, claimed: this.claimedQuests, pending: this.pendingClaims }, this.doneInteracts); this.questStage = reconciled.stage; this.questProgress = reconciled.progress; this.questKills = reconciled.progress; this.claimedQuests = reconciled.claimed; this.pendingClaims = reconciled.pending; this.vy = 0; this.auto = loadSession(240).player.autoMode === true;
     this.defeatedBosses = parseDefeatedBosses(window.localStorage.getItem(`${SAVE_KEY}-bosses`), this.questStage);
     this.trophies = parseTrophies(window.localStorage.getItem(`${SAVE_KEY}-trophies`), this.defeatedBosses);
@@ -647,7 +653,7 @@ export class StepAScene extends Phaser.Scene {
     for (const [key, end, duration] of [['assassin-atk2', 5, 300], ['assassin-atk3', 5, COMBO_FINISH_LOCK_MS], ['assassin-parry', 2, PARRY_ANIM_MS]] as const) if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(key, { start: 0, end }), duration, repeat: 0 });
     if (!this.anims.exists('brolis-stone')) this.anims.create({ key: 'brolis-stone', frames: this.anims.generateFrameNumbers('brolis', { frames: [0, 2, 3, 4, 5] }), frameRate: 5, repeat: -1 });
     if (!this.anims.exists('brolis-healed')) this.anims.create({ key: 'brolis-healed', frames: this.anims.generateFrameNumbers('brolis', { start: 6, end: 11 }), frameRate: 5, repeat: -1 });
-    for (const name of ['dulkan', 'ziveth']) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
+    for (const name of ['dulkan', 'ziveth', 'meistras']) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of VEIKAI_PEOPLE) if (!this.anims.exists(`${name}-idle`)) this.anims.create({ key: `${name}-idle`, frames: this.anims.generateFrameNumbers(`${name}-idle`, { start: 0, end: 5 }), frameRate: 6, repeat: -1 });
     for (const name of ['shoilk', 'kethilk', 'oruilk', 'kethum', 'kethzi', 'kethgra', 'taroth', 'orume', 'ilme']) for (const row of ['idle', 'run', 'attack']) {
       const key = `${name}-${row}`;
@@ -943,7 +949,8 @@ export class StepAScene extends Phaser.Scene {
     if (this.bossArena || this.time.now - this.lastCombatAt < GATE_CALM_MS) return null;
     for (const gate of BOSS_LOCATIONS) {
       const side = gateInReach(gate, this.heroX);
-      if (side === null || !this.enemies.find((enemy) => enemy.kind === gate.kind)?.alive) continue;
+      const open = this.enemies.find((enemy) => enemy.kind === gate.kind)?.alive || (gate.kind === 'shovei' && this.umbrakhFate === null && this.defeatedBosses.includes(gate.kind));
+      if (side === null || !open) continue;
       if (bossLocationStatus(gate, this.progress()).unlocked) return { gate, side };
     }
     return null;
@@ -1157,6 +1164,7 @@ export class StepAScene extends Phaser.Scene {
   private enterBossArena(gate: BossLocationDef, side: 1 | -1): void {
     if (this.transitioning || this.bossArena) return;
     const boss = this.enemies.find((enemy) => enemy.kind === gate.kind);
+    if (boss && !boss.alive && gate.kind === 'shovei' && this.umbrakhFate === null) { this.visitKneeling(gate, side, boss); return; }
     if (!boss?.alive) return;
     this.clearControls();
     this.charge = idleCharge();
@@ -1200,7 +1208,45 @@ export class StepAScene extends Phaser.Scene {
     });
   }
 
+  private visitKneeling(gate: BossLocationDef, side: 1 | -1, boss: Enemy): void {
+    this.clearControls();
+    this.charge = idleCharge();
+    boss.x = side > 0 ? gate.arenaToX - 120 : gate.arenaFromX + 120;
+    const content = bossArenaContent(gate, locationAt(bossTriggerX(gate)).name);
+    this.beginTransition(content.title, 'Umbrakh vis dar klūpo.', () => {
+      this.bossArena = { kind: gate.kind, returnX: arenaReturnX(gate, side), returnFacing: side };
+      this.heroX = boss.x - side * 90;
+      this.heroY = groundAt(this.heroX);
+      this.vy = 0; this.grounded = true; this.facing = side;
+      this.umbrakhKneeling = true;
+      boss.node.setAlpha(1); boss.sprite.setPosition(0, 6).setAngle(0).setScale(boss.scale).setFlipX(side > 0);
+      this.umbrakhFight().kneel(boss);
+      boss.hpBar.clear();
+      this.positionWorld();
+      this.refreshUi();
+      this.time.delayedCall(500, () => this.askUmbrakhFate(boss));
+    });
+  }
+
+  private askUmbrakhFate(boss: Enemy): void {
+    if (!this.overlay) return;
+    this.auto = false;
+    this.clearControls();
+    this.transitioning = true;
+    showUmbrakhChoice(this.overlay, (fate, reply) => {
+      this.umbrakhFate = fate;
+      window.localStorage.setItem(`${SAVE_KEY}-umbrakh`, fate);
+      this.transitioning = false;
+      this.bossSay(reply, UMBRAKH_DEATH_MS);
+      if (fate === 'gone') { this.umbrakhKneeling = false; boss.deathAt = this.time.now; boss.sprite.play('umbrakh-death', true); }
+      this.time.delayedCall(UMBRAKH_DEATH_MS, () => { this.umbrakhKneeling = false; boss.node.setVisible(false); });
+      this.save(); this.refreshUi();
+      this.leaveBossArenaAfterVictory('shovei');
+    });
+  }
+
   private leaveBossArenaAfterVictory(kind: string): void {
+    if (kind === 'shovei' && this.umbrakhFate === null) return;
     const arena = this.bossArena;
     if (!arena || arena.kind !== kind) return;
     const gate = BOSS_LOCATIONS.find((entry) => entry.kind === kind);
@@ -1365,6 +1411,7 @@ export class StepAScene extends Phaser.Scene {
       burst: (x) => this.fx.shards(x, groundAt(x) - 10, [0xb06cff, 0x6a2fc0, 0x24103a], 14, 60, 420),
       clearParry: () => { if (this.parried === boss()) this.parried = null; },
       finishing: () => this.finisher !== null,
+      awaitsFate: () => this.umbrakhFate === null,
     });
     return this.umbrakh;
   }
@@ -3030,6 +3077,7 @@ export class StepAScene extends Phaser.Scene {
       },
       onClose: () => { this.transitioning = false; this.refreshUi(); },
       ...(replayName === undefined ? {} : { replayName }),
+      umbrakhStayed: this.umbrakhFate === 'stayed',
     });
   }
 
@@ -4279,6 +4327,7 @@ export class StepAScene extends Phaser.Scene {
       [`${SAVE_KEY}-qitems`, JSON.stringify({ elixir: this.elixirCount, waiting: this.waitingItems, sap: this.sapCount, extra: this.questItems, houses: this.inspectedHouses, lanterns: this.foundLanterns, done: this.doneInteracts })],
       [`${SAVE_KEY}-gear`, JSON.stringify(this.gear)],
       [`${SAVE_KEY}-bosses`, JSON.stringify(this.defeatedBosses)],
+      ...(this.umbrakhFate === null ? [] : [[`${SAVE_KEY}-umbrakh`, this.umbrakhFate] as [string, string]]),
       [`${SAVE_KEY}-stats`, JSON.stringify(this.stats)], [`${SAVE_KEY}-path`, this.path ?? ''],
       [`${SAVE_KEY}-trophies`, JSON.stringify(this.trophies)],
       [`${SAVE_KEY}-set-misses`, String(this.setMisses)],
@@ -4425,6 +4474,7 @@ export class StepAScene extends Phaser.Scene {
 
   private npcHere(npc: Npc): boolean {
     if (npc.name === 'Veitar' && (this.veitarStep === 'beaten' || this.veitarStep === 'truth' || this.veitarStep === 'silent')) return false;
+    if (npc.name === 'Umbrakh' && this.umbrakhFate !== 'stayed') return false;
     return npcPresent(npc, this.questStage) && !(npc.untilStage === VEIKAI_STAGE && npc.fromStage === CHAPTER_TWO_STAGE && this.awaitingName());
   }
   private npcNamed(name: string): Npc | null {
@@ -5724,7 +5774,11 @@ export class StepAScene extends Phaser.Scene {
     this.floating(enemy.x, this.floorOf(enemy) - 104, `+${killGold} auksas`, '#F2BF4C');
     this.save();
     this.refreshUi();
-    this.time.delayedCall(enemy.kind === 'shovei' ? UMBRAKH_DEATH_MS : enemy.behaviour === 'boss' ? 2400 : 700, () => enemy.node.setVisible(false));
+    if (enemy.kind === 'shovei' && this.umbrakhFate === null) {
+      this.umbrakhKneeling = true;
+      enemy.hpBar.clear();
+      this.time.delayedCall(2600, () => this.askUmbrakhFate(enemy));
+    } else this.time.delayedCall(enemy.kind === 'shovei' ? UMBRAKH_DEATH_MS : enemy.behaviour === 'boss' ? 2400 : 700, () => enemy.node.setVisible(false));
   }
 
   // Floating combat text is pooled and pre-created at scene start:
@@ -5918,7 +5972,7 @@ export class StepAScene extends Phaser.Scene {
       // Only on-screen enemies in this sub-location draw at all — far
       // enemies' name labels must not stack clamped at the screen edge.
       enemy.node.setVisible(enemyNodeVisible({
-          aliveOrDying: enemy.alive || dyingBoss, heroX: this.heroX,
+          aliveOrDying: enemy.alive || dyingBoss || (enemy.kind === 'shovei' && this.umbrakhKneeling && this.bossArena?.kind === 'shovei'), heroX: this.heroX,
           enemyX: enemy.x, enemyHomeX: enemy.homeX, camX: this.camX,
           viewportWidth: width, enemyHalfWidth: Math.min(48, enemy.height * 0.35),
         })

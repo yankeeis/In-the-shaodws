@@ -938,6 +938,7 @@ body.reduced-motion .path-reveal .path-hero-shadow { display: none; }
 body.reduced-motion .path-ember { display: none; }
 .shadow-hero .pn-hero-sprite.hero-sprite-assassin { filter: brightness(.08); }
 .path-choice { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: rgba(5, 6, 16, .94); color: #F3E6C8; font-family: "Jersey 10", sans-serif; text-align: center; pointer-events: auto; }
+.path-choice.umbrakh-choice { justify-content: flex-end; padding-bottom: max(28px, env(safe-area-inset-bottom)); background: linear-gradient(transparent 45%, rgba(5, 6, 16, .92) 70%); }
 .path-choice h2 { margin: 0; font-size: 48px; font-weight: 400; color: #e2ded4; }
 .path-choice p { margin: 0 0 10px; font-size: 22px; color: #c9b18a; }
 .path-choice button { width: min(86vw, 360px); padding: 14px; display: flex; flex-direction: column; gap: 4px; background: #16121f; border: 2px solid #d0454c; color: inherit; font-family: inherit; cursor: pointer; }
