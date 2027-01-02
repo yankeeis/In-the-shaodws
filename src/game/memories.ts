@@ -23,4 +23,8 @@ export const MEMORY_SCENES: readonly (readonly string[])[] = [
   ],
 ];
 
-export const memoryScene = (found: number): readonly string[] => MEMORY_SCENES[Math.min(Math.max(found, 1), MEMORY_SCENES.length) - 1] ?? [];
+const memoryNumber = (found: number): number => Math.min(Math.max(found, 1), MEMORY_SCENES.length);
+
+export const memoryScene = (found: number): readonly string[] => MEMORY_SCENES[memoryNumber(found) - 1] ?? [];
+
+export const memoryArtPath = (found: number): string => `assets/story/memory-${memoryNumber(found)}.webp`;

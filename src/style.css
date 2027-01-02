@@ -582,6 +582,8 @@ body.shadow-hero .sa-portrait::before { content: ""; position: absolute; inset: 
 .sa-sheet.hidden { display: none; }
 .sa-sheet.compact { top: auto; height: auto; max-height: 260px; }
 .sa-sheet.compact .sa-sheet-card { overflow: hidden; }
+.memory-art { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 44%; object-fit: contain; background: #05040a; z-index: 65; pointer-events: none; }
+@media (min-width: 700px) { .memory-art { height: 46%; } }
 .pn-dialogue { display: flex; flex-direction: column; height: 100%; }
 .pn-dialogue-head { display: flex; justify-content: space-between; align-items: baseline; }
 .pn-dialogue-count { color: #c9b18a; font-size: 18px; }

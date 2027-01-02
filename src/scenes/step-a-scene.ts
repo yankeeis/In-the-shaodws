@@ -83,7 +83,7 @@ import { showChapterEnd } from '../ui/chapter-end';
 import { loadHeroName } from '../game/hero-name';
 import { PATH_BOSS, loadPath } from '../game/hero-path';
 import type { HeroPath } from '../game/hero-path';
-import { memoryScene } from '../game/memories';
+import { memoryArtPath, memoryScene } from '../game/memories';
 import { showUmbrakhChoice } from '../ui/umbrakh-choice';
 import { parseUmbrakhFate } from '../game/umbrakh-fate';
 import type { UmbrakhFate } from '../game/umbrakh-fate';
@@ -297,6 +297,7 @@ export class StepAScene extends Phaser.Scene {
   private umbrakh: UmbrakhFight | null = null;
   private umbrakhFate: UmbrakhFate | null = null;
   private umbrakhKneeling = false;
+  private memoryArt: HTMLImageElement | null = null;
   private climbShade: Phaser.GameObjects.Rectangle | null = null;
   private towerBuilt = false;
   private mothSaved = false;
@@ -3017,6 +3018,7 @@ export class StepAScene extends Phaser.Scene {
     return levels;
   }
   private closePanel(): void {
+    this.hideMemoryArt();
     this.overlay?.classList.remove('panel-open');
     // Closing a dialogue early (X / tab switch) must not complete it: the
     // talk-quest callback fires only from the final dialogue line.
@@ -3031,7 +3033,7 @@ export class StepAScene extends Phaser.Scene {
     const reopened = this.panelTab !== tab || this.sheet?.classList.contains('hidden') === true;
     this.panelTab = tab;
     const compact = tab === '';
-    if (!compact) this.dialogueNext = null;
+    if (!compact) { this.dialogueNext = null; this.hideMemoryArt(); }
     this.clearControls();
     this.sheet?.classList.toggle('compact', compact);
     this.sheet?.classList.toggle('tall', tab === 'talents');
@@ -3375,7 +3377,24 @@ export class StepAScene extends Phaser.Scene {
     return this.trail;
   }
 
+  private showMemoryArt(src: string): void {
+    this.hideMemoryArt();
+    if (!this.overlay) return;
+    const art = document.createElement('img');
+    art.className = 'memory-art';
+    art.alt = 'Prisiminimas';
+    art.src = src;
+    this.overlay.append(art);
+    this.memoryArt = art;
+  }
+
+  private hideMemoryArt(): void {
+    this.memoryArt?.remove();
+    this.memoryArt = null;
+  }
+
   private playLines(lines: readonly string[], name: string): void {
+    this.hideMemoryArt();
     let index = 0;
     let shownAt = performance.now();
     const next = (): void => {
@@ -4835,7 +4854,12 @@ export class StepAScene extends Phaser.Scene {
       if (point.target === 'žibintas') this.foundLanterns.push(point.x);
       this.doneInteracts.push(`${point.target}:${point.x}`);
       if (point.target === 'fakelas') this.hp = this.heroMaxHp();
-      if (point.target === 'prisiminimas') { this.dialogueDone = null; this.playLines(memoryScene(this.doneInteracts.filter((done) => done.startsWith('prisiminimas:')).length), 'Prisiminimas'); }
+      if (point.target === 'prisiminimas') {
+        const found = this.doneInteracts.filter((done) => done.startsWith('prisiminimas:')).length;
+        this.dialogueDone = null;
+        this.playLines(memoryScene(found), 'Prisiminimas');
+        this.showMemoryArt(memoryArtPath(found));
+      }
       else this.showRewardBanner(point.target === 'namas' ? 'Tuščias namas' : point.target === 'žibintas' ? 'Medkirčio žibintas' : point.target === 'kriaukle' ? 'Kriauklė' : point.target, [point.line]);
       this.applyQuestEvent('interact', point.target);
       const quest = QUESTS[this.questStage];
